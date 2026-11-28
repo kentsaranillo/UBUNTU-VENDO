@@ -52,6 +52,45 @@ The app's eventual runtime role must not be a superuser.
 
 ## Required before production cutover
 
+### Financial implementation milestone
+
+`postgres-finance.js` now implements native asynchronous PostgreSQL coin
+recording, completion, voucher redemption and access-time grants. It is not yet
+connected to HTTP routes. No request is dual-written into SQLite/PostgreSQL.
+The transactions lock the relevant station/session/voucher rows. A transaction
+advisory lock per zone/MAC protects simultaneous creation and top-ups of customer
+entitlements. Reads, SQL and mutations use the transaction's pinned connection.
+Retry IDs acknowledge identical pulses and reject conflicting reused IDs.
+Notifications/SSE must be dispatched by the future HTTP caller after commit.
+Authentication and request identity validation remain the HTTP layer's job.
+
+Native PostgreSQL tests on kings passed on 2026-11-28:
+
+- 30 concurrent retries of one pulse: exactly one credit.
+- 19 further concurrent pulses: exact station/session cash totals.
+- 20 concurrent completions: one sale, one loyalty award, one completion event.
+- 20 concurrent voucher redemptions: exactly one succeeds.
+- 20 simultaneous first-time customer grants and 20 paused top-ups: no lost time.
+- Completed-session pulse replay: acknowledged without crediting a new session.
+- Pulse/completion race: accepted cash equals credited session amount.
+- Blocked customer: voucher remains unused and paid coin session stays open.
+- Transaction failure: all writes roll back; connection remains usable.
+- A row lock on one station permits another station's update.
+
+The tests create a random temporary schema in the supplied test database and
+remove it afterward. They do not touch the imported candidate schema. Run:
+
+```sh
+# Set TEST_DATABASE_URL to a dedicated test database first.
+npm run test:postgres
+```
+
+The pricing algorithm retains the SQLite best-value behavior and scales by the
+GCD of rate prices. More than one million pricing states requires Admin review
+rather than allocating unbounded memory. Schema, API and HTTP integration still
+need the migration work listed below; passing repository tests alone does not
+establish end-to-end production readiness.
+
 1. Convert API, staff routes, access-sync, vlan-sync and multiwan-sync to async
    database calls. Do not simulate synchronous pg with a blocking worker bridge.
 2. Replace SQLite SQL functions, placeholders, PRAGMAs, schema inspection,
