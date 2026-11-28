@@ -43,7 +43,7 @@ Debian performs all gateway duties:
 - DHCP, DNS, and captive-portal discovery through `dnsmasq`
 - internet NAT and MAC-based access enforcement through `nftables`
 - Node.js controller and responsive customer/admin interfaces
-- SQLite WAL database, automatic backups, sales, vouchers, rates, and audit events
+- PostgreSQL database, automatic backups, sales, vouchers, rates, and audit events
 - multiple ESP vendo stations, exclusive 60-second coin-slot leases, duplicate-safe pulses, and remote commands
 - time stacking, pausing/resuming, live countdowns, and automatic connection when a paid coin lease expires
 
@@ -107,7 +107,7 @@ At the end of installation the terminal displays the generated admin password.
 - Portal: `http://10.88.0.1:3080/`
 - Admin: `http://10.88.0.1:3080/admin`
 - Configuration and secrets: `/etc/debian-vendoos/vendo.env`
-- Database: `/var/lib/debian-vendoos/vendo.db`
+- Database: PostgreSQL `vendoos`, configured by `DATABASE_URL`
 - Backups: `/var/backups/debian-vendoos/`
 
 Do not expose port 3080 on the public WAN. Remote administration should use a VPN such as WireGuard or Tailscale.
@@ -141,19 +141,19 @@ sudo systemctl start vendo-backup.service
 
 ### Verify and restore a database backup
 
-Daily and dashboard-created backups are checked with SQLite's integrity check. From **Admin → System → Backups**, admins can download any listed copy, run **Verify** to test a temporary restore copy, or use **Restore** to replace the live database after an explicit confirmation. The UI restore pauses the controller briefly and saves a pre-restore safety copy first. To test a backup from the shell without changing the live database, run:
+Daily and dashboard-created backups are checked with PostgreSQL dump validation. From **Admin → System → Backups**, admins can download any listed copy, run **Verify** to test a temporary restore copy, or use **Restore** to replace the live database after an explicit confirmation. The UI restore pauses the controller briefly and saves a pre-restore safety copy first. To test a backup from the shell without changing the live database, run:
 
 ```sh
-sudo /opt/debian-vendoos/deploy/debian/restore.sh --test vendo-YYYYMMDDTHHMMSSZ.db
+sudo /opt/debian-vendoos/deploy/debian/restore.sh --test vendo-YYYYMMDDTHHMMSSZ.dump
 ```
 
 To restore after checking the filename and timestamp, run:
 
 ```sh
-sudo /opt/debian-vendoos/deploy/debian/restore.sh --apply vendo-YYYYMMDDTHHMMSSZ.db
+sudo /opt/debian-vendoos/deploy/debian/restore.sh --apply vendo-YYYYMMDDTHHMMSSZ.dump
 ```
 
-The restore script validates the file and asks the operator to type `RESTORE`. It first saves the current database as `pre-restore-*.db`, pauses the controller and database sync services, then swaps in the backup and restarts them. A restore rolls back the entire database, including sales, vouchers, users, rates, and network settings; it is not a partial restore. The safety copy can be restored by the same command if needed.
+The restore script validates the file and asks the operator to type `RESTORE`. It first saves the current database as `pre-restore-*.dump`, pauses the controller and database sync services, then swaps in the backup and restarts them. A restore rolls back the entire database, including sales, vouchers, users, rates, and network settings; it is not a partial restore. The safety copy can be restored by the same command if needed.
 
 Edit `/etc/debian-vendoos/vendo.env`, then restart affected services:
 
@@ -171,9 +171,11 @@ After coin or voucher credit, the entitlement synchronizer puts the device MAC i
 
 ## Development
 
-Requires Node.js 22.5 or newer because the controller uses the built-in `node:sqlite` module.
+Requires Node.js 22.5 or newer and PostgreSQL. See [PostgreSQL operations](docs/postgresql.md) for installation, cutover, backup and test configuration.
 
 ```powershell
+$env:TEST_DATABASE_URL='postgresql://test_user:test_password@localhost/vendo_test'
+$env:DATABASE_URL=$env:TEST_DATABASE_URL
 $env:ADMIN_PASSWORD='Development-password-123!'
 $env:PROVISION_KEY='development-provision-key-123456'
 $env:ALLOW_TEST_MAC='1'

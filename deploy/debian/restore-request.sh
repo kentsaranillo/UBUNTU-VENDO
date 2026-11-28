@@ -28,7 +28,7 @@ for request in "$REQUEST_DIR"/*.request; do
   IFS= read -r backup_name < "$processing" || backup_name=''
   supplied_id=$(sed -n '2p' "$processing")
   operation=$(sed -n '3p' "$processing")
-  if [[ "$supplied_id" != "$id" || ! "$operation" =~ ^(test|apply)$ || ! "$backup_name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*\.db$ || -L "$BACKUP_DIR/$backup_name" || ! -f "$BACKUP_DIR/$backup_name" ]]; then
+  if [[ "$supplied_id" != "$id" || ! "$operation" =~ ^(test|apply)$ || ! "$backup_name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*\.dump$ || -L "$BACKUP_DIR/$backup_name" || ! -f "$BACKUP_DIR/$backup_name" ]]; then
     write_status "$id" failed 'The restore request was invalid.'
     rm -f -- "$processing"
     continue

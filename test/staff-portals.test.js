@@ -1,3 +1,4 @@
+process.env.PG_SCHEMA='test_'+require('node:crypto').randomBytes(8).toString('hex');
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -6,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
 const { spawn } = require('node:child_process');
-const { DatabaseSync } = require('node:sqlite');
+const { PostgresDatabase } = require('../postgres-db');
 
 test('staff portals isolate records and make financial retries idempotent', async () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(),'vendo-staff-test-'));
@@ -16,7 +17,7 @@ test('staff portals isolate records and make financial retries idempotent', asyn
   await new Promise(resolve=>listener.close(resolve));
   const password='Staff-test-password-2026!';
   const file=path.join(temp,'test.db');
-  const child=spawn(process.execPath,[path.resolve(__dirname,'../server.js')],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),DATA_DIR:temp,DB_FILE:file,BACKUP_DIR:path.join(temp,'backups'),ADMIN_PASSWORD:password,PROVISION_KEY:'staff-test-provision-key',ALLOW_TEST_MAC:'1',DISABLE_SYSTEM_POWER:'1'},stdio:'ignore'});
+  const child=spawn(process.env.NODE_BINARY||process.execPath,[path.resolve(__dirname,'../server.js')],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),DATA_DIR:temp,DB_FILE:file,BACKUP_DIR:path.join(temp,'backups'),ADMIN_PASSWORD:password,PROVISION_KEY:'staff-test-provision-key',ALLOW_TEST_MAC:'1',DISABLE_SYSTEM_POWER:'1'},stdio:'ignore'});
   const base='http://127.0.0.1:'+port;
   let database;
   async function request(url,token,body){
@@ -39,7 +40,8 @@ test('staff portals isolate records and make financial retries idempotent', asyn
     const context=(await request('/api/staff/context',seller)).body;
     const rate=context.rates[0];
     const issue={rate_id:rate.id,quantity:2,request_key:'issue-test-0000001'};
-    const first=await request('/api/staff/issue',seller,issue);
+    const repeated=await Promise.all(Array.from({length:10},()=>request('/api/staff/issue',seller,issue)));
+    const first=repeated[0];for(const response of repeated){assert.equal(response.status,201);assert.deepEqual(response.body,first.body);}
     assert.equal(first.status,201);
     assert.deepEqual((await request('/api/staff/issue',seller,issue)).body,first.body);
     const own=(await request('/api/staff/context',seller)).body.vouchers;
@@ -49,9 +51,9 @@ test('staff portals isolate records and make financial retries idempotent', asyn
     await request('/api/staff/sold',seller,{voucher_id:own[0].id,request_key:'sale-test-owned-0001'});
     await request('/api/staff/sold',seller,{voucher_id:own[0].id,request_key:'sale-test-owned-0002'});
     assert.equal((await request('/api/staff/context',seller)).body.totals.sold,1);
-    database=new DatabaseSync(file);
-    const zone=database.prepare('SELECT id FROM zones LIMIT 1').get().id;
-    const station=Number(database.prepare("INSERT INTO machines(hardware_id,name,zone_id,token_hash,cash_on_hand_centavos) VALUES('STAFF-TEST','Assigned station',?,'unused',5000)").run(zone).lastInsertRowid);
+    database=new PostgresDatabase();
+    const zone=(await database.prepare('SELECT id FROM zones LIMIT 1').get()).id;
+    const station=Number((await database.prepare("INSERT INTO machines(hardware_id,name,zone_id,token_hash,cash_on_hand_centavos) VALUES('STAFF-TEST','Assigned station',?,'unused',5000)").run(zone)).lastInsertRowid);
     assert.equal((await request('/api/staff/access',admin,{user_id:ids['collector.one'],machine_ids:[station]})).status,200);
     assert.equal((await request('/api/staff/context',collector2)).body.stations.length,0);
     const collect={machine_id:station,expected_amount_centavos:5000,actual_amount_centavos:4900,request_key:'collection-test-0001'};
@@ -59,12 +61,12 @@ test('staff portals isolate records and make financial retries idempotent', asyn
     const receipt=await request('/api/staff/collect',collector,collect);assert.equal(receipt.status,201);
     assert.equal(receipt.body.variance_centavos,-100);
     assert.deepEqual((await request('/api/staff/collect',collector,collect)).body,receipt.body);
-    assert.equal(database.prepare('SELECT cash_on_hand_centavos cash FROM machines WHERE id=?').get(station).cash,0);
+    assert.equal((await database.prepare('SELECT cash_on_hand_centavos cash FROM machines WHERE id=?').get(station)).cash,0);
     assert.equal((await request('/api/staff/context',collector)).body.collections.length,1);
     assert.equal((await request('/api/staff/context',collector2)).body.collections.length,0);
     assert.equal((await request('/api/staff/collect',collector,{...collect,request_key:'collection-stale-0002'})).status,409);
   }finally{
-    database?.close();
+    if(database){try{await database.query('DROP SCHEMA "'+process.env.PG_SCHEMA+'" CASCADE');}finally{await database.close();}}
     child.kill();
     await new Promise(resolve=>child.once('exit',resolve));
     fs.rmSync(temp,{recursive:true,force:true});

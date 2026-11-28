@@ -82,6 +82,19 @@ function createPostgresFinance(db,{leaseSeconds=20,clock=()=>Date.now()}={}) {
   }
   return {
     state,
+    async changeAccess(zone,mac,action){
+      return db.transaction(async()=>{
+        await customer(zone,mac);
+        const row=await state(zone,mac);
+        if(action==='auto_resume'&&(row.status!=='paused'||!number(row.auto_reconnect||0)||row.remaining_seconds<=0))return false;
+        if(action==='pause'&&(row.status!=='active'||row.remaining_seconds<=0))fail('No active time to pause');
+        if(['resume','auto_resume'].includes(action)&&(row.status!=='paused'||row.remaining_seconds<=0))fail('No paused time to resume');
+        if(!['pause','resume','auto_resume'].includes(action))fail('Invalid access action',400);
+        const paused=action==='pause';
+        await db.query(`UPDATE access_entitlements SET status=$3,expires_at=$4,remaining_seconds=$5,auto_reconnect=0,last_seen_at=$6,updated_at=$6 WHERE zone_id=$1 AND client_mac=$2`,[zone,mac,paused?'paused':'active',paused?null:future(row.remaining_seconds),paused?row.remaining_seconds:0,iso()]);
+        return state(zone,mac);
+      });
+    },
     grantAccess: (zone,mac,seconds,rate='5M/5M',ip=null,machine=null)=>db.transaction(()=>grant(zone,mac,seconds,rate,ip,machine)),
     async recordPulse({machineId,sessionId,pulseId,valueCentavos}) {
       integer(machineId);integer(sessionId);integer(valueCentavos);

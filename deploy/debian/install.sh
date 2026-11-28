@@ -43,7 +43,10 @@ if ! command -v pppd >/dev/null 2>&1 || ! command -v pppoe >/dev/null 2>&1; then
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ppp pppoe
 fi
 
-for required_command in node rsync openssl dnsmasq nft ip tc modprobe sudo; do
+if ! command -v psql >/dev/null 2>&1; then apt-get update; DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql postgresql-client; fi
+systemctl enable --now postgresql
+
+for required_command in rsync openssl dnsmasq nft ip tc modprobe sudo; do
   command -v "$required_command" >/dev/null 2>&1 || {
     echo "Missing required command: $required_command" >&2
     exit 1
@@ -86,6 +89,12 @@ install -d -m 0750 -o vendo -g vendo "$DATA_DIR_DEFAULT" /var/backups/debian-ven
 rsync -a --delete --exclude data --exclude backups --exclude .git --exclude .pio --exclude node_modules "$SOURCE_DIR/" "$APP_DIR/"
 chown -R root:root "$APP_DIR"
 find "$APP_DIR" -type d -exec chmod 0755 {} +
+if ! command -v npm >/dev/null 2>&1; then apt-get update; DEBIAN_FRONTEND=noninteractive apt-get install -y npm; fi
+(cd "$APP_DIR" && npm ci --omit=dev --ignore-scripts)
+runuser -u postgres -- psql -v ON_ERROR_STOP=1 -tc "SELECT 1 FROM pg_roles WHERE rolname='vendo'" | grep -q 1 || runuser -u postgres -- createuser --no-superuser --no-createdb --no-createrole vendo
+# Root network daemons authenticate locally as a non-superuser role with only app privileges.
+runuser -u postgres -- psql -v ON_ERROR_STOP=1 -tc "SELECT 1 FROM pg_roles WHERE rolname='root'" | grep -q 1 || runuser -u postgres -- createuser --no-superuser --no-createdb --no-createrole --role=vendo root
+runuser -u postgres -- psql -v ON_ERROR_STOP=1 -tc "SELECT 1 FROM pg_database WHERE datname='vendoos'" | grep -q 1 || runuser -u postgres -- createdb --owner=vendo vendoos
 chmod 0755 "$APP_DIR"/deploy/debian/*.sh
 install -m 0644 "$APP_DIR/deploy/debian/vendoos-restore-tmpfiles.conf" /etc/tmpfiles.d/debian-vendoos-restore.conf
 systemd-tmpfiles --create /etc/tmpfiles.d/debian-vendoos-restore.conf
@@ -106,7 +115,8 @@ if [ ! -f "$CONFIG_DIR/vendo.env" ]; then
 PORT=$PORT
 HOST=0.0.0.0
 DATA_DIR=$DATA_DIR_DEFAULT
-DB_FILE=$DATA_DIR_DEFAULT/vendo.db
+DATABASE_URL=postgresql:///vendoos?host=/var/run/postgresql
+POSTGRES_DB=vendoos
 BACKUP_DIR=/var/backups/debian-vendoos
 CUSTOMER_IF=$CUSTOMER_IF
 WAN_IF=$WAN_IF
@@ -132,6 +142,7 @@ EOF
 fi
 chmod 0600 "$CONFIG_DIR/vendo.env"
 . "$CONFIG_DIR/vendo.env"
+[ -n "${DATABASE_URL:-}" ] || { echo 'Existing SQLite installation needs the verified PostgreSQL cutover workflow; stopping before network changes.' >&2; exit 1; }
 
 # Keep NetworkManager from reclaiming the dedicated customer interface.
 if systemctl is-active --quiet NetworkManager.service; then

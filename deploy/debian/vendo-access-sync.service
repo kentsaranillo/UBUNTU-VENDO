@@ -1,4 +1,6 @@
 [Unit]
+After=postgresql.service
+Requires=postgresql.service
 Description=Debian VendoOS firewall entitlement sync
 After=debian-vendoos.service vendo-firewall.service
 Requires=debian-vendoos.service vendo-firewall.service

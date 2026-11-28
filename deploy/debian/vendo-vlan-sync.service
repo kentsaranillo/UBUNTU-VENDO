@@ -1,4 +1,6 @@
 [Unit]
+After=postgresql.service
+Requires=postgresql.service
 Description=VendoOS managed VLAN and DHCP sync
 After=vendo-network.service vendo-firewall.service
 Requires=vendo-network.service vendo-firewall.service

@@ -62,10 +62,10 @@ Decrypt an offsite file on a trusted machine with the matching key file:
 ```sh
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 310000 \
   -pass file:/secure/path/offsite-backup-passphrase \
-  -in vendo-YYYYMMDDTHHMMSSZ.db.enc -out vendo-restore.db
+  -in vendo-YYYYMMDDTHHMMSSZ.db.enc -out vendo-restore.dump
 ```
 
-Then run `sqlite3 -readonly vendo-restore.db 'PRAGMA integrity_check;'` before importing through Admin restore.
+Then run `pg_restore --list vendo-restore.dump` before importing through Admin restore.
 
 ## Admin and network security
 

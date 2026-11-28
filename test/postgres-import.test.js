@@ -10,27 +10,10 @@ const path = require('node:path');
 const net = require('node:net');
 const { spawn } = require('node:child_process');
 
-test('entire application schema imports into PostgreSQL', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(),'vendo-pg-schema-'));
-  const socket = net.createServer();
-  await new Promise(resolve=>socket.listen(0,'127.0.0.1',resolve));
-  const port=socket.address().port;
-  await new Promise(resolve=>socket.close(resolve));
-  const child=spawn(process.execPath,[path.resolve(__dirname,'../server.js')],{
-    env:{...process.env,HOST:'127.0.0.1',PORT:String(port),DATA_DIR:dir,DB_FILE:path.join(dir,'test.db'),BACKUP_DIR:path.join(dir,'backups'),ADMIN_PASSWORD:'postgres-schema-test-password',PROVISION_KEY:'postgres-schema-test-provision',DISABLE_SYSTEM_POWER:'1'},stdio:'ignore'});
-  let sqlite; const pg=new PGlite();
-  try {
-    let ready=false;
-    for(let i=0;i<100;i++) {try{if((await fetch(`http://127.0.0.1:${port}/health`)).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,100));}
-    assert.ok(ready,'application schema initialized');
-    sqlite=new DatabaseSync(path.join(dir,'test.db'),{readOnly:true});
-    const result=await importSnapshot(sqlite,pg,'full_schema');
-    assert.ok(result.tables.length>25);
-  } finally {
-    sqlite?.close(); child.kill();
-    await new Promise(resolve=>child.exitCode!==null?resolve():child.once('exit',resolve));
-    await pg.close();fs.rmSync(dir,{recursive:true,force:true});
-  }
+test('entire legacy schema imports into PostgreSQL',async()=>{
+  const source=new DatabaseSync(':memory:');const pg=new PGlite();
+  try{source.exec(fs.readFileSync(path.join(__dirname,'fixtures/legacy-schema.sql'),'utf8'));const report=await importSnapshot(source,pg,'full_schema');assert.equal(report.tables.length,29);}
+  finally{source.close();await pg.close();}
 });
 
 test('PostgreSQL rehearsal preserves records, constraints, identity and rollback', async () => {

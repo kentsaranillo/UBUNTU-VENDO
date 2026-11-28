@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.10.57" defer>
+<script src="/assets/admin.js?v=0.10.57.pg1" defer>
 </script>
 <script src="/assets/admin-campaigns.js?v=2" defer></script>
 <!-- Previous asset revision markers retained for upgrade-test compatibility: style.css?v=0.8.6 admin.js?v=0.8.6 -->
@@ -1131,7 +1131,7 @@
 </div>
 <button id="backupNow" class="button secondary compact">Backup now</button>
 </div>
-<p class="muted">Automatic daily backups are integrity-checked. Download a copy below, or choose <strong>Restore</strong> to replace the full VendoOS database. Restore pauses customer access briefly, saves a safety copy first, and asks you to type <strong>RESTORE</strong>. You can also test a backup without changing live data over SSH with <code>sudo /opt/debian-vendoos/deploy/debian/restore.sh --test BACKUP.db</code>.</p>
+<p class="muted">Automatic daily backups use PostgreSQL dumps. Download a copy below, or choose <strong>Restore</strong> to replace the full VendoOS database. Restore pauses customer access briefly, saves a safety copy first, and asks you to type <strong>RESTORE</strong>. You can also test a backup without changing live data over SSH with <code>sudo /opt/debian-vendoos/deploy/debian/restore.sh --test BACKUP.dump</code>.</p>
 <div class="table-actions backup-batch-actions"><label class="check-label"><input id="selectAllBackups" type="checkbox"> Select all shown</label><button id="deleteSelectedBackups" type="button" class="button danger compact" disabled>Delete selected <span id="selectedBackupCount">0</span></button></div>
 <div id="backupList" class="health-list">
 </div>

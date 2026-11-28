@@ -1,0 +1,14 @@
+'use strict';
+const {spawnSync}=require('node:child_process');
+const path=require('node:path');
+if(!process.env.TEST_DATABASE_URL){console.error('Set TEST_DATABASE_URL to a dedicated PostgreSQL test database.');process.exit(1);}
+const env={...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL};
+delete env.TEST_API_ONLY;delete env.TEST_STATIC_ONLY;delete env.TEST_PG_RUNTIME;
+const node=env.NODE_BINARY||process.execPath;
+for(const file of ['e2e.test.js','staff-portals.test.js','postgres-import.test.js','postgres-network.test.js','postgres-finance.test.js','postgres-finance.test.js']){
+  const runtime=file==='postgres-finance.test.js'&&env.FINANCE_ALREADY_TESTED==='1';
+  const childEnv={...env,...(runtime?{TEST_PG_RUNTIME:'1'}:{})};
+  const result=spawnSync(node,[path.join(__dirname,'../test',file)],{env:childEnv,stdio:'inherit'});
+  if(result.error||result.status!==0){console.error('PostgreSQL tests failed:',file);process.exit(result.status||1);}
+  if(file==='postgres-finance.test.js')env.FINANCE_ALREADY_TESTED='1';
+}

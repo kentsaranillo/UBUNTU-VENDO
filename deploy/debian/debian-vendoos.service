@@ -1,4 +1,6 @@
 [Unit]
+After=postgresql.service
+Requires=postgresql.service
 Description=Debian VendoOS controller
 After=network-online.target vendo-network.service vendo-firewall.service vendo-dnsmasq.service
 Wants=network-online.target

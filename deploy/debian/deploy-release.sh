@@ -19,7 +19,7 @@ cleanup() {
   if [ "$result" != 0 ] && [ "$changed" = 1 ]; then
     echo "Deployment failed. Restoring $backup" >&2
     tar -xzf "$backup" -C "$APP"
-    systemctl restart debian-vendoos vendo-multiwan vendo-vlan-sync || true
+    systemctl restart debian-vendoos vendo-access-sync vendo-multiwan vendo-vlan-sync || true
     curl --fail --silent --max-time 5 http://127.0.0.1:3080/health || echo "Rollback needs attention" >&2
   fi
   [ "$timer_active" = 0 ] || systemctl start vendo-recovery.timer
@@ -31,7 +31,7 @@ trap 'exit 1' INT TERM
 # Reject traversal, links, runtime data and unrelated top-level paths.
 python3 - "$1" "$stage" <<'PY'
 import pathlib, sys, tarfile
-allowed = {'server.js', 'access-sync.js', 'multiwan-sync.js', 'vlan-sync.js', 'staff-portals.js',
+allowed = {'server.js', 'postgres-db.js', 'postgres-network.js', 'postgres-schema.js', 'postgres-finance.js', 'postgres-store.js', 'package-lock.json', 'access-sync.js', 'multiwan-sync.js', 'vlan-sync.js', 'staff-portals.js',
            'package.json', 'public', 'deploy', 'docs', 'firmware', 'tools', 'test',
            'README.md', '.gitignore', '.gitattributes'}
 with tarfile.open(sys.argv[1]) as archive:
@@ -47,7 +47,7 @@ for file in server.js access-sync.js multiwan-sync.js vlan-sync.js staff-portals
   [ ! -f "$stage/$file" ] || /usr/local/bin/node --check "$stage/$file"
 done
 if [ -d "$stage/deploy" ]; then
-  find "$stage/deploy" -name '*.sh' -type f -exec sh -c 'for script do sh -n "$script" || exit 1; done' sh {} +
+  find "$stage/deploy" -name '*.sh' -type f -exec sh -c 'for script do bash -n "$script" || exit 1; done' sh {} +
 fi
 if [ -d "$stage/public" ]; then
   find "$stage/public" -name '*.js' -type f -exec sh -c 'for script do /usr/local/bin/node --check "$script" || exit 1; done' sh {} +
@@ -65,11 +65,12 @@ sh "$APP/deploy/debian/backup.sh"
 systemctl stop vendo-recovery.timer
 changed=1
 cp -a "$stage/." "$APP/"
+(cd "$APP" && npm ci --omit=dev --ignore-scripts)
 chown -R root:root "$APP/public" "$APP/deploy"
-systemctl restart debian-vendoos vendo-multiwan vendo-vlan-sync
+systemctl restart debian-vendoos vendo-access-sync vendo-multiwan vendo-vlan-sync
 attempt=0
 healthy() {
-  for service in debian-vendoos vendo-multiwan vendo-vlan-sync; do
+  for service in debian-vendoos vendo-access-sync vendo-multiwan vendo-vlan-sync; do
     systemctl is-active --quiet "$service" || return 1
   done
   curl --fail --silent --max-time 3 http://127.0.0.1:3080/health

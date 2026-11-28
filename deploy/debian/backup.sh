@@ -1,18 +1,23 @@
 #!/bin/sh
 set -eu
+umask 077
+set -a
 . /etc/debian-vendoos/vendo.env
-BACKUP_DIR=/var/backups/debian-vendoos
+set +a
+BACKUP_DIR=${BACKUP_DIR:-/var/backups/debian-vendoos}
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 install -d -m 0750 -o vendo -g vendo "$BACKUP_DIR"
-/usr/bin/sqlite3 "$DB_FILE" ".backup '$BACKUP_DIR/vendo-$STAMP.db'"
-BACKUP_FILE="$BACKUP_DIR/vendo-$STAMP.db"
-if [ ! -s "$BACKUP_FILE" ] || [ "$(/usr/bin/sqlite3 -readonly "$BACKUP_FILE" 'PRAGMA integrity_check;')" != 'ok' ]; then
-  rm -f "$BACKUP_FILE"
-  echo "VendoOS backup failed integrity validation." >&2
-  exit 1
-fi
-chown vendo:vendo "$BACKUP_FILE"
-find "$BACKUP_DIR" -type f -name 'vendo-*.db' -mtime +30 -delete
+BACKUP_FILE="$BACKUP_DIR/vendo-$STAMP.dump"
+TEMP_FILE="$BACKUP_FILE.tmp"
+trap 'rm -f "$TEMP_FILE"' EXIT HUP INT TERM
+runuser -u postgres -- env PGHOST=/var/run/postgresql PGDATABASE="${POSTGRES_DB:-vendoos}" /usr/bin/pg_dump --format=custom --no-owner > "$TEMP_FILE"
+/usr/bin/pg_restore --list "$TEMP_FILE" >/dev/null
+[ -s "$TEMP_FILE" ] || exit 1
+chown vendo:vendo "$TEMP_FILE"
+chmod 0600 "$TEMP_FILE"
+mv "$TEMP_FILE" "$BACKUP_FILE"
+trap - EXIT HUP INT TERM
+find "$BACKUP_DIR" -type f -name 'vendo-*.dump' -mtime +30 -delete
 if [ -n "${OFFSITE_BACKUP_SSH_TARGET:-}" ] || [ -n "${OFFSITE_BACKUP_PATH:-}" ] || [ -n "${OFFSITE_BACKUP_SSH_KEY:-}" ] || [ -n "${OFFSITE_BACKUP_ENCRYPTION_KEY_FILE:-}" ]; then
   : "${OFFSITE_BACKUP_SSH_TARGET:?Set OFFSITE_BACKUP_SSH_TARGET to user@host when enabling offsite backup}"
   : "${OFFSITE_BACKUP_PATH:?Set OFFSITE_BACKUP_PATH when enabling offsite backup}"

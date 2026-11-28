@@ -11,7 +11,10 @@ test('native PostgreSQL: concurrent financial requests preserve money and time',
   let db;
   try {
     await admin.query(`CREATE SCHEMA ${schema}`);
-    db=createPostgresStore({connectionString:process.env.TEST_DATABASE_URL,max:10,options:`-c search_path=${schema},pg_catalog`});
+    if(process.env.TEST_PG_RUNTIME==='1'){
+      process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;process.env.PG_SCHEMA=schema;
+      db=new (require('../postgres-db').PostgresDatabase)();
+    } else db=createPostgresStore({connectionString:process.env.TEST_DATABASE_URL,max:10,options:`-c search_path=${schema},pg_catalog`});
     await db.query(`
       CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
       CREATE TABLE zones(id BIGINT PRIMARY KEY);
@@ -105,7 +108,10 @@ test('native PostgreSQL: concurrent financial requests preserve money and time',
     // Verify the ALS transaction stays on one connection and fully rolls back.
     await assert.rejects(db.transaction(async()=>{await db.query("INSERT INTO settings VALUES('rollback','yes')");await db.query('SELECT 1/0');}));
     assert.equal(await db.get("SELECT * FROM settings WHERE key='rollback'"),undefined);
-    await assert.rejects(db.transaction(()=>db.transaction(()=>db.query('SELECT 1'))),/Nested/);
+    if(process.env.TEST_PG_RUNTIME==='1'){
+      await assert.rejects(db.transaction(async()=>{await db.transaction(()=>db.query("INSERT INTO settings VALUES('nested-rollback','yes')"));throw new Error('rollback outer');}));
+      assert.equal(await db.get("SELECT * FROM settings WHERE key='nested-rollback'"),undefined);
+    } else await assert.rejects(db.transaction(()=>db.transaction(()=>db.query('SELECT 1'))),/Nested/);
     assert.equal(Number((await db.get('SELECT 1 AS n')).n),1);
     // An unrelated customer's row can be updated while another customer is
     // holding its row lock; there is no SQLite-style database-wide write lock.

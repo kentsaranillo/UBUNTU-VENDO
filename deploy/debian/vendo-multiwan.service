@@ -1,4 +1,6 @@
 [Unit]
+After=postgresql.service
+Requires=postgresql.service
 Description=VendoOS Multi-WAN health, failover and weighted load balancing
 After=network-online.target vendo-network.service vendo-firewall.service
 Wants=network-online.target
