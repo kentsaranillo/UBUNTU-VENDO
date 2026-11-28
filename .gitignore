@@ -4,6 +4,7 @@ backups/
 *.pid
 .env
 node_modules/
+output/postgres-performance/
 .pio/
 .venv/
 __pycache__/

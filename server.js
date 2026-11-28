@@ -7,6 +7,7 @@ const {
   asyncFind,
   asyncForEach
 } = require('./tools/async-collections');
+const {accessView,ratesForMachines,MACHINE_ROWS_SQL}=require('./postgres-reads');
 async function main() {
   'use strict';
 
@@ -831,11 +832,11 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   }
   async function activeUsers() {
     const leases = new Map(readDhcpLeases().map(lease => [lease.mac, lease]));
-    return await asyncMap(await db.prepare(`SELECT a.*,z.name zone_name,m.name machine_name,
+    return (await db.prepare(`SELECT a.*,z.name zone_name,m.name machine_name,
     (SELECT COUNT(*) FROM device_mac_history h WHERE h.identity_id=a.identity_id) mac_history_count,
     (SELECT h.mac FROM device_mac_history h WHERE h.identity_id=a.identity_id AND h.mac<>a.client_mac ORDER BY h.last_seen_at DESC LIMIT 1) previous_mac
-    FROM access_entitlements a JOIN zones z ON z.id=a.zone_id LEFT JOIN machines m ON m.id=a.last_machine_id WHERE a.status IN ('active','paused','blocked') ORDER BY a.updated_at DESC`).all(), async row => {
-      const state = await accessState(row.zone_id, row.client_mac);
+    FROM access_entitlements a JOIN zones z ON z.id=a.zone_id LEFT JOIN machines m ON m.id=a.last_machine_id WHERE a.status IN ('active','paused','blocked') ORDER BY a.updated_at DESC`).all()).map(row => {
+      const state = accessView(row);
       const lease = leases.get(row.client_mac) || {};
       return {
         id: row.id,
@@ -1303,11 +1304,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     return values;
   }
   async function machineRows() {
-    return (await db.prepare(`SELECT m.*,z.name zone_name,z.code zone_code,
-    CASE WHEN m.last_seen_at>? THEN 1 ELSE 0 END online,
-    (SELECT COUNT(*) FROM access_entitlements a WHERE a.last_machine_id=m.id AND a.status='active' AND a.expires_at>?) active_users,
-    (SELECT COALESCE(SUM(amount_centavos),0) FROM sales s WHERE s.machine_id=m.id AND s.created_at>=datetime('now','start of day')) sales_today_centavos
-    FROM machines m JOIN zones z ON z.id=m.zone_id WHERE m.enabled=1 ORDER BY m.name`).all(onlineCutoff(), nowIso())).map(row => {
+    return (await db.query(MACHINE_ROWS_SQL,[onlineCutoff(),nowIso()]).then(result=>result.rows)).map(row => {
       try {
         row.telemetry = JSON.parse(row.last_status_json || '{}');
       } catch {
@@ -1767,41 +1764,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       cleaning = false;
     }
   }
-  async function accessState(zone, mac) {
-    const row = await db.prepare('SELECT * FROM access_entitlements WHERE zone_id=? AND client_mac=?').get(zone, mac);
-    if (!row) return {
-      status: 'none',
-      auto_reconnect: false,
-      remaining_seconds: 0,
-      expires_at: null,
-      rate_limit: null,
-      ip_address: null,
-      bytes_in: 0,
-      bytes_out: 0
-    };
-    if (row.status === 'blocked') return {
-      status: 'blocked',
-      auto_reconnect: false,
-      remaining_seconds: 0,
-      expires_at: null,
-      rate_limit: row.rate_limit,
-      ip_address: row.ip_address,
-      bytes_in: Number(row.bytes_in || 0),
-      bytes_out: Number(row.bytes_out || 0)
-    };
-    let remaining = Number(row.remaining_seconds || 0);
-    if (row.status === 'active' && row.expires_at) remaining = Math.max(0, Math.ceil((Date.parse(row.expires_at) - Date.now()) / 1000));
-    return {
-      status: remaining > 0 ? row.status : 'expired',
-      auto_reconnect: Boolean(row.auto_reconnect) && row.status === 'paused' && remaining > 0,
-      remaining_seconds: remaining,
-      expires_at: row.expires_at,
-      rate_limit: row.rate_limit,
-      ip_address: row.ip_address,
-      bytes_in: Number(row.bytes_in || 0),
-      bytes_out: Number(row.bytes_out || 0)
-    };
-  }
+  async function accessState(zone, mac) { return accessView(await db.prepare('SELECT * FROM access_entitlements WHERE zone_id=? AND client_mac=?').get(zone,mac)); }
   async function autoReconnectAccess(zone, mac) {
     const result = await finance.changeAccess(Number(zone), mac, 'auto_resume');
     if (!result) return false;
@@ -2396,7 +2359,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         await autoReconnectAccess(currentZone.id, mac);
         const zones = await db.prepare('SELECT id,code,name,gateway FROM zones WHERE enabled=1 ORDER BY name').all();
         const machines = await db.prepare(`SELECT id,name,zone_id,last_seen_at FROM machines WHERE enabled=1 AND zone_id=? AND last_seen_at>? ORDER BY name`).all(currentZone.id, onlineCutoff());
-        const machine_rates = Object.fromEntries(await asyncMap(machines, async machine => [machine.id, await ratesFor(machine.zone_id, machine.id)]));
+        const machine_rates = await ratesForMachines(db,machines);
         const settings = await publicBranding();
         const selectedMachine = machines.find(machine => machine.id === Number(currentZone.default_machine_id)) || (machines.length === 1 ? machines[0] : null);
         const campaigns = settings.portal_theme === 'lite' ? [] : await db.prepare(`SELECT id,name,headline,body,image_url,target_url,sponsor FROM ad_campaigns WHERE enabled=1 AND (zone_id IS NULL OR zone_id=?) AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>?) ORDER BY id DESC LIMIT 3`).all(currentZone.id, nowIso(), nowIso());
@@ -3207,13 +3170,13 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       });
       if (method === 'GET' && pathname === '/api/admin/summary') {
         const machines = await machineRows();
-        const users = await activeUsers();
+        const activeCount=Number((await db.get("SELECT count(*) AS n FROM access_entitlements WHERE status='active' AND ((expires_at IS NOT NULL AND expires_at>$1) OR (expires_at IS NULL AND remaining_seconds>0))",[nowIso()])).n);
         const summary = {
           sales_today_centavos: Number((await db.prepare(`SELECT COALESCE(SUM(amount_centavos),0) total FROM sales WHERE created_at>=datetime('now','start of day')`).get()).total),
           sales_week_centavos: Number((await db.prepare(`SELECT COALESCE(SUM(amount_centavos),0) total FROM sales WHERE created_at>=datetime('now','-6 days','start of day')`).get()).total),
           sales_month_centavos: Number((await db.prepare(`SELECT COALESCE(SUM(amount_centavos),0) total FROM sales WHERE created_at>=datetime('now','start of month')`).get()).total),
           cash_waiting_centavos: machines.reduce((sum, item) => sum + Number(item.cash_on_hand_centavos || 0), 0),
-          active_users: users.filter(item => item.status === 'active').length,
+          active_users: activeCount,
           online_machines: machines.filter(item => item.online).length,
           total_machines: machines.length,
           machines,
@@ -3258,7 +3221,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           });
           const action = cleanText(body.action, 20);
           if (action === 'extend') await grantAccess(row.zone_id, row.client_mac, int(body.seconds, 0, 60, 365 * 86400), row.rate_limit, row.ip_address, row.last_machine_id);else if (action === 'pause') {
-            const state = await accessState(row.zone_id, row.client_mac);
+            const state = accessView(row);
             if (state.status !== 'active' || state.remaining_seconds <= 0) return json(res, 409, {
               error: 'No active time to pause'
             });
@@ -3267,13 +3230,13 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
             if ((await settingsMap()).auto_pause_reconnect_enabled === '0') return json(res, 409, {
               error: 'Automatic pause and reconnect is disabled in System settings'
             });
-            const state = await accessState(row.zone_id, row.client_mac);
+            const state = accessView(row);
             if (state.status !== 'active' || state.remaining_seconds <= 0) return json(res, 409, {
               error: 'No active time to auto pause'
             });
             await db.prepare(`UPDATE access_entitlements SET status='paused',expires_at=NULL,remaining_seconds=?,auto_reconnect=1,updated_at=? WHERE id=?`).run(state.remaining_seconds, nowIso(), row.id);
           } else if (action === 'resume') {
-            const state = await accessState(row.zone_id, row.client_mac);
+            const state = accessView(row);
             if (state.status !== 'paused' || state.remaining_seconds <= 0) return json(res, 409, {
               error: 'No paused time to reconnect'
             });
