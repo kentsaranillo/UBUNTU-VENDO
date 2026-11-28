@@ -7,7 +7,7 @@ async function api(url, options = {}) {
   const deviceKey = localStorage.getItem('vendo_device_key') || '';
   const response = await fetch(url, { cache: 'no-store', ...options, headers: { 'content-type': 'application/json', ...(deviceKey ? { 'x-vendo-device-key': deviceKey } : {}), ...(options.headers || {}) } });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+  if (!response.ok) { const error=new Error(data.error || `Request failed (${response.status})`);error.status=response.status;throw error; }
   return data;
 }
 function money(centavos) { return `₱${(Number(centavos || 0) / 100).toFixed(2)}`; }
@@ -189,7 +189,7 @@ async function startCoin() {
   try {
     notice('');
     const session = await api('/api/public/sessions', { method: 'POST', body: JSON.stringify({ machine_id: selectedMachine() }) });
-    stopCoinCountdown(); state.session = session; state.lastCoinAmount = Number(session.amount_centavos || 0); renderCoin(session); openModal('coinModal'); playAudio($('insertCoinAudio'),'insert'); if (!startCoinStream()) pollCoin();
+    stopCoinCountdown(); state.session = session; state.lastCoinAmount = Number(session.amount_centavos || 0); renderCoin(session); openModal('coinModal'); playAudio($('insertCoinAudio'),'insert'); startCoinStream(); pollCoin();
   } catch (error) { notice(error.message, true); }
   finally {
     button.disabled = !selectedMachine();
@@ -215,12 +215,23 @@ function startCoinStream() {
   stream.onmessage = event => {
     if (!state.session || state.session.id !== id) return stopCoinStream();
     try {
-      const session = JSON.parse(event.data); session.token = token; state.session = session; renderCoin(session);
-      if (session.status !== 'open') { stopCoinCountdown(); stopCoinStream(); clearTimeout(state.timer); pollCoin(); }
+      const session = JSON.parse(event.data); session.token = token;
+      if (applyCoinUpdate(session) && session.status !== 'open') finishCoinUpdate(session).catch(error=>notice(error.message,true));
     } catch {}
   };
   stream.onerror = () => { if (!state.session || state.session.id !== id) return; stopCoinStream(); clearTimeout(state.timer); state.timer = setTimeout(pollCoin, 500); };
   return true;
+}
+function applyCoinUpdate(session) {
+  if(!state.session || session.id!==state.session.id)return false;
+  if(state.session.status!=='open'&&session.status==='open')return false;
+  if(Number(session.amount_centavos)<Number(state.session.amount_centavos))return false;
+  session.token=state.session.token;state.session=session;renderCoin(session);return true;
+}
+async function finishCoinUpdate(session) {
+  if(!state.session||state.session.id!==session.id)return;
+  state.session=null;clearTimeout(state.timer);stopCoinCountdown();stopCoinStream();stopInsertAudio();closeModal('coinModal');
+  await refreshAccess();if(session.status==='completed')notice('Time added. Internet access is active.');
 }
 function renderCoin(session) {
   const amount = Number(session.amount_centavos || 0);
@@ -233,13 +244,21 @@ function renderCoin(session) {
 }
 async function pollCoin() {
   clearTimeout(state.timer); if (!state.session) return;
+  if(state.coinPollInFlight){state.timer=setTimeout(pollCoin,750);return;}
+  state.coinPollInFlight=true;
+  const id=state.session.id,token=state.session.token;
+  const controller=window.AbortController?new AbortController():null;
+  const timeout=controller?setTimeout(()=>controller.abort(),5000):null;
   try {
-    const session = await api(`/api/public/sessions/${state.session.id}`, { headers: { authorization: `Bearer ${state.session.token}` } });
-    session.token = state.session.token; state.session = session; renderCoin(session);
-    if (session.status === 'completed') { stopCoinCountdown(); stopCoinStream(); stopInsertAudio(); closeModal('coinModal'); state.session = null; await refreshAccess(); notice('Time added. Internet access is active.'); return; }
-    if (session.status !== 'open') { stopCoinCountdown(); stopCoinStream(); stopInsertAudio(); closeModal('coinModal'); state.session = null; await refreshAccess(); return; }
-  } catch (error) { stopCoinCountdown(); stopCoinStream(); stopInsertAudio(); closeModal('coinModal'); state.session = null; notice(error.message, true); await refreshAccess(); return; }
-  state.timer = setTimeout(pollCoin, 1500);
+    const session = await api(`/api/public/sessions/${id}`, { headers: { authorization: `Bearer ${token}` },...(controller?{signal:controller.signal}:{}) });
+    if(applyCoinUpdate(session)&&session.status!=='open')await finishCoinUpdate(session);
+  } catch (error) {
+    if(state.session?.id===id&&[401,403,404].includes(error.status)){await finishCoinUpdate(state.session);notice(error.message,true);}
+    // Keep the session and paid amount during temporary network failures.
+  } finally {
+    clearTimeout(timeout);state.coinPollInFlight=false;
+    if(state.session?.id===id)state.timer=setTimeout(pollCoin,state.coinStream?.readyState===1?1500:750);
+  }
 }
 async function completeCoin() {
   if (!state.session) return;

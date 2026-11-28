@@ -82,6 +82,7 @@ function createPostgresFinance(db,{leaseSeconds=20,clock=()=>Date.now()}={}) {
   }
   return {
     state,
+    quote:async(zone,amount,machine)=>{integer(amount,0);return credit(amount,amount>0?await rates(zone,machine):[]);},
     async changeAccess(zone,mac,action){
       return db.transaction(async()=>{
         await customer(zone,mac);

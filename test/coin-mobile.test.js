@@ -1,0 +1,22 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+function mobile(api){
+ const source=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
+ const definitions=source.slice(source.indexOf('function applyCoinUpdate'),source.indexOf('function renderCoin(session)'))+source.slice(source.indexOf('async function pollCoin()'),source.indexOf('async function completeCoin()'));
+ const state={session:{id:1,token:'test',status:'open',amount_centavos:100},coinStream:null};
+ const delays=[];const ctx={state,api,window:{},AbortController,notice:()=>{},renderCoin:()=>{},clearTimeout:()=>{},setTimeout:(fn,ms)=>{delays.push(ms);return 1;},stopCoinCountdown:()=>{},stopCoinStream:()=>{},stopInsertAudio:()=>{},closeModal:()=>{},refreshAccess:async()=>{}};
+ vm.createContext(ctx);vm.runInContext(definitions,ctx);return {ctx,state,delays};
+}
+test('mobile polling cannot overwrite a newer streamed credit',async()=>{
+ let release;const {ctx,state}=mobile(()=>new Promise(r=>release=r));
+ const pending=ctx.pollCoin();ctx.applyCoinUpdate({id:1,status:'open',amount_centavos:200});release({id:1,status:'open',amount_centavos:100});await pending;
+ assert.equal(state.session.amount_centavos,200);
+});
+test('mobile retains paid credit on temporary failure and retries promptly',async()=>{
+ const {ctx,state,delays}=mobile(async()=>{throw new Error('connection interrupted');});await ctx.pollCoin();
+ assert.equal(state.session.amount_centavos,100);assert.equal(delays.at(-1),750);
+});
+test('healthy event stream still gets a safety poll and terminal state cannot reopen',async()=>{
+ const {ctx,state,delays}=mobile(async()=>({id:1,status:'open',amount_centavos:100}));state.coinStream={readyState:1};await ctx.pollCoin();assert.equal(delays.at(-1),1500);
+ ctx.applyCoinUpdate({id:1,status:'completed',amount_centavos:100});assert.equal(ctx.applyCoinUpdate({id:1,status:'open',amount_centavos:100}),false);
+});

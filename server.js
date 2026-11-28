@@ -1673,52 +1673,9 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       }
     };
   }
-  async function publishCoinSession(id) {
-    const listeners = coinSessionStreams.get(Number(id));
-    if (!listeners?.size) return;
-    const row = await db.prepare('SELECT * FROM coin_sessions WHERE id=?').get(Number(id));
-    if (!row) return;
-    const message = `data: ${JSON.stringify(await sessionView(row))}\n\n`;
-    for (const res of [...listeners]) {
-      try {
-        res.write(message);
-      } catch {
-        listeners.delete(res);
-      }
-    }
-    if (row.status !== 'open') {
-      for (const res of [...listeners]) {
-        try {
-          res.end();
-        } catch {}
-      }
-      coinSessionStreams.delete(Number(id));
-    }
-  }
-  async function openCoinSessionStream(req, res, row) {
-    res.writeHead(200, {
-      'content-type': 'text/event-stream; charset=utf-8',
-      'cache-control': 'no-store',
-      connection: 'keep-alive',
-      'x-accel-buffering': 'no'
-    });
-    res.write(`data: ${JSON.stringify(await sessionView(row))}\n\n`);
-    const id = Number(row.id);
-    const listeners = coinSessionStreams.get(id) || new Set();
-    listeners.add(res);
-    coinSessionStreams.set(id, listeners);
-    const keepAlive = setInterval(() => {
-      try {
-        res.write(': keepalive\n\n');
-      } catch {}
-    }, 10000);
-    keepAlive.unref();
-    req.on('close', () => {
-      clearInterval(keepAlive);
-      listeners.delete(res);
-      if (!listeners.size) coinSessionStreams.delete(id);
-    });
-  }
+  const coinUpdates=require('./coin-updates').createCoinUpdates({streams:coinSessionStreams,read:id=>db.prepare('SELECT * FROM coin_sessions WHERE id=?').get(id),view:sessionView});
+  async function publishCoinSession(id){return coinUpdates.publish(id);}
+  async function openCoinSessionStream(req,res,row){return coinUpdates.subscribe(req,res,row.id);}
   let cleaning = false,
     lastCleanupAt = 0,
     lastRolloutAdvanceAt = 0,
@@ -1795,37 +1752,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     if (defaults.length) return defaults;
     return await db.prepare(`${select} WHERE (zone_id=? OR zone_id IS NULL) ${includeDisabled ? '' : 'AND enabled=1'} ORDER BY sort_order,price_centavos`).all(zone);
   }
-  async function coinCredit(zone, amount, machineId = null) {
-    const rates = await ratesFor(zone, machineId);
-    if (!rates.length || amount <= 0) return {
-      seconds: 0,
-      rate_limit: '5M/5M'
-    };
-    const dp = Array(amount + 1).fill(null);
-    dp[0] = {
-      seconds: 0,
-      rate_limit: rates[0].rate_limit
-    };
-    for (let cents = 1; cents <= amount; cents += 1) {
-      for (const rate of rates) {
-        const price = Number(rate.price_centavos);
-        if (price <= cents && dp[cents - price]) {
-          const candidate = {
-            seconds: dp[cents - price].seconds + Number(rate.duration_seconds),
-            rate_limit: rate.rate_limit
-          };
-          if (!dp[cents] || candidate.seconds > dp[cents].seconds) dp[cents] = candidate;
-        }
-      }
-    }
-    if (dp[amount]) return dp[amount];
-    let best = {
-      seconds: 0,
-      rate_limit: rates[0].rate_limit
-    };
-    for (let cents = 0; cents <= amount; cents += 1) if (dp[cents] && dp[cents].seconds > best.seconds) best = dp[cents];
-    return best;
-  }
+  async function coinCredit(zone,amount,machineId=null){return finance.quote(zone,amount,machineId);}
   async function requireMac(req, res) {
     const mac = await resolveMac(req);
     if (!mac) json(res, 409, {
@@ -2078,7 +2005,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     if (identity && points > 0) await db.prepare('INSERT OR IGNORE INTO loyalty_ledger(identity_id,points,reason,reference) VALUES(?,?,?,?)').run(identity.id, points, reason, `LOYALTY-${reference}`);
   }
   async function sessionView(row) {
-    const credit = await coinCredit(row.zone_id, Number(row.amount_centavos), row.machine_id);
+    const credit = row.status==='completed'?{seconds:Number(row.credited_seconds)}:await coinCredit(row.zone_id, Number(row.amount_centavos), row.machine_id);
     return {
       id: row.id,
       machine_id: row.machine_id,
@@ -2940,8 +2867,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           pulseId,
           valueCentavos: value
         });
-        await publishCoinSession(result.session.id);
-        return json(res, 200, await sessionView(result.session));
+        const snapshot=await publishCoinSession(result.session.id);
+        return json(res,200,snapshot);
       }
       if (method === 'POST' && pathname === '/api/device/complete') {
         const machine = await machineAuth(req, res);

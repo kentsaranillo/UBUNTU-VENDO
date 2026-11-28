@@ -375,12 +375,12 @@ test('runtime is capacity tuned for 1000 active vendo stations', () => {
   assert.match(source, /target_active_stations:\s*1000/);
   assert.match(source, /server\.maxConnections = 5000/);
   assert.match(source, /setInterval\((?:async )?\(\) => cleanup\(true\)\.catch/);
-  assert.match(portal, /if \(!startCoinStream\(\)\) pollCoin\(\)/);
-  assert.match(portal, /setTimeout\(pollCoin, 1500\)/);
+  assert.match(portal, /startCoinStream\(\); pollCoin\(\)/);
+  assert.match(portal, /readyState===1\?1500:750/);
   assert.match(portal, /setInterval\(renderCoinCountdown, 250\)/);
   assert.match(portal, /coinDeadline - Date\.now\(\)/);
   assert.match(portal, /String\(value\)\.padStart\(2, '0'\)/);
-  assert.doesNotMatch(portal, /startCoinStream\(\); pollCoin\(\)/);
+
   assert.match(firmware, /VENDO_FIRMWARE_VERSION "0\.2\.\d+"/);
   assert.match(firmware, /heartbeatJitterMs/);
   assert.match(firmware, /heartbeat_idle_ms/);
@@ -458,9 +458,10 @@ test('complete Debian-native vendo flow', async () => {
   const streamResponse = await fetch(`${base}/api/public/sessions/${session.id}/stream?token=${encodeURIComponent(session.token)}`); assert.equal(streamResponse.status, 200); assert.match(streamResponse.headers.get('content-type'), /text\/event-stream/); const streamReader = streamResponse.body.getReader(); const firstStreamEvent = await streamReader.read(); assert.match(new TextDecoder().decode(firstStreamEvent.value), /"amount_centavos":0/);
   result = await request('/api/device/heartbeat', { method: 'POST', headers: deviceHeaders, body: '{}' }); assert.equal(result.body.coin_slot_enabled, true);
 
+  const pulseStarted=performance.now();
   result = await request('/api/device/pulse', { method: 'POST', headers: deviceHeaders, body: JSON.stringify({ pulse_id: 'boot1-1', value_centavos: 100 }) });
   assert.equal(result.response.status, 200); assert.equal(result.body.amount_centavos, 100); assert.equal(result.body.credited_seconds, 600); assert.ok(result.body.seconds_left >= 4 && result.body.seconds_left <= 5, 'each pulse must reset the configured lease');
-  const pulseStreamEvent = await streamReader.read(); assert.match(new TextDecoder().decode(pulseStreamEvent.value), /"amount_centavos":100/); await streamReader.cancel();
+  const pulseStreamEvent = await streamReader.read(); console.log('Confirmed PostgreSQL pulse-to-SSE latency ms:',(performance.now()-pulseStarted).toFixed(2)); assert.match(new TextDecoder().decode(pulseStreamEvent.value), /"amount_centavos":100/); await streamReader.cancel();
   result = await request('/api/device/pulse', { method: 'POST', headers: deviceHeaders, body: JSON.stringify({ pulse_id: 'boot1-1', value_centavos: 100 }) });
   assert.equal(result.body.amount_centavos, 100, 'duplicate pulses must be idempotent');
   result = await request('/api/device/pulse', { method: 'POST', headers: deviceHeaders, body: JSON.stringify({ pulse_id: 'boot1-2', value_centavos: 100 }) });
