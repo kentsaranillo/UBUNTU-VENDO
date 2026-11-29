@@ -21,7 +21,7 @@ test('native PostgreSQL: concurrent financial requests preserve money and time',
       CREATE TABLE machines(id BIGINT PRIMARY KEY,enabled BIGINT DEFAULT 1,cash_on_hand_centavos BIGINT DEFAULT 0,lifetime_coin_centavos BIGINT DEFAULT 0,last_coin_at TEXT,updated_at TEXT);
       CREATE TABLE rates(id BIGINT PRIMARY KEY,zone_id BIGINT,enabled BIGINT DEFAULT 1,is_default BIGINT DEFAULT 1,sort_order BIGINT DEFAULT 0,price_centavos BIGINT,duration_seconds BIGINT,rate_limit TEXT);
       CREATE TABLE machine_rates(machine_id BIGINT,rate_id BIGINT REFERENCES rates(id));
-      CREATE TABLE coin_sessions(id BIGINT PRIMARY KEY,machine_id BIGINT REFERENCES machines(id),zone_id BIGINT,client_mac TEXT,client_ip TEXT,status TEXT DEFAULT 'open',amount_centavos BIGINT DEFAULT 0,credited_seconds BIGINT DEFAULT 0,lease_expires_at TEXT,completed_at TEXT);
+      CREATE TABLE coin_sessions(id BIGINT PRIMARY KEY,machine_id BIGINT REFERENCES machines(id),zone_id BIGINT,client_mac TEXT,client_ip TEXT,status TEXT DEFAULT 'open',recovery_pending BIGINT DEFAULT 0,amount_centavos BIGINT DEFAULT 0,credited_seconds BIGINT DEFAULT 0,lease_expires_at TEXT,completed_at TEXT);
       CREATE UNIQUE INDEX one_open_session ON coin_sessions(machine_id) WHERE status='open';
       CREATE TABLE coin_pulses(id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,machine_id BIGINT REFERENCES machines(id),session_id BIGINT REFERENCES coin_sessions(id),pulse_id TEXT,value_centavos BIGINT CHECK(value_centavos>0),UNIQUE(machine_id,pulse_id));
       CREATE TABLE access_entitlements(id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,zone_id BIGINT,client_mac TEXT,status TEXT,expires_at TEXT,remaining_seconds BIGINT DEFAULT 0,rate_limit TEXT,ip_address TEXT,last_machine_id BIGINT,first_seen_at TEXT,last_seen_at TEXT,updated_at TEXT,auto_reconnect BIGINT DEFAULT 0,UNIQUE(zone_id,client_mac));
@@ -105,6 +105,35 @@ test('native PostgreSQL: concurrent financial requests preserve money and time',
     await db.query('INSERT INTO coin_sessions(id,machine_id,zone_id,client_mac,lease_expires_at) VALUES(4,3,1,$1,$2)',['02:00:00:00:00:04',new Date(now+60000).toISOString()]);
     await finance.recordPulse({machineId:3,sessionId:4,pulseId:'fractional-rate',valueCentavos:350});
     assert.equal(Number((await finance.completeSession(4)).session.credited_seconds),1000);
+    // Paid cancellation is completion and is idempotent under competing Done requests.
+    await db.query('INSERT INTO machines(id) VALUES(4),(5),(6),(7)');
+    for(const [id,machine,amount,expires]of [[5,4,100,now+60000],[6,5,0,now+60000],[7,6,100,now-1000],[8,7,0,now-1000]]){
+      await db.query('INSERT INTO coin_sessions(id,machine_id,zone_id,client_mac,amount_centavos,lease_expires_at) VALUES($1,$2,1,$3,$4,$5)',[id,machine,'02:00:00:00:01:'+String(id).padStart(2,'0'),amount,new Date(expires).toISOString()]);
+    }
+    const closes=await Promise.all(Array.from({length:20},(_,i)=>i%2?finance.closeSession(5):finance.completeSession(5)));
+    assert.equal(closes.filter(r=>!r.duplicate).length,1);
+    assert.equal((await db.get('SELECT status FROM coin_sessions WHERE id=5')).status,'completed');
+    assert.equal(Number((await db.get('SELECT count(*) AS n FROM sales WHERE session_id=5')).n),1);
+    assert.equal((await finance.closeSession(6,{expiredOnly:true})).session.status,'open','stale expiry work cannot cancel a renewed session');
+    await finance.recordPulse({machineId:5,sessionId:6,pulseId:'cancel-pulse-race',valueCentavos:100});
+    await Promise.allSettled([finance.closeSession(6),finance.recordPulse({machineId:5,sessionId:6,pulseId:'cancel-racing-pulse',valueCentavos:100})]);
+    const cancelledPaid=await db.get('SELECT * FROM coin_sessions WHERE id=6');
+    assert.equal(cancelledPaid.status,'completed');
+    assert.equal(Number(cancelledPaid.amount_centavos),Number((await db.get('SELECT sum(value_centavos) AS n FROM coin_pulses WHERE session_id=6')).n));
+    assert.equal(Number((await db.get('SELECT amount_centavos FROM sales WHERE session_id=6')).amount_centavos),Number(cancelledPaid.amount_centavos));
+    assert.equal((await finance.closeSession(7,{expiredOnly:true})).session.status,'completed');
+    assert.equal((await finance.closeSession(8,{expiredOnly:true})).session.status,'expired');
+    await assert.rejects(finance.closeSession(3,{expiredOnly:false}),/blocked/);
+    assert.equal((await db.get('SELECT status FROM coin_sessions WHERE id=3')).status,'open');
+    // A failed paid completion releases the slot without losing recoverable credit.
+    await db.query('UPDATE coin_sessions SET lease_expires_at=$1 WHERE id=3',[new Date(now-1000).toISOString()]);
+    await finance.deferSession(3);
+    const deferred=await db.get('SELECT * FROM coin_sessions WHERE id=3');assert.equal(deferred.status,'expired');assert.equal(Number(deferred.recovery_pending),1);
+    await db.query('INSERT INTO coin_sessions(id,machine_id,zone_id,client_mac,lease_expires_at) VALUES(9,2,1,$1,$2)',['02:00:00:00:02:09',new Date(now+60000).toISOString()]);
+    await db.query("UPDATE access_entitlements SET status='expired' WHERE zone_id=1 AND client_mac=$1",[fresh]);
+    assert.equal((await finance.closeSession(3,{expiredOnly:true})).session.status,'completed');
+    assert.equal(Number((await db.get('SELECT recovery_pending FROM coin_sessions WHERE id=3')).recovery_pending),0);
+    assert.equal((await db.get('SELECT status FROM coin_sessions WHERE id=9')).status,'open');
     // Verify the ALS transaction stays on one connection and fully rolls back.
     await assert.rejects(db.transaction(async()=>{await db.query("INSERT INTO settings VALUES('rollback','yes')");await db.query('SELECT 1/0');}));
     assert.equal(await db.get("SELECT * FROM settings WHERE key='rollback'"),undefined);

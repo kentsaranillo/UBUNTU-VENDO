@@ -225,6 +225,7 @@ CREATE TABLE IF NOT EXISTS events (
     const columns = await db.prepare('SELECT column_name AS name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name=?').all(table);
     if (!columns.some(item => item.name === column)) await db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   }
+  await ensureColumn('coin_sessions','recovery_pending','INTEGER NOT NULL DEFAULT 0');
   await ensureColumn('machines', 'location', "TEXT NOT NULL DEFAULT ''");
   await ensureColumn('machines', 'board', "TEXT NOT NULL DEFAULT 'ESP8266'");
   await ensureColumn('machines', 'device_type', "TEXT NOT NULL DEFAULT 'coin'");
@@ -1680,6 +1681,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     lastCleanupAt = 0,
     lastRolloutAdvanceAt = 0,
     lastEventPruneAt = 0;
+  const coinRecoveryRetryAt=new Map();
   async function cleanup(force = false) {
     const startedAt = Date.now();
     if (cleaning || !force && startedAt - lastCleanupAt < 750) return;
@@ -1687,23 +1689,20 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     lastCleanupAt = startedAt;
     try {
       const now = nowIso();
-      const expiredSessions = await db.prepare(`SELECT * FROM coin_sessions WHERE status='open' AND lease_expires_at<=?`).all(now);
+      const expiredSessions = await db.prepare(`SELECT * FROM coin_sessions WHERE (status='open' AND lease_expires_at<=?) OR (status='expired' AND recovery_pending=1)`).all(now);
       for (const row of expiredSessions) {
-        if (Number(row.amount_centavos) > 0) {
-          try {
-            await completeSession(row, true);
-          } catch (error) {
-            await db.prepare(`UPDATE coin_sessions SET status='expired' WHERE id=? AND status='open'`).run(row.id);
-            await event('error', 'coin.auto_credit_failed', `Coin session ${row.id} could not be credited automatically`, {
-              machine_id: row.machine_id,
-              amount_centavos: row.amount_centavos,
-              error: String(error?.message || error)
-            });
-            await publishCoinSession(row.id);
-          }
-        } else {
-          await db.prepare(`UPDATE coin_sessions SET status='expired' WHERE id=? AND status='open'`).run(row.id);
+        if(startedAt<(coinRecoveryRetryAt.get(row.id)||0))continue;
+        try{
+          await finance.closeSession(Number(row.id),{expiredOnly:true});
+          coinRecoveryRetryAt.delete(row.id);
           await publishCoinSession(row.id);
+        }catch(error){
+          // Preserve paid sessions on transient DB or pricing failures.
+          // Retry without flooding the ledger/log on each maintenance tick.
+          coinRecoveryRetryAt.set(row.id,Date.now()+60000);
+          await finance.deferSession(Number(row.id));
+          await publishCoinSession(row.id);
+          await event('error','coin.auto_credit_failed',`Coin session ${row.id} remains pending for recovery`,{machine_id:row.machine_id,amount_centavos:row.amount_centavos,error:String(error?.message||error)});
         }
       }
       await db.prepare(`UPDATE access_entitlements SET status='expired',remaining_seconds=0,updated_at=?
@@ -2011,6 +2010,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       machine_id: row.machine_id,
       status: row.status,
       amount_centavos: Number(row.amount_centavos),
+      recovery_pending: Boolean(row.recovery_pending),
       credited_seconds: row.status === 'completed' ? Number(row.credited_seconds) : credit.seconds,
       lease_expires_at: row.lease_expires_at,
       seconds_left: row.status === 'open' ? Math.max(0, Math.ceil((Date.parse(row.lease_expires_at) - Date.now()) / 1000)) : 0
@@ -2726,11 +2726,9 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         const action = publicSessionMatch[2];
         if (!action && method === 'GET') return json(res, 200, await sessionView(row));
         if (action === 'cancel' && method === 'POST') {
-          await db.prepare(`UPDATE coin_sessions SET status='cancelled' WHERE id=? AND status='open'`).run(row.id);
-          await publishCoinSession(row.id);
-          return json(res, 200, {
-            ok: true
-          });
+          const result=await finance.closeSession(Number(row.id));
+          const session=await publishCoinSession(row.id);
+          return json(res,200,{ok:true,session,access:result.access});
         }
         if (action === 'complete' && method === 'POST') {
           const result = await completeSession(row);
@@ -2848,9 +2846,9 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         const machine = await machineAuth(req, res);
         if (!machine) return;
         const input = await readBody(req);
-        const pulseId = cleanText(input.pulse_id, 100);
-        const value = int(input.value_centavos, 0, 1, 100000);
-        if (!pulseId || !value) return json(res, 400, {
+        const pulseId = typeof input.pulse_id==='string'&&input.pulse_id.length<=100?input.pulse_id.trim():'';
+        const value = input.value_centavos;
+        if (!pulseId || !Number.isSafeInteger(value) || value<1 || value>100000 || (input.session_id!=null&&(!Number.isSafeInteger(input.session_id)||input.session_id<1))) return json(res, 400, {
           error: 'pulse_id and value_centavos are required'
         });
         const previous = await db.get('SELECT session_id FROM coin_pulses WHERE machine_id=$1 AND pulse_id=$2', [machine.id, pulseId]);

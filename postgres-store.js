@@ -18,15 +18,16 @@ function createPostgresStore(options = {}) {
       if (scope.getStore()) throw new Error('Nested transactions require explicit savepoints');
       if (!['READ COMMITTED', 'REPEATABLE READ', 'SERIALIZABLE'].includes(isolation)) throw new Error('Invalid isolation');
       const client = await pool.connect();
+      let failure;
       try {
         await client.query(`BEGIN ISOLATION LEVEL ${isolation}`);
         const result = await scope.run(client, () => work());
         await client.query('COMMIT');
         return result;
       } catch (error) {
-        try { await client.query('ROLLBACK'); } catch { /* retain original error */ }
+        try { await client.query('ROLLBACK'); } catch (rollbackError) { failure=rollbackError; }
         throw error;
-      } finally { client.release(); }
+      } finally { client.release(failure); }
     },
     close: () => pool.end()
   };

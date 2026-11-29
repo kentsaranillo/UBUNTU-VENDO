@@ -11,7 +11,7 @@ function createCoinUpdates({streams,read,view}){
         const message=`data: ${JSON.stringify(snapshot)}\n\n`;
         for(const res of [...listeners]){
           if(res.destroyed||res.writableEnded){listeners.delete(res);continue;}
-          try{res.write(message);}catch{listeners.delete(res);}
+          try{if(res.write(message)===false){listeners.delete(res);res.destroy?.();}}catch{listeners.delete(res);res.destroy?.();}
         }
         if(row.status!=='open'){
           for(const res of [...listeners]){try{res.end();}catch{}}
@@ -27,6 +27,7 @@ function createCoinUpdates({streams,read,view}){
   }
   async function subscribe(req,res,id){
     id=Number(id);
+    if((streams.get(id)?.size||0)>=8||[...streams.values()].reduce((n,set)=>n+set.size,0)>=4096)throw Object.assign(new Error('Too many coin update connections'),{status:429});
     res.writeHead(200,{'content-type':'text/event-stream; charset=utf-8','cache-control':'no-store, no-transform',connection:'keep-alive','x-accel-buffering':'no'});
     res.socket?.setNoDelay(true);res.flushHeaders?.();
     const listeners=streams.get(id)||new Set();listeners.add(res);streams.set(id,listeners);
@@ -34,7 +35,7 @@ function createCoinUpdates({streams,read,view}){
     res.once('close',()=>{clearInterval(keepAlive);listeners.delete(res);if(!listeners.size&&streams.get(id)===listeners)streams.delete(id);});
     // Subscribe before taking a fresh snapshot. Never reuse the earlier auth
     // read, which may predate a coin committed while the stream was opening.
-    await publish(id);
+    try{await publish(id);}catch(error){res.destroy?.();throw error;}
   }
   return {publish,subscribe};
 }

@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 function mobile(api){
  const source=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
- const definitions=source.slice(source.indexOf('function applyCoinUpdate'),source.indexOf('function renderCoin(session)'))+source.slice(source.indexOf('async function pollCoin()'),source.indexOf('async function completeCoin()'));
+ const definitions=source.slice(source.indexOf('function applyCoinUpdate'),source.indexOf('function renderCoin(session)'))+source.slice(source.indexOf('async function pollCoin()'),source.indexOf('async function completeCoin()'))+source.slice(source.indexOf('async function cancelCoin()'),source.indexOf('async function pauseOrResume()'));
  const state={session:{id:1,token:'test',status:'open',amount_centavos:100},coinStream:null};
  const delays=[];const ctx={state,api,window:{},AbortController,notice:()=>{},renderCoin:()=>{},clearTimeout:()=>{},setTimeout:(fn,ms)=>{delays.push(ms);return 1;},stopCoinCountdown:()=>{},stopCoinStream:()=>{},stopInsertAudio:()=>{},closeModal:()=>{},refreshAccess:async()=>{}};
  vm.createContext(ctx);vm.runInContext(definitions,ctx);return {ctx,state,delays};
@@ -19,4 +19,11 @@ test('mobile retains paid credit on temporary failure and retries promptly',asyn
 test('healthy event stream still gets a safety poll and terminal state cannot reopen',async()=>{
  const {ctx,state,delays}=mobile(async()=>({id:1,status:'open',amount_centavos:100}));state.coinStream={readyState:1};await ctx.pollCoin();assert.equal(delays.at(-1),1500);
  ctx.applyCoinUpdate({id:1,status:'completed',amount_centavos:100});assert.equal(ctx.applyCoinUpdate({id:1,status:'open',amount_centavos:100}),false);
+});
+
+test('cancel failure preserves paid coins and the live session',async()=>{
+ const {ctx,state}=mobile(async()=>{throw new Error('temporary failure');});await ctx.cancelCoin();assert.equal(state.session.amount_centavos,100);
+});
+test('paid cancellation applies the confirmed access result',async()=>{
+ const {ctx,state}=mobile(async()=>({session:{status:'completed'},access:{status:'active',remaining_seconds:600}}));await ctx.cancelCoin();assert.equal(state.session,null);assert.equal(state.access.remaining_seconds,600);
 });

@@ -80,6 +80,28 @@ function createPostgresFinance(db,{leaseSeconds=20,clock=()=>Date.now()}={}) {
     }
     return amount%divisor===0&&dp[units]?dp[units]:best;
   }
+  async function lockedSession(sessionId,work){
+    integer(sessionId);
+    return db.transaction(async()=>{
+      const lookup=await db.get('SELECT machine_id FROM coin_sessions WHERE id=$1',[sessionId]);
+      if(!lookup)fail('Session not found',404);
+      await db.query('SELECT id FROM machines WHERE id=$1 FOR UPDATE',[lookup.machine_id]);
+      const session=await db.get('SELECT * FROM coin_sessions WHERE id=$1 FOR UPDATE',[sessionId]);
+      return work(session);
+    });
+  }
+  async function completeLocked(session){
+    const sessionId=number(session.id);
+    const result=credit(number(session.amount_centavos),await rates(session.zone_id,session.machine_id));
+    if(result.seconds<=0)fail('No valid coin credit was received');
+    const access=await grant(session.zone_id,session.client_mac,result.seconds,result.rate_limit,session.client_ip,session.machine_id);
+    await db.query(`INSERT INTO sales(machine_id,zone_id,client_mac,method,amount_centavos,credited_seconds,session_id,reference)
+      VALUES($1,$2,$3,'coin',$4,$5,$6,$7)`,[session.machine_id,session.zone_id,session.client_mac,session.amount_centavos,result.seconds,sessionId,`COIN-${sessionId}`]);
+    await loyalty(session.zone_id,session.client_mac,session.amount_centavos,`COIN-${sessionId}`,'Coin session');
+    await db.query("INSERT INTO events(level,type,message,details_json) VALUES('info','coin.completed',$1,$2)",[`Coin session ${sessionId} credited`,JSON.stringify({machine_id:session.machine_id,seconds:result.seconds})]);
+    const updated=await db.get("UPDATE coin_sessions SET status='completed',recovery_pending=0,credited_seconds=$1,completed_at=$2 WHERE id=$3 RETURNING *",[result.seconds,iso(),sessionId]);
+    return {session:updated,access,duplicate:false};
+  }
   return {
     state,
     quote:async(zone,amount,machine)=>{integer(amount,0);return credit(amount,amount>0?await rates(zone,machine):[]);},
@@ -117,24 +139,29 @@ function createPostgresFinance(db,{leaseSeconds=20,clock=()=>Date.now()}={}) {
       });
     },
     async completeSession(sessionId,{allowExpired=false}={}) {
-      integer(sessionId);
-      return db.transaction(async()=>{
-        const lookup=await db.get('SELECT machine_id FROM coin_sessions WHERE id=$1',[sessionId]);
-        if(!lookup)fail('Session not found',404);
-        // Same lock ordering as recordPulse: station first, then session.
-        await db.query('SELECT id FROM machines WHERE id=$1 FOR UPDATE',[lookup.machine_id]);
-        const session=await db.get('SELECT * FROM coin_sessions WHERE id=$1 FOR UPDATE',[sessionId]);
+      return lockedSession(sessionId,async session=>{
         if(session.status==='completed')return {session,access:await state(session.zone_id,session.client_mac),duplicate:true};
         if(session.status!=='open'||(!allowExpired&&Date.parse(session.lease_expires_at)<=clock()))fail('Coin session is no longer active');
-        const result=credit(number(session.amount_centavos),await rates(session.zone_id,session.machine_id));
-        if(result.seconds<=0)fail('No valid coin credit was received');
-        const access=await grant(session.zone_id,session.client_mac,result.seconds,result.rate_limit,session.client_ip,session.machine_id);
-        await db.query(`INSERT INTO sales(machine_id,zone_id,client_mac,method,amount_centavos,credited_seconds,session_id,reference)
-          VALUES($1,$2,$3,'coin',$4,$5,$6,$7)`,[session.machine_id,session.zone_id,session.client_mac,session.amount_centavos,result.seconds,sessionId,`COIN-${sessionId}`]);
-        await loyalty(session.zone_id,session.client_mac,session.amount_centavos,`COIN-${sessionId}`,'Coin session');
-        await db.query("INSERT INTO events(level,type,message,details_json) VALUES('info','coin.completed',$1,$2)",[`Coin session ${sessionId} credited`,JSON.stringify({machine_id:session.machine_id,seconds:result.seconds})]);
-        const updated=await db.get("UPDATE coin_sessions SET status='completed',credited_seconds=$1,completed_at=$2 WHERE id=$3 RETURNING *",[result.seconds,iso(),sessionId]);
-        return {session:updated,access,duplicate:false};
+        return completeLocked(session);
+      });
+    },
+    async deferSession(sessionId){
+      return lockedSession(sessionId,async session=>{
+        if(session.status!=='open'||number(session.amount_centavos)<=0||Date.parse(session.lease_expires_at)>clock())return;
+        // Retain paid money for retry while releasing the physical slot.
+        await db.query("UPDATE coin_sessions SET status='expired',recovery_pending=1 WHERE id=$1",[sessionId]);
+      });
+    },
+    async closeSession(sessionId,{expiredOnly=false}={}){
+      return lockedSession(sessionId,async session=>{
+        if(session.status==='completed')return {session,access:await state(session.zone_id,session.client_mac),duplicate:true};
+        if(expiredOnly&&session.status==='expired'&&number(session.recovery_pending||0))return completeLocked(session);
+        if(session.status!=='open'||(expiredOnly&&Date.parse(session.lease_expires_at)>clock()))return {session,duplicate:true};
+        // Cancellation and expiry must use the same locks as pulse crediting.
+        // A paid session is completed, never silently discarded.
+        if(number(session.amount_centavos)>0)return completeLocked(session);
+        const updated=await db.get('UPDATE coin_sessions SET status=$1 WHERE id=$2 RETURNING *',[expiredOnly?'expired':'cancelled',sessionId]);
+        return {session:updated,duplicate:false};
       });
     },
     async redeemVoucher({zoneId,mac,code,ip=null}) {

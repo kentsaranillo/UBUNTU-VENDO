@@ -39,7 +39,7 @@ class PostgresDatabase {
   async context(work){
     if(this.scope.getStore()?.client)return work();
     const state={client:null};
-    return this.scope.run(state,async()=>{try{return await work();}finally{if(state.client){try{await state.client.query('ROLLBACK');}finally{state.client.release();state.client=null;}}}});
+    return this.scope.run(state,async()=>{try{return await work();}finally{if(state.client){let failure;try{await state.client.query('ROLLBACK');}catch(error){failure=error;throw error;}finally{state.client.release(failure);state.client=null;}}}});
   }
   async query(sql,params=[]){return (this.scope.getStore()?.client||this.pool).query(sql,params);}
   async initialize(){
@@ -81,7 +81,7 @@ class PostgresDatabase {
     }
     if(/^(COMMIT|ROLLBACK)$/i.test(text)){
       const state=this.scope.getStore();if(!state?.client)return;
-      const client=state.client;try{await client.query(text);}finally{client.release();state.client=null;}return;
+      const client=state.client;let failure;try{await client.query(text);}catch(error){failure=error;throw error;}finally{client.release(failure);state.client=null;}return;
     }
     return this.query(translate(text));
   }

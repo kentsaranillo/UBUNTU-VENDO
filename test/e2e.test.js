@@ -458,6 +458,10 @@ test('complete Debian-native vendo flow', async () => {
   const streamResponse = await fetch(`${base}/api/public/sessions/${session.id}/stream?token=${encodeURIComponent(session.token)}`); assert.equal(streamResponse.status, 200); assert.match(streamResponse.headers.get('content-type'), /text\/event-stream/); const streamReader = streamResponse.body.getReader(); const firstStreamEvent = await streamReader.read(); assert.match(new TextDecoder().decode(firstStreamEvent.value), /"amount_centavos":0/);
   result = await request('/api/device/heartbeat', { method: 'POST', headers: deviceHeaders, body: '{}' }); assert.equal(result.body.coin_slot_enabled, true);
 
+  for(const value_centavos of [100.5,'100junk',null,1e20]){
+    result=await request('/api/device/pulse',{method:'POST',headers:deviceHeaders,body:JSON.stringify({pulse_id:'invalid-value',value_centavos})});assert.equal(result.response.status,400);
+  }
+  result=await request(`/api/public/sessions/${session.id}`,{headers:{authorization:`Bearer ${session.token}`}});assert.equal(result.body.amount_centavos,0,'malformed reports cannot create partial credit');
   const pulseStarted=performance.now();
   result = await request('/api/device/pulse', { method: 'POST', headers: deviceHeaders, body: JSON.stringify({ pulse_id: 'boot1-1', value_centavos: 100 }) });
   assert.equal(result.response.status, 200); assert.equal(result.body.amount_centavos, 100); assert.equal(result.body.credited_seconds, 600); assert.ok(result.body.seconds_left >= 4 && result.body.seconds_left <= 5, 'each pulse must reset the configured lease');
@@ -483,6 +487,13 @@ test('complete Debian-native vendo flow', async () => {
   assert.equal(result.body.amount_centavos, 100); assert.equal(result.body.credited_seconds, 600);
   result = await request('/api/public/access', {}, CLIENT_3); assert.equal(result.body.status, 'active'); assert.ok(result.body.remaining_seconds >= 599);
 
+  const cancelOpened=await request('/api/public/sessions',{method:'POST',body:JSON.stringify({machine_id:machineId})},CLIENT_4);
+  assert.equal(cancelOpened.response.status,201);
+  const cancelSession=cancelOpened.body,cancelAuth={authorization:`Bearer ${cancelSession.token}`};
+  result=await request('/api/device/pulse',{method:'POST',headers:deviceHeaders,body:JSON.stringify({pulse_id:'paid-cancel-test',value_centavos:100})});assert.equal(result.response.status,200);
+  result=await request(`/api/public/sessions/${cancelSession.id}/cancel`,{method:'POST',headers:cancelAuth,body:'{}'});assert.equal(result.response.status,200);assert.equal(result.body.session.status,'completed');assert.equal(result.body.access.status,'active');
+  result=await request(`/api/public/sessions/${cancelSession.id}/cancel`,{method:'POST',headers:cancelAuth,body:'{}'});assert.equal(result.response.status,200);assert.equal(result.body.session.status,'completed');assert.equal(result.body.access.status,'active');
+
   result = await request('/api/public/access'); assert.equal(result.body.status, 'active');
   result = await request('/generate_204', { redirect: 'manual' }); assert.equal(result.response.status, 204);
   result = await request('/api/public/access/pause', { method: 'POST', body: '{}' }); assert.equal(result.body.status, 'paused');
@@ -507,7 +518,7 @@ test('complete Debian-native vendo flow', async () => {
   assert.equal(result.response.status, 200); assert.equal(result.body.length, 5);
 
   result = await request('/api/admin/summary', { headers: { authorization: `Bearer ${adminToken}` } });
-  assert.equal(result.response.status, 200); assert.equal(result.body.total_machines, 1); assert.equal(result.body.online_machines, 1); assert.equal(result.body.sales.length, 3);
+  assert.equal(result.response.status, 200); assert.equal(result.body.total_machines, 1); assert.equal(result.body.online_machines, 1); assert.equal(result.body.sales.length, 4);
   assert.equal(typeof result.body.hardware_usage.cpu_percent, 'number'); assert.equal(typeof result.body.hardware_usage.memory_percent, 'number'); assert.ok(Array.isArray(result.body.interface_usage)); assert.ok(Array.isArray(result.body.interface_usage_history));
   result = await request('/api/admin/usage', { headers: { authorization: `Bearer ${adminToken}` } }); assert.equal(result.response.status, 200); assert.ok(Array.isArray(result.body.usage_history)); assert.ok(Array.isArray(result.body.interface_usage)); assert.ok(Array.isArray(result.body.interface_usage_history));
   assert.equal(typeof result.body.network_usage.rx_bps, 'number'); assert.ok(Array.isArray(result.body.usage_history)); assert.ok(result.body.usage_history.length >= 1);
@@ -577,7 +588,7 @@ test('complete Debian-native vendo flow', async () => {
   result = await request(`/api/admin/sessions/${removable.id}/actions`, { method: 'POST', headers: auth, body: JSON.stringify({ action: 'unblock' }) }); assert.equal(result.response.status, 200); assert.equal(result.body.status, 'expired');
   result = await request(`/api/admin/sessions/${removable.id}`, { method: 'DELETE', headers: auth }); assert.equal(result.response.status, 200); assert.equal(result.body.deleted, true);
   result = await request('/api/admin/sessions', { headers: auth }); assert.equal(result.body.some(item => item.id === removable.id), false);
-  result = await request('/api/admin/collections', { method: 'POST', headers: auth, body: JSON.stringify({ machine_id: machineId, actual_amount_centavos: 150, collector: 'Tester' }) }); assert.equal(result.body.system_amount_centavos, 300); assert.equal(result.body.variance_centavos, -150);
+  result = await request('/api/admin/collections', { method: 'POST', headers: auth, body: JSON.stringify({ machine_id: machineId, actual_amount_centavos: 150, collector: 'Tester' }) }); assert.equal(result.body.system_amount_centavos, 400); assert.equal(result.body.variance_centavos, -250);
   result = await request('/api/admin/collections', { headers: auth }); assert.equal(result.body.length, 1);
   result = await request('/api/admin/backups', { method: 'POST', headers: auth, body: '{}' }); assert.equal(result.response.status, 201);
   result = await request('/api/admin/backups', { headers: auth }); assert.equal(result.body.length, 1);

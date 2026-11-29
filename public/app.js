@@ -231,7 +231,7 @@ function applyCoinUpdate(session) {
 async function finishCoinUpdate(session) {
   if(!state.session||state.session.id!==session.id)return;
   state.session=null;clearTimeout(state.timer);stopCoinCountdown();stopCoinStream();stopInsertAudio();closeModal('coinModal');
-  await refreshAccess();if(session.status==='completed')notice('Time added. Internet access is active.');
+  await refreshAccess();if(session.status==='completed')notice('Time added. Internet access is active.');else if(session.recovery_pending)notice('Your coins are recorded. Time credit is pending; contact the operator.',true);
 }
 function renderCoin(session) {
   const amount = Number(session.amount_centavos || 0);
@@ -270,8 +270,14 @@ async function completeCoin() {
 }
 async function cancelCoin() {
   if (!state.session) { stopCoinCountdown(); stopCoinStream(); stopInsertAudio(); return closeModal('coinModal'); }
-  try { await api(`/api/public/sessions/${state.session.id}/cancel`, { method: 'POST', headers: { authorization: `Bearer ${state.session.token}` }, body: '{}' }); } catch {}
-  clearTimeout(state.timer); stopCoinCountdown(); stopCoinStream(); stopInsertAudio(); state.session = null; closeModal('coinModal');
+  const id=state.session.id,token=state.session.token;
+  try {
+    const result=await api(`/api/public/sessions/${id}/cancel`,{method:'POST',headers:{authorization:`Bearer ${token}`},body:'{}'});
+    if(state.session&&state.session.id!==id)return;
+    if(result.access)state.access=result.access;
+    clearTimeout(state.timer);stopCoinCountdown();stopCoinStream();stopInsertAudio();state.session=null;closeModal('coinModal');
+    if(result.session?.status==='completed')notice('Time added. Internet access is active.');
+  } catch(error) { notice(error.message,true); }
 }
 async function pauseOrResume() {
   const action = state.access?.status === 'paused' ? 'resume' : 'pause';
