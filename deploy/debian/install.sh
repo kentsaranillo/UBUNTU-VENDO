@@ -185,21 +185,23 @@ net.ipv6.conf.$CUSTOMER_IF.disable_ipv6=1
 EOF
 sysctl --system >/dev/null
 
-for unit in debian-vendoos.service vendo-access-sync.service vendo-vlan-sync.service vendo-multiwan.service vendo-network.service vendo-firewall.service vendo-dnsmasq.service vendo-hostapd.service vendo-backup.service vendo-backup.timer vendo-recovery.service vendo-recovery.timer vendo-restore.service vendo-restore.path; do
+for unit in debian-vendoos.service vendo-access-sync.service vendo-vlan-sync.service vendo-multiwan.service vendo-network.service vendo-firewall.service vendo-dnsmasq.service vendo-hostapd.service vendo-backup.service vendo-backup.timer vendo-recovery.service vendo-recovery.timer vendo-restore.service vendo-restore.path vendo-update.service vendo-update.path; do
   install -m 0644 "$APP_DIR/deploy/debian/$unit" "/etc/systemd/system/$unit"
 done
 install -m 0644 "$APP_DIR/deploy/debian/vendoos-restore-tmpfiles.conf" /etc/tmpfiles.d/debian-vendoos-restore.conf
 systemd-tmpfiles --create /etc/tmpfiles.d/debian-vendoos-restore.conf
 systemctl disable --now dnsmasq.service hostapd.service >/dev/null 2>&1 || true
+install -m 0644 "$APP_DIR/deploy/debian/vendoos-update-tmpfiles.conf" /etc/tmpfiles.d/debian-vendoos-update.conf
+systemd-tmpfiles --create /etc/tmpfiles.d/debian-vendoos-update.conf
 systemctl daemon-reload
-systemctl enable vendo-network.service vendo-firewall.service vendo-vlan-sync.service vendo-multiwan.service vendo-dnsmasq.service vendo-hostapd.service debian-vendoos.service vendo-access-sync.service vendo-backup.timer vendo-recovery.timer vendo-restore.path
+systemctl enable vendo-network.service vendo-firewall.service vendo-vlan-sync.service vendo-multiwan.service vendo-dnsmasq.service vendo-hostapd.service debian-vendoos.service vendo-access-sync.service vendo-backup.timer vendo-recovery.timer vendo-restore.path vendo-update.path
 
 # Initialize the database before the read-only VLAN synchronizer starts.
 systemctl restart vendo-network.service vendo-firewall.service
 systemctl restart debian-vendoos.service
 systemctl restart vendo-vlan-sync.service
 systemctl restart vendo-multiwan.service vendo-dnsmasq.service vendo-hostapd.service vendo-access-sync.service
-systemctl start vendo-backup.timer vendo-recovery.timer vendo-restore.path
+systemctl start vendo-backup.timer vendo-recovery.timer vendo-restore.path vendo-update.path
 systemctl reset-failed dnsmasq.service hostapd.service >/dev/null 2>&1 || true
 
 ready=0

@@ -78,3 +78,5 @@ body.admin-page .modal{padding:max(20px,env(safe-area-inset-top,0px)) max(20px,e
 @media(max-width:640px){body.admin-page .modal{padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}.admin-page .sidebar{padding-top:max(12px,env(safe-area-inset-top,0px))}}
 .admin-page .admin-identity{min-width:0;max-width:180px}.admin-page .admin-identity strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:640px){.admin-page .header-actions .admin-identity{display:grid;max-width:140px;padding-right:0}}
+
+.update-versions{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin:24px 0}.update-versions>div{padding:18px;border:1px solid var(--border,#344154);border-radius:12px}.update-versions small,.update-versions strong{display:block;overflow-wrap:anywhere}.update-versions strong{margin-top:8px}#updateProgress{width:100%;height:14px;accent-color:#18b8a6}#updateError,#updateJob[data-phase="failed"],#updateJob[data-phase="rollback_failed"]{color:#ff9b9b}#updateJob[data-phase="complete"]{color:#5ee5b4}

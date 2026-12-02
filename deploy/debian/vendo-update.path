@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for authorized VendoOS GitHub updates
+[Path]
+PathExistsGlob=/run/debian-vendoos/update-requests/*.request
+PathExists=/var/lib/vendoos-updater/recovery.json
+PathExistsGlob=/var/lib/vendoos-updater/pending/*.request
+Unit=vendo-update.service
+[Install]
+WantedBy=multi-user.target

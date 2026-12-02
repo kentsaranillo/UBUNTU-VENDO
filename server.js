@@ -67,6 +67,9 @@ async function main() {
   });
   const db = new PostgresDatabase();
   await db.initialize();
+  const systemUpdates = require('./system-updates').createSystemUpdates({
+    activeCoins: async () => Number((await db.prepare("SELECT count(*) total FROM coin_sessions WHERE status='open' AND lease_expires_at>?").get(nowIso())).total) > 0
+  });
   const finance = require('./postgres-finance').createPostgresFinance(db, {
     leaseSeconds: COIN_LEASE_SECONDS
   });
@@ -2918,6 +2921,20 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         user: adminRoleProfile(currentAdmin)
       });
       if (method === 'GET' && pathname === '/api/admin/capacity') return json(res, 200, await capacitySnapshot());
+      if (pathname === '/api/admin/system/updates' && method === 'GET') return json(res, 200, await systemUpdates.status());
+      if (pathname === '/api/admin/system/updates/check' && method === 'POST') {
+        try { await systemUpdates.check(); return json(res, 200, await systemUpdates.status()); }
+        catch (error) { return json(res, error.status || 502, {error: error.message}); }
+      }
+      if (pathname === '/api/admin/system/updates/install' && method === 'POST') {
+        const body = await readBody(req);
+        try {
+          const job = await systemUpdates.install(body.commit, currentAdmin.username);
+          await event('warning', 'system.update_requested', 'GitHub application update requested', {job_id: job.id, commit: body.commit, username: currentAdmin.username}).catch(() => {});
+          return json(res, 202, job);
+        }
+        catch (error) { return json(res, error.status || 503, {error: error.status ? error.message : 'Update service is unavailable. Check its installation.'}); }
+      }
       if (method === 'GET' && pathname === '/api/admin/users') {
         return json(res, 200, (await db.prepare(`SELECT id,username,role,enabled,created_at,updated_at FROM admin_users ORDER BY username COLLATE NOCASE`).all()).map(user => ({
           ...user,

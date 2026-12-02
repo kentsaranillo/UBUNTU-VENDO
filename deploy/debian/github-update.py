@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+"""Root-only, fixed-repository updater. No commands or URLs come from requests."""
+import fcntl
+import grp
+import json
+import os
+from pathlib import Path, PurePosixPath
+import pwd
+import re
+import shlex
+import shutil
+import stat
+import subprocess
+import tarfile
+import tempfile
+import time
+import urllib.request
+from urllib.parse import urlparse, unquote, parse_qs
+
+REPO = 'kentsaranillo/UBUNTU-VENDO'
+APP = Path('/opt/debian-vendoos')
+STATE = Path('/var/lib/vendoos-updater')
+BACKUPS = Path('/var/backups/debian-vendoos')
+REQUESTS = Path('/run/debian-vendoos/update-requests')
+PROCESSING = Path('/run/debian-vendoos/update-processing')
+UNITS = Path('/etc/systemd/system')
+SERVICES = ['debian-vendoos', 'vendo-access-sync', 'vendo-vlan-sync', 'vendo-multiwan']
+UNIT_FILES = [name + '.service' for name in SERVICES] + ['vendo-update.service', 'vendo-update.path']
+ALLOWED = {'install.sh', 'server.js', 'system-updates.js', 'postgres-db.js', 'postgres-network.js',
+           'postgres-reads.js', 'postgres-schema.js', 'postgres-finance.js', 'postgres-store.js',
+           'coin-updates.js', 'interface-telemetry.js', 'package.json', 'package-lock.json',
+           'access-sync.js', 'multiwan-sync.js', 'vlan-sync.js', 'staff-portals.js',
+           'public', 'deploy', 'docs', 'tools', 'test', 'README.md', '.gitignore', '.gitattributes'}
+
+
+def atomic(file, value):
+    temporary = file.with_suffix('.tmp')
+    with open(temporary, 'w', encoding='utf8') as stream:
+        json.dump(value, stream)
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.chmod(temporary, 0o640)
+    os.chown(temporary, 0, grp.getgrnam('vendo').gr_gid)
+    os.replace(temporary, file)
+    directory = os.open(file.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+
+
+def report(job, phase, progress, message, **extra):
+    value = dict(id=job['id'], commit=job['commit'], phase=phase, progress=progress,
+                 message=message, updated_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), **extra)
+    atomic(STATE / 'status' / (job['id'] + '.json'), value)
+    atomic(STATE / 'status/latest.json', value)
+
+
+def run(args, **kwargs):
+    # Never expose command output: configuration and DB URLs can contain secrets.
+    return subprocess.run(args, check=True, timeout=kwargs.pop('timeout', 120),
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kwargs).stdout
+
+
+def download(url, target=None, limit=150000000):
+    request = urllib.request.Request(url, headers={'User-Agent': 'VendoOS-Updater', 'Accept': 'application/vnd.github+json'})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        output = bytearray()
+        stream = open(target, 'wb') if target else None
+        try:
+            size = 0
+            while True:
+                chunk = response.read(65536)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > limit:
+                    raise ValueError('GitHub download exceeds allowed size.')
+                if stream:
+                    stream.write(chunk)
+                else:
+                    output.extend(chunk)
+            return bytes(output)
+        finally:
+            if stream:
+                stream.close()
+
+
+def extract(archive, destination, commit):
+    """No links, special files, traversal, runtime data or firmware are installed."""
+    expected = 'UBUNTU-VENDO-' + commit
+    files, size = [], 0
+    with tarfile.open(archive) as package:
+        members = package.getmembers()
+        if len(members) > 30000:
+            raise ValueError('Too many archive entries.')
+        for member in members:
+            name = PurePosixPath(member.name)
+            if name.is_absolute() or '..' in name.parts or not name.parts or name.parts[0] != expected:
+                raise ValueError('Unsafe release archive path.')
+            if not (member.isfile() or member.isdir()):
+                raise ValueError('Archive links and special files are forbidden.')
+            if len(name.parts) < 2 or name.parts[1] not in ALLOWED:
+                continue
+            relative = Path(*name.parts[1:])
+            target = destination / relative
+            size += member.size
+            if size > 400000000:
+                raise ValueError('Expanded release is too large.')
+            if member.isdir():
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with package.extractfile(member) as source, open(target, 'xb') as output:
+                    shutil.copyfileobj(source, output)
+                target.chmod(0o755 if relative.suffix == '.sh' else 0o644)
+                files.append(relative.as_posix())
+    for required in ['server.js', 'system-updates.js', 'package-lock.json', 'deploy/debian/github-update.py'] + ['deploy/debian/' + unit for unit in UNIT_FILES]:
+        if required not in files:
+            raise ValueError('Release is missing required updater/application files.')
+    return files
+
+
+def configuration():
+    config = {}
+    for line in Path('/etc/debian-vendoos/vendo.env').read_text().splitlines():
+        parts = shlex.split(line, comments=True)
+        if parts and '=' in parts[0]:
+            key, value = parts[0].split('=', 1)
+            config[key] = value
+    database = urlparse(config.get('DATABASE_URL', ''))
+    if database.scheme not in ('postgres', 'postgresql'):
+        raise ValueError('PostgreSQL configuration is required.')
+    env = dict(os.environ)
+    for key in list(env):
+        if key.startswith('PG'):
+            del env[key]
+    query = parse_qs(database.query)
+    env.update(PGDATABASE=unquote(database.path.lstrip('/')), PGHOST=query.get('host', [database.hostname or '/var/run/postgresql'])[0], PGCONNECT_TIMEOUT='5')
+    if database.port:
+        env['PGPORT'] = str(database.port)
+    if database.username:
+        env['PGUSER'] = unquote(database.username)
+    if database.password:
+        env['PGPASSWORD'] = unquote(database.password)
+    for key in ('sslmode', 'sslrootcert', 'sslcert', 'sslkey'):
+        if key in query:
+            env['PG' + key.upper()] = query[key][0]
+    return config, env
+
+
+def active_coins(env):
+    result = run(['psql', '-XAt', '-v', 'ON_ERROR_STOP=1', '-c', "SELECT count(*) FROM coin_sessions WHERE status='open' AND lease_expires_at::timestamptz>clock_timestamp()"], env=env)
+    return int(result.strip()) > 0
+
+
+def clear_pause(job):
+    pause = Path(job['pause'])
+    if pause.exists() and pause.read_text() == job['id']:
+        pause.unlink()
+
+
+def healthy(port):
+    for _ in range(45):
+        try:
+            with urllib.request.urlopen('http://127.0.0.1:' + str(port) + '/health', timeout=2) as response:
+                if response.status == 200:
+                    run(['systemctl', 'is-active', '--quiet'] + SERVICES, timeout=10)
+                    time.sleep(3)
+                    run(['systemctl', 'is-active', '--quiet'] + SERVICES, timeout=10)
+                    return
+        except Exception:
+            time.sleep(1)
+    raise RuntimeError('Controller health check failed.')
+
+
+def rollback(job):
+    report(job, 'rolling_back', 90, 'Restoring the previous application after an interrupted or failed update.')
+    run(['systemctl', 'stop'] + SERVICES)
+    if job.get('changed'):
+        run(['rsync', '-a', '--delete', '--exclude=data', '--exclude=backups', '--exclude=firmware', str(Path(job['backup']) / 'source') + '/', str(APP) + '/'], timeout=180)
+        for unit in UNIT_FILES:
+            source = Path(job['backup']) / 'units' / unit
+            if source.exists():
+                shutil.copy2(source, UNITS / unit)
+    run(['systemctl', 'daemon-reload'])
+    run(['systemctl', 'start'] + SERVICES)
+    healthy(job['port'])
+    clear_pause(job)
+    if job.get('recovery_timer'):
+        run(['systemctl', 'start', 'vendo-recovery.timer'])
+    report(job, 'failed', 100, 'Update failed. Previous application restored. PostgreSQL safety backup retained.', backup=job.get('database_backup'))
+    (STATE / 'recovery.json').unlink(missing_ok=True)
+
+
+def perform(job):
+    journal = STATE / 'recovery.json'
+    try:
+        report(job, 'checking', 5, 'Verifying the requested GitHub commit.')
+        latest = json.loads(download(f'https://api.github.com/repos/{REPO}/commits/main', limit=100000))
+        if latest.get('sha') != job['commit']:
+            raise ValueError('GitHub main changed. Check for updates again.')
+        config, env = configuration()
+        job.update(pause=str(Path(config.get('DATA_DIR', '/var/lib/debian-vendoos')) / 'postgres-cutover.pause'), port=int(config.get('PORT', '3080')))
+        if active_coins(env):
+            raise ValueError('Coin insertion is active. Try updating after it finishes.')
+        with tempfile.TemporaryDirectory(prefix='vendo-update-') as temporary:
+            temp = Path(temporary)
+            archive, stage = temp / 'release.tgz', temp / 'source'
+            stage.mkdir()
+            report(job, 'downloading', 12, 'Downloading the pinned release from GitHub.')
+            download(f'https://codeload.github.com/{REPO}/tar.gz/{job["commit"]}', archive)
+            files = extract(archive, stage, job['commit'])
+            package = json.loads((stage / 'package.json').read_text())
+            if not re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][\w.-]+)?', package.get('version', '')):
+                raise ValueError('Release version is invalid.')
+            report(job, 'validating', 25, 'Checking application syntax and preparing production dependencies.')
+            for source in list(stage.glob('*.js')) + list((stage / 'public').glob('*.js')):
+                run(['/usr/local/bin/node', '--check', str(source)])
+            run(['npm', 'ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], cwd=stage, timeout=300)
+            for source in (stage / 'deploy').rglob('*.sh'):
+                run(['bash', '-n', str(source)])
+            backup = BACKUPS / ('github-' + job['id'])
+            backup.mkdir(mode=0o700)
+            job.update(backup=str(backup), changed=False)
+            report(job, 'backing_up', 42, 'Saving the previous application and service definitions.')
+            shutil.copytree(APP, backup / 'source', symlinks=True, ignore=shutil.ignore_patterns('.git', 'data', 'backups', '.pio', '__pycache__'))
+            (backup / 'units').mkdir()
+            for unit in UNIT_FILES:
+                if (UNITS / unit).exists():
+                    shutil.copy2(UNITS / unit, backup / 'units' / unit)
+            if active_coins(env):
+                raise ValueError('Coin insertion became active. No application files were changed.')
+            if Path(job['pause']).exists():
+                raise ValueError('Another maintenance operation is active. Try again later.')
+            # Write durable recovery intent before pausing/stopping any service.
+            job['recovery_timer'] = subprocess.run(['systemctl', 'is-active', '--quiet', 'vendo-recovery.timer']).returncode == 0
+            atomic(journal, job)
+            run(['systemctl', 'stop', 'vendo-recovery.timer', 'vendo-recovery.service'])
+            with open(job['pause'], 'x') as pause:
+                pause.write(job['id'])
+            run(['systemctl', 'stop'] + SERVICES)
+            if active_coins(env):
+                raise ValueError('Coin insertion started before maintenance. Update cancelled.')
+            dump = BACKUPS / ('github-' + job['id'] + '.dump')
+            run(['pg_dump', '--format=custom', '--file=' + str(dump)], env=env, timeout=180)
+            dump.chmod(0o640)
+            os.chown(dump, 0, grp.getgrnam('vendo').gr_gid)
+            job.update(database_backup=dump.name, changed=True)
+            atomic(journal, job)
+            report(job, 'installing', 65, 'Installing application files. The admin page will reconnect after restart.')
+            # Only allowlisted source is overlaid; firmware, uploads and env stay in place.
+            run(['rsync', '-a', str(stage) + '/', str(APP) + '/'], timeout=180)
+            run(['rsync', '-a', '--delete', str(stage / 'node_modules') + '/', str(APP / 'node_modules') + '/'], timeout=120)
+            for unit in UNIT_FILES:
+                shutil.copy2(stage / 'deploy/debian' / unit, UNITS / unit)
+            atomic(APP / '.release.json', dict(repo=REPO, commit=job['commit'], version=package['version']))
+            run(['systemctl', 'daemon-reload'])
+            run(['systemctl', 'start'] + SERVICES)
+            report(job, 'verifying', 85, 'Waiting for controller and network services to become healthy.')
+            healthy(job['port'])
+            clear_pause(job)
+            if job.get('recovery_timer'):
+                run(['systemctl', 'start', 'vendo-recovery.timer'])
+            report(job, 'complete', 100, 'Update installed and health checks passed.', version=package['version'], backup=dump.name)
+            journal.unlink()
+    except Exception as error:
+        if journal.exists():
+            try:
+                rollback(job)
+            except Exception:
+                report(job, 'rollback_failed', 100, 'Automatic recovery needs administrator attention. Backups and maintenance guard retained.')
+                raise
+        else:
+            safe = str(error) if isinstance(error, ValueError) else 'Download, validation or dependency preparation failed. No application changes were installed.'
+            report(job, 'failed', 100, safe)
+
+
+def main():
+    if os.geteuid() != 0:
+        raise SystemExit('Run through the root update service.')
+    with open('/run/vendoos-deployment.lock', 'a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        recovery = STATE / 'recovery.json'
+        if recovery.exists():
+            rollback(json.loads(recovery.read_text()))
+        # A crash before maintenance may leave a claimed request. Replay validation safely.
+        for request in sorted((STATE / 'pending').glob('*.request')) + sorted(PROCESSING.glob('*.request')) + sorted(REQUESTS.glob('*.request')):
+            if not re.fullmatch(r'[a-f0-9]{32}\.request', request.name):
+                request.unlink(missing_ok=True)
+                continue
+            if request.parent == REQUESTS:
+                claimed = PROCESSING / request.name
+                os.replace(request, claimed)
+                request = claimed
+            try:
+                info = request.lstat()
+                expected_uid = 0 if request.parent == STATE / 'pending' else pwd.getpwnam('vendo').pw_uid
+                if not stat.S_ISREG(info.st_mode) or info.st_size > 4096 or info.st_uid != expected_uid:
+                    continue
+                job = json.loads(request.read_text())
+                if job.get('id') != request.stem or not re.fullmatch(r'[a-f0-9]{40}', job.get('commit', '')):
+                    continue
+                previous = STATE / 'status' / (job['id'] + '.json')
+                if previous.exists() and json.loads(previous.read_text()).get('phase') in ('complete', 'failed'):
+                    continue
+                durable = STATE / 'pending' / request.name
+                if request != durable:
+                    atomic(durable, {key: job[key] for key in ('id', 'commit')})
+                perform(job)
+                durable.unlink(missing_ok=True)
+            finally:
+                request.unlink(missing_ok=True)
+
+
+if __name__ == '__main__':
+    main()

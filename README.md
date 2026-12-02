@@ -1,5 +1,9 @@
 # Debian VendoOS
 
+## Update an installed server
+
+Open **System → Updates**, click **Check for updates**, then **Update from GitHub**. Owner/Admin access is required. The updater uses this repository’s `main` branch, saves backups, reports progress and restores the previous application if startup fails. See [GitHub update details](docs/GITHUB-UPDATES.md).
+
 ## Install from GitHub
 
 On a **fresh Ubuntu or Debian server**, download and run the GitHub installer:
@@ -21,7 +25,7 @@ sudo bash install-vendo.sh --check \
   --management-cidr 192.168.1.0/24
 ```
 
-Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.5.8` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
+Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.5.9` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
 
 An existing VendoOS installation is refused **before any package, application or network changes**. For an installed system, use the release deployment workflow below; do not rerun the fresh installer.
 

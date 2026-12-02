@@ -1,0 +1,17 @@
+[Unit]
+Description=Install a pinned VendoOS GitHub update
+After=network-online.target postgresql.service
+Wants=network-online.target
+[Service]
+Type=oneshot
+User=root
+UMask=0027
+ExecStart=/usr/bin/python3 /opt/debian-vendoos/deploy/debian/github-update.py
+TimeoutStartSec=20min
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/debian-vendoos /var/lib/debian-vendoos /var/backups/debian-vendoos /var/lib/vendoos-updater /run/debian-vendoos /run/vendoos-deployment.lock /etc/systemd/system
