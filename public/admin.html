@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.10.60" defer>
+<script src="/assets/admin.js?v=0.10.61" defer>
 </script>
 <script src="/assets/system-updates.js?v=1" defer></script>
 <script src="/assets/admin-campaigns.js?v=3" defer></script>
@@ -606,7 +606,9 @@
   </div>
   <form id="multiWanForm" class="form-panel">
     <label class="check-row"><input name="enabled" type="checkbox"> Enable weighted load balancing and automatic failover</label>
-    <p class="muted">Traffic is distributed per connection. A failed WAN is removed after two failed health checks and automatically restored when healthy.</p>
+    <label>Balancing mode<select name="mode"><option value="sticky">Sticky connections (recommended)</option><option value="pcc">PCC · client + destination</option><option value="device">Per-device affinity · client IP</option><option value="ecmp">ECMP · kernel routing</option><option value="failover">Failover · first healthy WAN</option></select></label>
+<p id="multiWanRuntime" class="muted" role="status"></p>
+<p id="multiWanModeHelp" class="muted" aria-live="polite"></p><p class="muted">Weights are relative shares, not Mbps bonding. Failed WANs are removed after two failed health checks. Connections using a failed WAN may need to reconnect. These modes apply to customer IPv4 internet traffic; explicit routing policies take priority.</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Enabled</th><th>Interface</th><th>Gateway</th><th>Weight</th><th>Health target</th><th>Status</th><th>Action</th></tr></thead>

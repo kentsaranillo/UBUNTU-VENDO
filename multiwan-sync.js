@@ -50,6 +50,7 @@ async function main() {
   let appliedSignature = '';
   let interfaceSignature = '';
   let pbrSignature = '';
+  const stickyWan = require('./tools/sticky-wan').createStickyWan({run, runLong, fs, file: path.join(RUN_DIR, 'sticky-wan.nft')});
   function run(file, args, ignore = false) {
     try {
       return execFileSync(file, args, {
@@ -459,6 +460,8 @@ async function main() {
         } catch {}
       }
       const enabled = values.multi_wan_enabled === '1';
+      const mode = require('./tools/sticky-wan').modeFor(values);
+      const sticky = enabled && mode !== 'ecmp';
       const pbrEnabled = values.pbr_enabled === '1';
       const configured = configuration(values);
       const wans = enabled || pbrEnabled ? await Promise.all(configured.map(probe)) : configured.map(item => ({
@@ -467,6 +470,7 @@ async function main() {
         state: 'disabled'
       }));
       await syncPbr(values, wans);
+      await stickyWan.sync({enabled: sticky, active: wans.filter(item => item.online), customers: await customerInterfaces(values), mode});
       if (!enabled) {
         applyRoute([]);
         writeStatus({
@@ -481,10 +485,11 @@ async function main() {
         return;
       }
       const active = wans.filter(item => item.online);
-      applyRoute(active);
+      applyRoute(mode === 'failover' ? active.slice(0, 1) : active);
       writeStatus({
         enabled: true,
-        mode: 'weighted-ecmp',
+        mode: mode === 'ecmp' ? 'weighted-ecmp' : mode,
+        sticky_connections: sticky,
         active_count: active.length,
         route_metric: Number(ROUTE_METRIC),
         degraded: active.length < configured.length,

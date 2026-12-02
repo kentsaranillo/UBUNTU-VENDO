@@ -443,6 +443,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   await seedSetting.run('network_wan_if', process.env.WAN_IF || '');
   await seedSetting.run('multi_wan_enabled', '0');
   await seedSetting.run('multi_wan_config', '[]');
+  await seedSetting.run('multi_wan_mode', 'sticky');
   await seedSetting.run('network_customer_if', CUSTOMER_IF);
   await seedSetting.run('network_mode', 'lan');
   await seedSetting.run('network_bridge_if', '');
@@ -4038,13 +4039,17 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           });
         }
         const enabled = Boolean(body.enabled);
+        const mode = body.mode === undefined ? ((await db.prepare("SELECT value FROM settings WHERE key='multi_wan_mode'").get())?.value || 'sticky') : body.mode;
+        if (!['sticky','pcc','device','ecmp','failover'].includes(mode)) return json(res, 400, {error: 'Choose a supported multi-WAN balancing mode'});
         if (enabled && !wans.some(item => item.enabled)) return json(res, 400, {
           error: 'Add and enable at least one WAN before enabling Multi-WAN'
         });
         const set = db.prepare(`INSERT INTO settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`);
         await set.run('multi_wan_config', JSON.stringify(wans), nowIso());
         await set.run('multi_wan_enabled', enabled ? '1' : '0', nowIso());
+        await set.run('multi_wan_mode', mode, nowIso());
         await event('warning', 'network.multiwan_changed', enabled ? 'Multi-WAN enabled' : 'Multi-WAN disabled', {
+          mode,
           wans: wans.map(item => ({
             interface: item.interface,
             gateway: item.gateway,
@@ -4054,6 +4059,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         });
         return json(res, 200, {
           enabled,
+          mode,
           wans
         });
       }
