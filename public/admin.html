@@ -14,9 +14,9 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.10.58" defer>
+<script src="/assets/admin.js?v=0.10.59" defer>
 </script>
-<script src="/assets/admin-campaigns.js?v=2" defer></script>
+<script src="/assets/admin-campaigns.js?v=3" defer></script>
 <!-- Previous asset revision markers retained for upgrade-test compatibility: style.css?v=0.8.6 admin.js?v=0.8.6 -->
 <!-- Previous portal-theme revision markers: style.css?v=0.8.33 admin.js?v=0.10.22 -->
 <link rel="stylesheet" href="/assets/modern-ui.css?v=2">
@@ -213,64 +213,8 @@
 <p class="eyebrow">PLUG & PLAY</p>
 <h2>Automatic ESP enrollment</h2>
 <p class="muted">Power a fleet ESP on any configured customer network. It discovers this gateway, registers its hardware ID, inherits D4 coin pulse and D8 enable pins, and appears below automatically. No hardware ID entry is required.</p>
+
 </article>
-<details class="panel enroll-panel section-gap">
-<summary>
-<strong>＋ Create customer VLAN</strong>
-<span class="muted">Create one VLAN or a consecutive range</span>
-</summary>
-<form id="stationEnrollForm" class="form-panel section-gap" novalidate>
-<div class="form-row">
-<label>Start VLAN<input name="vlan_id" type="number" min="1" max="4094" value="1" required>
-</label>
-<label>End VLAN (optional)<input name="vlan_end" type="number" min="1" max="4094" placeholder="Up to 4094">
-</label>
-</div>
-<label>Zone name or range prefix (optional)<input name="zone_name" placeholder="Customer VLAN">
-</label>
-<p class="muted">Choose any range from VLAN 1 through 4094. Start 1 and end 4094 creates the maximum 4,094 VLANs in one operation. VLANs 1–254 retain 10.VLAN.0.0/24; higher VLANs receive a unique private /24 automatically.</p>
-<details>
-<summary>
-<strong>Advanced settings</strong>
-<span class="muted">Available for single-VLAN creation</span>
-</summary>
-<div class="form-row section-gap">
-<label>Parent interface<input name="parent_if" placeholder="Use configured customer trunk">
-</label>
-<label>Subnet (CIDR)<input name="subnet" placeholder="Automatic">
-</label>
-</div>
-<div class="form-row">
-<label>Gateway<input name="gateway" placeholder="Automatic">
-</label>
-<label>DHCP start<input name="dhcp_start" placeholder="Automatic">
-</label>
-</div>
-<div class="form-row">
-<label>DHCP end<input name="dhcp_end" placeholder="Automatic">
-</label>
-<label>Station label (optional)<input name="name" maxlength="80" placeholder="Automatically named">
-</label>
-</div>
-<div class="form-row">
-<label>Existing ESP ID (optional)<input name="hardware_id" maxlength="80" placeholder="Leave blank">
-</label>
-<label>Location (optional)<input name="location" maxlength="120">
-</label>
-</div>
-<div class="form-row">
-<label>Coin pulse pin<select name="coin_pin">
-<option value="5">D1 (GPIO5)</option><option value="4">D2 (GPIO4)</option><option value="0">D3 (GPIO0)</option><option value="2" selected>D4 (GPIO2)</option><option value="14">D5 (GPIO14)</option><option value="12">D6 (GPIO12)</option><option value="13">D7 (GPIO13)</option>
-</select></label>
-<label>Coin enable pin<select name="enable_pin">
-<option value="5">D1 (GPIO5)</option><option value="4">D2 (GPIO4)</option><option value="0">D3 (GPIO0)</option><option value="2">D4 (GPIO2)</option><option value="14">D5 (GPIO14)</option><option value="12">D6 (GPIO12)</option><option value="13">D7 (GPIO13)</option><option value="15" selected>D8 (GPIO15)</option><option value="16">D0 (GPIO16)</option>
-</select></label>
-<small class="muted">ESP8266 labels match the D0–D8 names printed on the board.</small>
-</div>
-</details>
-<button class="button primary section-gap">CREATE VLAN / RANGE</button>
-</form>
-</details>
 <article class="panel section-gap">
 <div class="panel-head">
 <div>
@@ -278,6 +222,7 @@
 <h2>Vendo stations</h2>
 </div>
 <input id="stationSearch" class="search-input" placeholder="Search stations">
+<button id="openCustomerVlans" type="button" class="button secondary compact">Manage customer VLANs</button>
 </div>
 <div class="table-wrap">
 <table>
@@ -298,18 +243,7 @@
 </table>
 </div>
 </article>
-<article class="panel section-gap">
-<div class="panel-head">
-<div>
-<p class="eyebrow">CUSTOMER NETWORKS</p>
-<h2>Managed VLANs</h2>
-</div>
-<button id="checkVlans" type="button" class="button secondary compact">CHECK VLANS</button>
-</div>
-<div id="vlanHealthSummary" class="vlan-health-summary" aria-live="polite"><p class="muted">Checking VLAN interfaces, gateways and DHCP…</p></div>
-<div id="zoneList" class="health-list">
-</div>
-</article>
+
 </section>
 <section id="ratesTab" class="tab-panel">
 <article class="panel rate-management">
@@ -852,6 +786,75 @@
 <button class="button primary">SAVE &amp; APPLY SMART QOS</button>
 </form>
 </div>
+<details class="panel enroll-panel section-gap">
+<summary>
+<strong>＋ Create customer VLAN</strong>
+<span class="muted">Create one VLAN or a consecutive range</span>
+</summary>
+<form id="stationEnrollForm" class="form-panel section-gap" novalidate>
+<div class="form-row">
+<label>Start VLAN<input name="vlan_id" type="number" min="1" max="4094" value="1" required>
+</label>
+<label>End VLAN (optional)<input name="vlan_end" type="number" min="1" max="4094" placeholder="Up to 4094">
+</label>
+</div>
+<label>Zone name or range prefix (optional)<input name="zone_name" placeholder="Customer VLAN">
+</label>
+<p class="muted">Choose any range from VLAN 1 through 4094. Start 1 and end 4094 creates the maximum 4,094 VLANs in one operation. VLANs 1–254 retain 10.VLAN.0.0/24; higher VLANs receive a unique private /24 automatically.</p>
+<details>
+<summary>
+<strong>Advanced settings</strong>
+<span class="muted">Available for single-VLAN creation</span>
+</summary>
+<div class="form-row section-gap">
+<label>Parent interface<input name="parent_if" placeholder="Use configured customer trunk">
+</label>
+<label>Subnet (CIDR)<input name="subnet" placeholder="Automatic">
+</label>
+</div>
+<div class="form-row">
+<label>Gateway<input name="gateway" placeholder="Automatic">
+</label>
+<label>DHCP start<input name="dhcp_start" placeholder="Automatic">
+</label>
+</div>
+<div class="form-row">
+<label>DHCP end<input name="dhcp_end" placeholder="Automatic">
+</label>
+<label>Station label (optional)<input name="name" maxlength="80" placeholder="Automatically named">
+</label>
+</div>
+<div class="form-row">
+<label>Existing ESP ID (optional)<input name="hardware_id" maxlength="80" placeholder="Leave blank">
+</label>
+<label>Location (optional)<input name="location" maxlength="120">
+</label>
+</div>
+<div class="form-row">
+<label>Coin pulse pin<select name="coin_pin">
+<option value="5">D1 (GPIO5)</option><option value="4">D2 (GPIO4)</option><option value="0">D3 (GPIO0)</option><option value="2" selected>D4 (GPIO2)</option><option value="14">D5 (GPIO14)</option><option value="12">D6 (GPIO12)</option><option value="13">D7 (GPIO13)</option>
+</select></label>
+<label>Coin enable pin<select name="enable_pin">
+<option value="5">D1 (GPIO5)</option><option value="4">D2 (GPIO4)</option><option value="0">D3 (GPIO0)</option><option value="2">D4 (GPIO2)</option><option value="14">D5 (GPIO14)</option><option value="12">D6 (GPIO12)</option><option value="13">D7 (GPIO13)</option><option value="15" selected>D8 (GPIO15)</option><option value="16">D0 (GPIO16)</option>
+</select></label>
+<small class="muted">ESP8266 labels match the D0–D8 names printed on the board.</small>
+</div>
+</details>
+<button class="button primary section-gap">CREATE VLAN / RANGE</button>
+</form>
+</details>
+<article class="panel section-gap">
+<div class="panel-head">
+<div>
+<p class="eyebrow">CUSTOMER NETWORKS</p>
+<h2>Managed VLANs</h2>
+</div>
+<button id="checkVlans" type="button" class="button secondary compact">CHECK VLANS</button>
+</div>
+<div id="vlanHealthSummary" class="vlan-health-summary" aria-live="polite"><p class="muted">Checking VLAN interfaces, gateways and DHCP…</p></div>
+<div id="zoneList" class="health-list">
+</div>
+</article>
 </section>
 <section id="systemTab" class="tab-panel">
   <article id="accessControlPanel" class="panel section-gap">
