@@ -521,6 +521,9 @@ test('complete Debian-native vendo flow', async () => {
   assert.equal(result.response.status, 200); assert.equal(result.body.total_machines, 1); assert.equal(result.body.online_machines, 1); assert.equal(result.body.sales.length, 4);
   assert.equal(typeof result.body.hardware_usage.cpu_percent, 'number'); assert.equal(typeof result.body.hardware_usage.memory_percent, 'number'); assert.ok(Array.isArray(result.body.interface_usage)); assert.ok(Array.isArray(result.body.interface_usage_history));
   result = await request('/api/admin/usage', { headers: { authorization: `Bearer ${adminToken}` } }); assert.equal(result.response.status, 200); assert.ok(Array.isArray(result.body.usage_history)); assert.ok(Array.isArray(result.body.interface_usage)); assert.ok(Array.isArray(result.body.interface_usage_history));
+  assert.equal(result.body.sample_interval_ms,2000);assert.ok(Number.isFinite(Date.parse(result.body.sampled_at)));assert.ok(Array.isArray(result.body.wan_telemetry));
+  if(result.body.interface_usage.length){const selected=result.body.interface_usage[0].interface;const scoped=await request('/api/admin/usage?interface='+encodeURIComponent(selected),{headers:{authorization:`Bearer ${adminToken}`}});assert.equal(scoped.response.status,200);assert.equal(scoped.body.interface_history_for,selected);assert.ok(scoped.body.interface_usage_history.every(sample=>sample.interfaces.length<=1&&sample.interfaces.every(i=>i.interface===selected)));}
+
   assert.equal(typeof result.body.network_usage.rx_bps, 'number'); assert.ok(Array.isArray(result.body.usage_history)); assert.ok(result.body.usage_history.length >= 1);
 
   const auth = { authorization: `Bearer ${adminToken}` };

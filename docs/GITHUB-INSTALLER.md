@@ -24,12 +24,12 @@ sudo bash install-vendo.sh --check \
 `--check` performs only local validation; it does not fetch GitHub, install packages, write files, or change services/routes. Remove it to install with those settings. `--yes` skips the final prompt and requires all three network settings. `--mode wifi` uses a WiFi adapter with AP support instead of an external access point. `SSID`, `WIFI_COUNTRY`, `WIFI_CHANNEL` and the existing hotspot environment options are supported by the underlying installer.
 
 ```sh
-sudo bash install-vendo.sh --ref v0.5.5 \
+sudo bash install-vendo.sh --ref v0.5.6 \
   --wan-if enp2s0f0 --customer-if enp2s0f1 \
   --management-cidr 192.168.1.0/24
 ```
 
-A branch, tag or full Git commit may be selected with `--ref`. The default is `main`. Git fetches and checks out one exact commit; its hash and source repository are saved in `/opt/debian-vendoos/INSTALL-SOURCE`. For a fully pinned entry script, download `https://raw.githubusercontent.com/kentsaranillo/UBUNTU-VENDO/v0.5.5/install.sh` and run it with `--ref v0.5.5`. `--repo OWNER/REPO` supports a reviewed GitHub fork. Only GitHub HTTPS repository URLs are constructed; no personal credentials are embedded.
+A branch, tag or full Git commit may be selected with `--ref`. The default is `main`. Git fetches and checks out one exact commit; its hash and source repository are saved in `/opt/debian-vendoos/INSTALL-SOURCE`. For a fully pinned entry script, download `https://raw.githubusercontent.com/kentsaranillo/UBUNTU-VENDO/v0.5.6/install.sh` and run it with `--ref v0.5.6`. `--repo OWNER/REPO` supports a reviewed GitHub fork. Only GitHub HTTPS repository URLs are constructed; no personal credentials are embedded.
 
 ## Installation behavior
 

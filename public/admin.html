@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#202428">
 <title>VendoOS Central</title>
-<link rel="stylesheet" href="/assets/style.css?v=0.8.36">
+<link rel="stylesheet" href="/assets/style.css?v=0.8.37">
 <link rel="stylesheet" href="/assets/portal-theme-worlds-v2.css?v=2">
 <link rel="stylesheet" href="/assets/portal-experience-v3.css?v=1">
 <link rel="stylesheet" href="/assets/portal-layouts-v4.css?v=1">
@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.10.57.pg1" defer>
+<script src="/assets/admin.js?v=0.10.58" defer>
 </script>
 <script src="/assets/admin-campaigns.js?v=2" defer></script>
 <!-- Previous asset revision markers retained for upgrade-test compatibility: style.css?v=0.8.6 admin.js?v=0.8.6 -->
@@ -96,7 +96,19 @@
 </div>
 </article>
 </div>
+<article class="panel section-gap overview-wan-panel"><div class="panel-head"><div><p class="eyebrow">LIVE TELEMETRY</p><h2>Modem &amp; WAN uplinks</h2></div><div class="telemetry-update"><span id="overviewLiveStatus" class="telemetry-live" role="status">Connecting…</span><small id="overviewUpdated"></small></div></div><div id="wanTelemetry" class="wan-telemetry-grid"><p class="muted">Collecting live WAN measurements…</p></div><p class="telemetry-direction">Traffic is measured by Ubuntu. Signal strength, modem temperature and modem uptime require a supported modem monitoring API.</p></article>
 <div id="usageGrid" class="dashboard-grid usage-grid section-gap">
+<article class="panel interface-traffic-panel">
+<div class="panel-head">
+<div>
+<p class="eyebrow">INTERFACES</p>
+<h2>Interface traffic</h2>
+</div>
+<label class="interface-chart-filter" for="interfaceUsageSelect">Interface<select id="interfaceUsageSelect" aria-label="Select network interface"></select></label>
+</div>
+<div id="interfaceUsageChart" class="usage-chart interface-usage-chart" aria-label="Selected interface download and upload history">
+</div>
+</article>
 <article class="panel">
 <div class="panel-head">
 <div>
@@ -126,17 +138,7 @@
 </div>
 <div id="gatewayCapacity" class="usage-chart" aria-live="polite"><p class="muted">Collecting gateway metrics…</p></div>
 </article>
-<article class="panel interface-traffic-panel">
-<div class="panel-head">
-<div>
-<p class="eyebrow">INTERFACES</p>
-<h2>Interface traffic</h2>
-</div>
-<label class="interface-chart-filter" for="interfaceUsageSelect">Interface<select id="interfaceUsageSelect" aria-label="Select network interface"></select></label>
-</div>
-<div id="interfaceUsageChart" class="usage-chart interface-usage-chart" aria-label="Selected interface download and upload history">
-</div>
-</article>
+
 </div>
 <article class="panel section-gap">
 <div class="panel-head">

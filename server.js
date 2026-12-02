@@ -1077,28 +1077,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       tx_bytes: txBytes
     };
   }
-  function interfaceCounters() {
-    try {
-      return fs.readdirSync('/sys/class/net').filter(name => name !== 'lo' && /^[A-Za-z0-9_.:-]+$/.test(name)).sort().map(name => {
-        const root = path.join('/sys/class/net', name),
-          read = file => {
-            try {
-              return fs.readFileSync(path.join(root, file), 'utf8').trim();
-            } catch {
-              return '';
-            }
-          };
-        return {
-          interface: name,
-          operstate: read('operstate') || 'unknown',
-          rx_bytes: Number(read('statistics/rx_bytes')) || 0,
-          tx_bytes: Number(read('statistics/tx_bytes')) || 0
-        };
-      });
-    } catch {
-      return [];
-    }
-  }
+  const {readInterfaceCounters,interfaceRate,wanTelemetry}=require('./interface-telemetry');
+  function interfaceCounters(){return readInterfaceCounters();}
   let cpuBaseline = cpuTimes();
   let networkBaseline = null;
   let interfaceBaseline = {
@@ -1118,15 +1098,19 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   let currentInterfaceUsage = [];
   const usageHistory = [];
   const interfaceUsageHistory = [];
+  let usageSampling=false;
   async function sampleSystemUsage() {
-    const now = Date.now();
-    const cpu = cpuTimes();
+    if(usageSampling)return currentUsage;
+    usageSampling=true;
+    try {
     const network = await networkCounters();
+    const now = Date.now(), tick=performance.now();
+    const cpu = cpuTimes();
     const interfaces = interfaceCounters();
     const totalDelta = Math.max(1, cpu.total - cpuBaseline.total);
     const idleDelta = Math.max(0, cpu.idle - cpuBaseline.idle);
     const memoryTotal = os.totalmem();
-    const elapsed = networkBaseline ? Math.max(0.1, (now - networkBaseline.at) / 1000) : 0;
+    const elapsed = networkBaseline ? Math.max(0.1, (tick - networkBaseline.at) / 1000) : 0;
     currentUsage = {
       timestamp: new Date(now).toISOString(),
       cpu_percent: Math.max(0, Math.min(100, Math.round((1 - idleDelta / totalDelta) * 100))),
@@ -1137,23 +1121,16 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       rx_bytes: network.rx_bytes,
       tx_bytes: network.tx_bytes
     };
-    const interfaceElapsed = interfaceBaseline.at ? Math.max(.1, (now - interfaceBaseline.at) / 1000) : 0;
-    currentInterfaceUsage = interfaces.map(item => {
-      const previous = interfaceBaseline.counters[item.interface];
-      return {
-        ...item,
-        rx_bps: previous && interfaceElapsed ? Math.max(0, Math.round((item.rx_bytes - previous.rx_bytes) * 8 / interfaceElapsed)) : 0,
-        tx_bps: previous && interfaceElapsed ? Math.max(0, Math.round((item.tx_bytes - previous.tx_bytes) * 8 / interfaceElapsed)) : 0
-      };
-    });
+    const interfaceElapsed = interfaceBaseline.at ? Math.max(.1, (tick - interfaceBaseline.at) / 1000) : 0;
+    currentInterfaceUsage = interfaces.map(item=>interfaceRate(item,interfaceBaseline.counters[item.interface],interfaceElapsed));
     interfaceBaseline = {
-      at: now,
+      at: tick,
       counters: Object.fromEntries(interfaces.map(item => [item.interface, item]))
     };
     cpuBaseline = cpu;
     networkBaseline = {
       ...network,
-      at: now
+      at: tick
     };
     usageHistory.push(currentUsage);
     if (usageHistory.length > 60) usageHistory.shift();
@@ -1163,6 +1140,13 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     });
     if (interfaceUsageHistory.length > 60) interfaceUsageHistory.shift();
     return currentUsage;
+    } finally {usageSampling=false;}
+  }
+  function interfaceUsageWindow(requested){
+    const selected=currentInterfaceUsage.some(i=>i.interface===requested)?requested:currentInterfaceUsage.find(i=>i.physical)?.interface||currentInterfaceUsage[0]?.interface||'';
+    const status=multiWanStatus();
+    if(!status.wans?.length)status.wans=currentUsage.interface.split(' + ').filter(i=>i!=='WAN').map(name=>({interface:name}));
+    return {sample_interval_ms:2000,sampled_at:currentUsage.timestamp,sample_age_ms:Math.max(0,Date.now()-Date.parse(currentUsage.timestamp)),wan_telemetry:wanTelemetry(status,currentInterfaceUsage),interface_usage:currentInterfaceUsage,interface_history_for:selected,interface_usage_history:interfaceUsageHistory.slice(-60).map(sample=>({timestamp:sample.timestamp,interfaces:sample.interfaces.filter(i=>i.interface===selected)}))};
   }
   async function settingsMap() {
     return Object.fromEntries((await db.prepare('SELECT key,value FROM settings ORDER BY key').all()).map(item => [item.key, item.value]));
@@ -3089,9 +3073,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           rx_bytes: currentUsage.rx_bytes,
           tx_bytes: currentUsage.tx_bytes
         },
-        usage_history: usageHistory.slice(-36),
-        interface_usage: currentInterfaceUsage,
-        interface_usage_history: interfaceUsageHistory.slice(-36)
+        usage_history: usageHistory.slice(-60),
+        ...interfaceUsageWindow(url.searchParams.get('interface'))
       });
       if (method === 'GET' && pathname === '/api/admin/summary') {
         const machines = await machineRows();
@@ -3125,8 +3108,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
             tx_bytes: currentUsage.tx_bytes
           },
           usage_history: usageHistory.slice(-36),
-          interface_usage: currentInterfaceUsage,
-          interface_usage_history: interfaceUsageHistory.slice(-36)
+          ...interfaceUsageWindow()
         };
         return json(res, 200, summary);
       }
@@ -4625,7 +4607,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   await sampleSystemUsage();
   // Finalize unattended coin sessions promptly when the customer-facing countdown reaches zero.
   const maintenance = setInterval(async () => cleanup(true).catch(() => console.error('Database maintenance failed')), 1000);
-  const usageSampler = setInterval(sampleSystemUsage, 5000);
+  const usageSampler = setInterval(()=>sampleSystemUsage().catch(()=>console.error('Usage sampling failed')), 2000);
   server.listen(PORT, HOST, () => console.log(`Debian VendoOS listening on http://${HOST}:${PORT}`));
   function shutdown() {
     clearInterval(maintenance);

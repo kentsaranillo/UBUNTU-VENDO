@@ -31,7 +31,7 @@ trap 'exit 1' INT TERM
 # Reject traversal, links, runtime data and unrelated top-level paths.
 python3 - "$1" "$stage" <<'PY'
 import pathlib, sys, tarfile
-allowed = {'install.sh','server.js', 'postgres-db.js', 'postgres-network.js', 'postgres-reads.js','coin-updates.js', 'postgres-schema.js', 'postgres-finance.js', 'postgres-store.js', 'package-lock.json', 'access-sync.js', 'multiwan-sync.js', 'vlan-sync.js', 'staff-portals.js',
+allowed = {'install.sh','server.js', 'postgres-db.js', 'postgres-network.js', 'postgres-reads.js','coin-updates.js','interface-telemetry.js', 'postgres-schema.js', 'postgres-finance.js', 'postgres-store.js', 'package-lock.json', 'access-sync.js', 'multiwan-sync.js', 'vlan-sync.js', 'staff-portals.js',
            'package.json', 'public', 'deploy', 'docs', 'firmware', 'tools', 'test',
            'README.md', '.gitignore', '.gitattributes'}
 with tarfile.open(sys.argv[1]) as archive:
@@ -43,7 +43,7 @@ with tarfile.open(sys.argv[1]) as archive:
             raise ValueError('Links and special files are forbidden')
     archive.extractall(sys.argv[2], filter='data')
 PY
-for file in server.js access-sync.js multiwan-sync.js vlan-sync.js staff-portals.js; do
+for file in server.js interface-telemetry.js access-sync.js multiwan-sync.js vlan-sync.js staff-portals.js; do
   [ ! -f "$stage/$file" ] || /usr/local/bin/node --check "$stage/$file"
 done
 if [ -d "$stage/deploy" ]; then

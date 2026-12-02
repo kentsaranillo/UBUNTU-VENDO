@@ -53,7 +53,7 @@ cleanup() {
 trap cleanup EXIT
 python3 - "$1" "$STAGE" <<'PY'
 import pathlib,sys,tarfile
-allowed={'install.sh','server.js','staff-portals.js','access-sync.js','vlan-sync.js','multiwan-sync.js','postgres-db.js','postgres-network.js','postgres-reads.js','coin-updates.js','postgres-schema.js','postgres-finance.js','postgres-store.js','package.json','package-lock.json','public','deploy','tools','test','docs','README.md','.gitignore','.gitattributes'}
+allowed={'install.sh','server.js','staff-portals.js','access-sync.js','vlan-sync.js','multiwan-sync.js','postgres-db.js','postgres-network.js','postgres-reads.js','coin-updates.js','interface-telemetry.js','postgres-schema.js','postgres-finance.js','postgres-store.js','package.json','package-lock.json','public','deploy','tools','test','docs','README.md','.gitignore','.gitattributes'}
 with tarfile.open(sys.argv[1]) as archive:
     for member in archive.getmembers():
         path=pathlib.PurePosixPath(member.name)
@@ -62,7 +62,7 @@ with tarfile.open(sys.argv[1]) as archive:
     archive.extractall(sys.argv[2],filter='data')
 PY
 (cd "$STAGE" && npm ci --omit=dev --ignore-scripts)
-for file in server.js staff-portals.js access-sync.js vlan-sync.js multiwan-sync.js coin-updates.js postgres-reads.js postgres-network.js postgres-db.js postgres-schema.js postgres-finance.js; do node --check "$STAGE/$file"; done
+for file in server.js staff-portals.js access-sync.js vlan-sync.js multiwan-sync.js interface-telemetry.js coin-updates.js postgres-reads.js postgres-network.js postgres-db.js postgres-schema.js postgres-finance.js; do node --check "$STAGE/$file"; done
 for file in "$STAGE"/deploy/debian/*.sh; do bash -n "$file"; done
 # Fixed local roles: neither application nor root network daemons are SQL superusers.
 pg psql -v ON_ERROR_STOP=1 -qAtc "SELECT 1 FROM pg_roles WHERE rolname='vendo'" | grep -q 1 || pg createuser --no-superuser --no-createdb --no-createrole vendo
