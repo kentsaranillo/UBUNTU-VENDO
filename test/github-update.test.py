@@ -2,6 +2,7 @@
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import tarfile
@@ -85,9 +86,15 @@ class UpdaterTest(unittest.TestCase):
         return json.loads((u.STATE / 'status/latest.json').read_text())
 
     def test_success_preserves_firmware_and_saves_database(self):
-        u.perform(self.job)
+        previous = os.umask(0o027)
+        try:
+            u.perform(self.job)
+        finally:
+            os.umask(previous)
         self.assertEqual(self.status()['phase'], 'complete')
         self.assertEqual((u.APP / 'server.js').read_text(), 'new code')
+        self.assertEqual((u.APP / 'server.js').stat().st_mode & 0o777, 0o644)
+        self.assertEqual(u.APP.stat().st_mode & 0o777, 0o755)
         self.assertEqual((u.APP / 'firmware/private.bin').read_text(), 'keep firmware')
         self.assertTrue((u.BACKUPS / self.status()['backup']).exists())
         self.assertFalse(self.pause.exists())

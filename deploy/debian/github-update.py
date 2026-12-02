@@ -217,9 +217,15 @@ def perform(job):
             report(job, 'validating', 25, 'Checking application syntax and preparing production dependencies.')
             for source in list(stage.glob('*.js')) + list((stage / 'public').glob('*.js')):
                 run(['/usr/local/bin/node', '--check', str(source)])
-            run(['npm', 'ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], cwd=stage, timeout=300)
+            run(['npm', 'ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--cache=' + str(temp / 'npm-cache')], cwd=stage, timeout=300)
             for source in (stage / 'deploy').rglob('*.sh'):
                 run(['bash', '-n', str(source)])
+            # The root service uses umask 0027. Installed source must remain
+            # readable by the unprivileged controller, including npm packages.
+            stage.chmod(0o755)
+            for source in stage.rglob('*'):
+                if not source.is_symlink():
+                    source.chmod(0o755 if source.is_dir() or source.stat().st_mode & 0o111 else 0o644)
             backup = BACKUPS / ('github-' + job['id'])
             backup.mkdir(mode=0o700)
             job.update(backup=str(backup), changed=False)
@@ -272,7 +278,8 @@ def perform(job):
                 report(job, 'rollback_failed', 100, 'Automatic recovery needs administrator attention. Backups and maintenance guard retained.')
                 raise
         else:
-            safe = str(error) if isinstance(error, ValueError) else 'Download, validation or dependency preparation failed. No application changes were installed.'
+            command = Path(str(error.cmd[0])).name if isinstance(error, (subprocess.CalledProcessError, subprocess.TimeoutExpired)) and isinstance(error.cmd, list) else None
+            safe = str(error) if isinstance(error, ValueError) else ('Preparation failed' + (' while running ' + command if command else '') + '. No application changes were installed. Check server internet access and updater service logs.')
             report(job, 'failed', 100, safe)
 
 
