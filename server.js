@@ -578,7 +578,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     try {
       wans = JSON.parse(settings.multi_wan_config || '[]');
     } catch {}
-    wans.filter(item => item && item.enabled !== false).forEach((item, index) => add(item.interface, `ISP ${index + 1}`));
+    wans.filter(item => item && item.enabled !== false).forEach((item, index) => {add(item.interface, `ISP ${index + 1}`);add(require('./tools/wan-sources').runtimeName(item.interface,interfaceConfigurations(settings)[item.interface]),`ISP ${index + 1}`);});
     let policies = [];
     try {
       policies = JSON.parse(settings.pbr_policies || '[]');
@@ -1059,7 +1059,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       const settings = await settingsMap();
       if (settings.multi_wan_enabled === '1') {
         const configured = JSON.parse(settings.multi_wan_config || '[]');
-        interfaceNames = configured.filter(item => item.enabled !== false).map(item => cleanText(item.interface, 30));
+        interfaceNames = configured.filter(item => item.enabled !== false).map(item => require('./tools/wan-sources').runtimeName(cleanText(item.interface,30),interfaceConfigurations(settings)[item.interface]));
       }
       if (!interfaceNames.length) interfaceNames = [cleanText(settings.network_wan_if || process.env.WAN_IF, 30)];
     } catch {
@@ -3848,17 +3848,22 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         });
       }
       const interfaceConfigMatch = pathname.match(/^\/api\/admin\/network\/interfaces\/([^/]+)\/config$/);
-      if (method === 'PUT' && interfaceConfigMatch) {
-        const name = cleanText(decodeURIComponent(interfaceConfigMatch[1]), 30),
-          snapshot = systemSnapshot(),
-          detected = snapshot.interfaces.find(item => item.ifname === name);
-        if (!detected) return json(res, 404, {
-          error: 'Network interface not found'
-        });
-        if (name === 'lo' || detected.linkinfo?.info_kind === 'vlan') return json(res, 400, {
-          error: 'Use the customer VLAN editor for loopback or VLAN interfaces'
-        });
-        const body = await readBody(req),
+      const createWanSource = method === 'POST' && pathname === '/api/admin/network/wan-sources';
+      if ((method === 'PUT' && interfaceConfigMatch) || createWanSource) {
+        const body = await readBody(req), snapshot = systemSnapshot(), values = await settingsMap();
+        const parent = createWanSource ? cleanText(body.parent_interface, 15) : '', vlanId = createWanSource ? Number(body.vlan_id || 0) : 0;
+        if (createWanSource && (!snapshot.interfaces.some(item => item.ifname === parent && item.ifname !== 'lo' && !item.linkinfo?.info_kind && item.link_type !== 'ppp') || !Number.isInteger(vlanId) || vlanId < 0 || vlanId > 4094)) return json(res,400,{error:'Choose a physical WAN port and a VLAN ID between 1 and 4094, or leave VLAN blank'});
+        const name = createWanSource ? (vlanId ? parent+'.'+vlanId : parent) : cleanText(decodeURIComponent(interfaceConfigMatch[1]),30);
+        if (name.length > 15) return json(res,400,{error:'VLAN interface name exceeds the Linux 15-character limit. Choose a shorter parent name'});
+        const previousConfig = interfaceConfigurations(values)[name] || {};
+        const detected = snapshot.interfaces.find(item => item.ifname === name);
+        if (!detected && !(createWanSource && vlanId) && !previousConfig.vlan_id) return json(res,404,{error:'Network interface not found'});
+        if (name === 'lo' || (detected?.linkinfo?.info_kind === 'vlan' && !previousConfig.vlan_id)) return json(res,400,{error:'This VLAN is not a managed WAN source. Use a different VLAN ID'});
+        const customerNames = new Set([values.network_customer_if,values.network_bridge_if]);
+        const trunk = createWanSource ? parent : previousConfig.parent_interface || name;
+        if (customerNames.has(trunk) || await db.prepare('SELECT 1 FROM zones WHERE parent_if=? AND managed=1 AND enabled=1 LIMIT 1').get(trunk)) return json(res,400,{error:'Customer LAN/trunk ports cannot be changed into WAN sources. Choose a dedicated WAN port'});
+        if (createWanSource && vlanId && await db.prepare('SELECT 1 FROM zones WHERE parent_if=? AND vlan_id=? AND enabled=1 LIMIT 1').get(parent,vlanId)) return json(res,409,{error:'VLAN is already assigned to a customer network'});
+        const
           mode = cleanText(body.mode, 10),
           address = cleanText(body.address, 50),
           gateway = cleanText(body.gateway, 45),
@@ -3870,6 +3875,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         if (!['dhcp', 'static', 'pppoe'].includes(mode)) return json(res, 400, {
           error: 'Internet source must be DHCP, static IP, or PPPoE'
         });
+        if (createWanSource && mode === 'static' && !gateway) return json(res,400,{error:'A static WAN source requires a default gateway'});
         if (mode === 'static' && !validInterfaceCidr(address)) return json(res, 400, {
           error: 'Enter a valid static IPv4 address with CIDR prefix'
         });
@@ -3895,6 +3901,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           error: 'PPPoE fields contain unsupported control characters'
         });
         const config = {
+          ...(previousConfig.vlan_id ? {parent_interface:previousConfig.parent_interface,vlan_id:previousConfig.vlan_id} : {}),
+          ...(createWanSource && vlanId ? {parent_interface:parent,vlan_id:vlanId} : {}),
           mode,
           address: mode === 'static' ? address : '',
           gateway: mode === 'static' ? gateway : '',
@@ -3908,6 +3916,16 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           set = db.prepare(`INSERT INTO settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`);
         await db.exec('BEGIN IMMEDIATE');
         try {
+          if (createWanSource) {
+            const current = await db.prepare("SELECT value FROM settings WHERE key='multi_wan_config' FOR UPDATE").get();
+            let rows = JSON.parse(current?.value || '[]');
+            if (!Array.isArray(rows)) rows=[];
+            const entry={interface:name,gateway:mode==='static'?gateway:'',gateway_auto:mode!=='static',weight:int(body.weight,1,1,100),health_target:'1.1.1.1',enabled:true};
+            const index=rows.findIndex(row=>row.interface===name);
+            if(index<0&&rows.length>=8){await db.exec('ROLLBACK');return json(res,400,{error:'A maximum of eight WAN sources is supported'});}
+            if(index<0)rows.push(entry);else rows[index]={...rows[index],...entry,weight:rows[index].weight||entry.weight};
+            await set.run('multi_wan_config',JSON.stringify(rows),nowIso());
+          }
           await set.run(key, JSON.stringify(config), nowIso());
           if (mode === 'pppoe' && pppoePassword) await set.run(secretKey, pppoePassword, nowIso());
           if (mode !== 'pppoe') await db.prepare('DELETE FROM settings WHERE key=?').run(secretKey);
@@ -4006,6 +4024,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         const body = await readBody(req),
           snapshot = systemSnapshot(),
           interfaces = new Set(snapshot.interfaces.map(item => item.ifname));
+        const sourceConfigs = interfaceConfigurations(await settingsMap());
+        Object.keys(sourceConfigs).forEach(name=>interfaces.add(name));
         const customer = cleanText((await db.prepare("SELECT value FROM settings WHERE key='network_customer_if'").get())?.value, 30);
         const bridge = cleanText((await db.prepare("SELECT value FROM settings WHERE key='network_bridge_if'").get())?.value, 30);
         const input = Array.isArray(body.wans) ? body.wans.slice(0, 8) : [],
@@ -4014,7 +4034,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         for (const item of input) {
           const interfaceName = cleanText(item.interface, 30),
             detected = snapshot.interfaces.find(entry => entry.ifname === interfaceName),
-            gateway = cleanText(item.gateway || detected?.default_gateway, 45),
+            automatic = ['pppoe','dhcp'].includes(sourceConfigs[interfaceName]?.mode) || (!sourceConfigs[interfaceName]?.gateway && (item.gateway_auto === true || !item.gateway)),
+            gateway = automatic ? '' : cleanText(sourceConfigs[interfaceName]?.gateway || item.gateway, 45),
             target = cleanText(item.health_target || '1.1.1.1', 45),
             weight = int(item.weight, 1, 1, 100);
           if (!interfaces.has(interfaceName) || interfaceName === 'lo') return json(res, 400, {
@@ -4026,13 +4047,14 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           if (seen.has(interfaceName)) return json(res, 400, {
             error: `WAN interface ${interfaceName} is duplicated`
           });
-          if (ipNumber(gateway) === null || ipNumber(target) === null) return json(res, 400, {
+          if ((!automatic && ipNumber(gateway) === null) || ipNumber(target) === null) return json(res, 400, {
             error: `${interfaceName} requires valid IPv4 gateway and health-check addresses`
           });
           seen.add(interfaceName);
           wans.push({
             interface: interfaceName,
             gateway,
+            gateway_auto: automatic,
             weight,
             health_target: target,
             enabled: item.enabled !== false

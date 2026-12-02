@@ -542,6 +542,17 @@ test('complete Debian-native vendo flow', async () => {
     result = await request(`/api/admin/network/interfaces/${encodeURIComponent(configurableInterface.ifname)}/config`, { method: 'PUT', headers: auth, body: JSON.stringify({ mode: 'pppoe', pppoe_username: 'test@example', pppoe_password: '', mtu: 1480, dns: [], cost: 110 }) }); assert.equal(result.response.status, 202);
     result = await request(`/api/admin/network/interfaces/${encodeURIComponent(configurableInterface.ifname)}/config`, { method: 'PUT', headers: auth, body: JSON.stringify({ mode: 'dhcp', dns: ['8.8.8.8'], cost: 100 }) }); assert.equal(result.response.status, 202);
     result = await request('/api/admin/network', { headers: auth }); assert.equal(result.body.interface_configs[configurableInterface.ifname].mode, 'dhcp'); assert.equal(result.body.interface_configs[configurableInterface.ifname].pppoe_password_set, false);
+    const parent=configurableInterface.ifname;
+    for(const mode of ['dhcp','static','pppoe']){
+      const id={dhcp:4001,static:4002,pppoe:4003}[mode];
+      result=await request('/api/admin/network/wan-sources',{method:'POST',headers:auth,body:JSON.stringify({parent_interface:parent,vlan_id:id,mode,address:'198.51.100.2/24',gateway:'198.51.100.1',pppoe_username:'fixture-user',pppoe_password:'fixture-wan-secret',weight:2})});assert.equal(result.response.status,202,JSON.stringify(result.body));assert.equal(result.body.config.vlan_id,id);
+    }
+    result=await request('/api/admin/network/interfaces/'+encodeURIComponent(parent+'.4003')+'/config',{method:'PUT',headers:auth,body:JSON.stringify({mode:'pppoe',pppoe_username:'updated-fixture-user'})});assert.equal(result.response.status,202);assert.equal(result.body.config.vlan_id,4003);
+    result=await request('/api/admin/network/wan-sources',{method:'POST',headers:auth,body:JSON.stringify({parent_interface:parent,vlan_id:4095,mode:'dhcp'})});assert.equal(result.response.status,400);
+    result=await request('/api/admin/network/wan-sources',{method:'POST',headers:auth,body:JSON.stringify({parent_interface:parent,vlan_id:4004,mode:'static',address:'198.51.100.2/24'})});assert.equal(result.response.status,400);
+    result=await request('/api/admin/network',{headers:auth});assert.ok(!JSON.stringify(result.body).includes('fixture-wan-secret'));assert.equal(JSON.parse(result.body.settings.multi_wan_config).length,3);assert.equal(result.body.interface_configs[parent+'.4003'].pppoe_password_set,true);
+    result=await request('/api/admin/network/multiwan',{method:'POST',headers:auth,body:JSON.stringify({enabled:false,wans:[{interface:parent+'.4003',gateway_auto:true,weight:2,health_target:'1.1.1.1'}]})});assert.equal(result.response.status,200);assert.equal(result.body.wans[0].gateway_auto,true);
+
   }
   if(process.platform==='linux'){
     result = await request('/api/admin/network/interfaces/lo/description', { method: 'PUT', headers: auth, body: JSON.stringify({ description: 'Local system loopback' }) }); assert.equal(result.response.status, 200); assert.equal(result.body.description, 'Local system loopback');

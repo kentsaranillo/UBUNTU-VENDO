@@ -89,18 +89,7 @@ async function main() {
     }
     return items.sort((a, b) => a.interface.localeCompare(b.interface));
   }
-  function netplanYaml(items) {
-    const lines = ['network:', '  version: 2', '  renderer: networkd', '  ethernets:'];
-    for (const item of items) {
-      lines.push(`    ${item.interface}:`, '      optional: true', `      dhcp4: ${item.mode === 'dhcp' ? 'true' : 'false'}`, '      dhcp6: false');
-      if (item.mode === 'dhcp') lines.push('      dhcp4-overrides:', `        route-metric: ${Number(item.cost) || 100}`);else if (item.mode === 'static') {
-        lines.push('      addresses:', `        - ${item.address}`);
-        if (item.gateway) lines.push('      routes:', '        - to: default', `          via: ${item.gateway}`, `          metric: ${Number(item.cost) || 100}`);
-      }
-      if (Array.isArray(item.dns) && item.dns.length) lines.push('      nameservers:', '        addresses:', ...item.dns.map(server => `          - ${server}`));
-    }
-    return lines.join('\n') + '\n';
-  }
+  const {netplanYaml, resolveWans, routeDefault} = require('./tools/wan-sources');
   function peerName(interfaceName) {
     return `${PPP_PEER_PREFIX}${createHash('sha256').update(interfaceName).digest('hex').slice(0, 10)}`;
   }
@@ -274,12 +263,13 @@ async function main() {
   async function syncPbr(values, wans) {
     const enabled = values.pbr_enabled === '1';
     const policies = pbrPolicies(values).slice(0, 32);
-    const wanMap = new Map(wans.map(item => [item.interface, item]));
+    const wanMap = new Map(wans.flatMap(item => [[item.source_interface||item.interface,item],[item.interface,item]]));
     const active = policies.filter(item => wanMap.get(item.interface)?.online);
     const signature = JSON.stringify({
       enabled,
       policies,
       active: active.map(item => item.id),
+      routes: wans.map(item=>[item.source_interface,item.interface,item.gateway,item.point_to_point,item.online]),
       customers: await customerInterfaces(values)
     });
     if (signature === pbrSignature) return;
@@ -314,7 +304,7 @@ async function main() {
           table = 10100 + index + 1,
           priority = 11100 + index + 1,
           mark = 0x100 + index + 1;
-        run('/usr/sbin/ip', ['route', 'replace', 'table', String(table), 'default', 'via', wan.gateway, 'dev', wan.interface, 'onlink']);
+        run('/usr/sbin/ip', ['route', 'replace', 'table', String(table), 'default', ...routeDefault(wan)]);
         run('/usr/sbin/ip', ['rule', 'add', 'priority', String(priority), 'fwmark', `${mark}/0xffff`, 'table', String(table)]);
       });
       const file = path.join(RUN_DIR, 'pbr.nft');
@@ -365,7 +355,7 @@ async function main() {
     const carrier = run('/usr/sbin/ip', ['-j', 'link', 'show', 'dev', item.interface], true);
     const link = JSON.parse(carrier || '[]')[0];
     const cable = Boolean(link?.flags?.includes('LOWER_UP'));
-    const gatewayOk = cable && /1 received|1 packets received/.test(run('/usr/bin/ping', ['-n', '-I', item.interface, '-c', '1', '-W', '1', item.gateway], true));
+    const gatewayOk = cable && (item.point_to_point || (item.gateway && /1 received|1 packets received/.test(run('/usr/bin/ping', ['-n', '-I', item.interface, '-c', '1', '-W', '1', item.gateway], true))));
     async function fetchProbe(host, address, route, dns = false) {
       try {
         const {
@@ -382,9 +372,11 @@ async function main() {
       }
     }
     const [httpsOk, dnsOk] = cable ? await Promise.all([await fetchProbe('one.one.one.one', '1.1.1.1', '/cdn-cgi/trace'), await fetchProbe('dns.google', '8.8.8.8', '/resolve?name=example.com&type=A', true)]) : [false, false];
-    const ok = cable && httpsOk && dnsOk;
-    const diagnosis = !cable ? 'cable_disconnected' : !httpsOk && !gatewayOk ? 'gateway_unreachable' : !httpsOk ? 'internet_unavailable' : !dnsOk ? 'dns_failed' : 'online';
+    const ok = !item.unresolved && cable && httpsOk && dnsOk;
+    const diagnosis = item.unresolved ? 'gateway_pending' : item.point_to_point && !cable ? 'pppoe_disconnected' : !cable ? 'cable_disconnected' : !httpsOk && !gatewayOk ? 'gateway_unreachable' : !httpsOk ? 'internet_unavailable' : !dnsOk ? 'dns_failed' : 'online';
     const errors = {
+      pppoe_disconnected: 'PPPoE client disconnected; waiting for ISP connection',
+      gateway_pending: 'Waiting for an automatic gateway',
       cable_disconnected: 'Cable disconnected',
       gateway_unreachable: 'Gateway unreachable',
       internet_unavailable: 'Internet HTTPS check failed',
@@ -395,7 +387,7 @@ async function main() {
       failures: 0
     };
     const failures = ok ? 0 : prior.failures + 1;
-    const online = ok || prior.online && failures < 2;
+    const online = !item.unresolved && (!item.point_to_point || cable) && (ok || prior.online && failures < 2);
     const match = output.match(/time[=<]([0-9.]+)/);
     const state = {
       online,
@@ -428,7 +420,7 @@ async function main() {
     if (signature === appliedSignature) return;
     if (!active.length) removeManagedRoute();else {
       const args = ['route', 'replace', 'default', 'proto', ROUTE_PROTOCOL, 'metric', ROUTE_METRIC];
-      for (const item of active) args.push('nexthop', 'via', item.gateway, 'dev', item.interface, 'weight', String(item.weight));
+      for (const item of active) args.push('nexthop', ...(!item.point_to_point && item.gateway ? ['via',item.gateway] : []), 'dev', item.interface, 'weight', String(item.weight));
       run('/usr/sbin/ip', args);
     }
     appliedSignature = signature;
@@ -463,7 +455,7 @@ async function main() {
       const mode = require('./tools/sticky-wan').modeFor(values);
       const sticky = enabled && mode !== 'ecmp';
       const pbrEnabled = values.pbr_enabled === '1';
-      const configured = configuration(values);
+      const configured = resolveWans(configuration(values), values, run);
       const wans = enabled || pbrEnabled ? await Promise.all(configured.map(probe)) : configured.map(item => ({
         ...item,
         online: false,

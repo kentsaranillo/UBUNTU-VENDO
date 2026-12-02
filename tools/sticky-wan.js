@@ -42,7 +42,7 @@ function createStickyWan({run, runLong, fs, file}) {
   }
   function sync({enabled, active, customers, mode = 'sticky'}) {
     const connected = JSON.parse(run('/usr/sbin/ip', ['-j', '-4', 'route', 'show', 'table', 'main', 'scope', 'link']) || '[]').map(route => route.dst).filter(ipv4Network);
-    const next = JSON.stringify({enabled, mode, active: active.map(wan => [wan.interface, wan.gateway, wan.weight]), customers, connected});
+    const next = JSON.stringify({enabled, mode, active: active.map(wan => [wan.interface, wan.gateway, wan.weight,wan.point_to_point]), customers, connected});
     // Rebuild after a firewall reload, even when the configuration is unchanged.
     if (next === signature && (!enabled || run('/usr/sbin/nft', ['list', 'table', 'inet', TABLE], true))) return;
     const previous = rules();
@@ -53,8 +53,8 @@ function createStickyWan({run, runLong, fs, file}) {
     const marked = active.map(wan => ({...wan, mark: markFor(wan.interface)}));
     if (new Set(marked.map(wan => wan.mark)).size !== marked.length) throw Error('WAN mark collision');
     for (const wan of marked) {
-      if (!net.isIPv4(wan.gateway) || !/^[A-Za-z0-9_.:-]{1,15}$/.test(wan.interface)) throw Error('Invalid sticky WAN route');
-      run('/usr/sbin/ip', ['route', 'replace', 'table', String(wan.mark), 'default', 'via', wan.gateway, 'dev', wan.interface, 'onlink']);
+      if ((!wan.point_to_point && !net.isIPv4(wan.gateway)) || !/^[A-Za-z0-9_.:-]{1,15}$/.test(wan.interface)) throw Error('Invalid sticky WAN route');
+      run('/usr/sbin/ip', ['route', 'replace', 'table', String(wan.mark), 'default', ...require('./wan-sources').routeDefault(wan)]);
       if (!previous.some(rule => Number(rule.fwmark) === wan.mark && Number(rule.table) === wan.mark)) run('/usr/sbin/ip', ['rule', 'add', 'priority', PRIORITY, 'fwmark', `${wan.mark}/0xffffffff`, 'table', String(wan.mark)]);
     }
     fs.writeFileSync(file, buildRules(active, customers, connected, mode), {mode: 0o600});

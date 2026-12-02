@@ -49,14 +49,14 @@ async function main() {
     return Object.fromEntries((await db.prepare('SELECT key,value FROM settings').all()).map(item => [item.key, item.value]));
   }
   function configuredWans(config) {
-    if (config.multi_wan_enabled === '1') {
+    if (config.multi_wan_enabled === '1' || config.pbr_enabled === '1') {
       try {
         const rows = JSON.parse(config.multi_wan_config || '[]');
-        const names = rows.filter(item => item?.enabled !== false).map(item => item.interface).filter(Boolean);
+        const names = rows.filter(item => item?.enabled !== false).map(item => require('./tools/wan-sources').runtimeName(item.interface,require('./tools/wan-sources').configs(config)[item.interface])).filter(Boolean);
         if (names.length) return [...new Set(names)];
       } catch {}
     }
-    return config.network_wan_if ? [config.network_wan_if] : [];
+    return config.network_wan_if ? [require('./tools/wan-sources').runtimeName(config.network_wan_if,require('./tools/wan-sources').configs(config)[config.network_wan_if])] : [];
   }
   function syncNftSet(name, desired) {
     const output = run('/usr/sbin/nft', ['list', 'set', 'inet', 'vendo', name], true);

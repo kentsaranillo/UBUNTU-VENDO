@@ -55,7 +55,12 @@ async function main(){
   sync(wans,'ecmp');assert.equal(run('/usr/sbin/nft',['list','table','inet','vendo_sticky_wan'],true),'');
   ip('route','replace','default','nexthop','via','198.18.1.2','dev','wanA','weight','1','nexthop','via','198.18.2.2','dev','wanB','weight','3');
   assert.ok((await send({n:20})).every(x=>x==='A'||x==='B'));
-  console.log(JSON.stringify({isolatedNetwork:true,weightedNewFlows:{A:countA,B:80-countA},sticky:true,wanRecovery:true,serviceRestart:true,pcc:true,deviceAffinity:true,failover:true,policyPriority:true,localBypass:true,ecmp:true,passed:true}));
+  ip('link','add','link','wanA','name','wanA.100','type','vlan','id','100');ip('addr','add','198.19.1.1/24','dev','wanA.100');ip('link','set','wanA.100','up');
+  inside(a.pid,'/usr/sbin/ip','link','add','link','wanAp','name','wanAp.100','type','vlan','id','100');inside(a.pid,'/usr/sbin/ip','addr','add','198.19.1.2/24','dev','wanAp.100');inside(a.pid,'/usr/sbin/ip','link','set','wanAp.100','up');inside(a.pid,'/usr/sbin/ip','route','add','10.88.0.0/24','via','198.19.1.1','dev','wanAp.100');
+  inside(a.pid,'/usr/sbin/sysctl','-qw','net.ipv4.conf.all.rp_filter=0','net/ipv4/conf/wanAp.100/rp_filter=0');
+  const tagged={interface:'wanA.100',gateway:'198.19.1.2',weight:1};sync([tagged]);assert.ok((await send({n:20})).every(x=>x==='A'),'VLAN WAN carries customer traffic');
+  const ptp={...wans[0],gateway:'',point_to_point:true};sync([ptp]);const route=JSON.parse(ip('-j','route','get','203.0.113.1','mark',String(require('../tools/sticky-wan').markFor('wanA'))))[0];assert.equal(route.dev,'wanA');assert.equal(route.gateway,undefined);
+  console.log(JSON.stringify({vlanWan:true,pointToPointRoute:true,isolatedNetwork:true,weightedNewFlows:{A:countA,B:80-countA},sticky:true,wanRecovery:true,serviceRestart:true,pcc:true,deviceAffinity:true,failover:true,policyPriority:true,localBypass:true,ecmp:true,passed:true}));
  }finally{for(const child of children.reverse())child.kill('SIGTERM');fs.rmSync(temp,{recursive:true,force:true});}
 }
 main().catch(e=>{console.error(e.stack);process.exitCode=1});

@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.10.61" defer>
+<script src="/assets/admin.js?v=0.10.62" defer>
 </script>
 <script src="/assets/system-updates.js?v=1" defer></script>
 <script src="/assets/admin-campaigns.js?v=3" defer></script>
@@ -616,7 +616,8 @@
       </table>
     </div>
     <div class="table-actions">
-      <button id="addWan" type="button" class="button secondary compact">＋ Add WAN</button>
+      <button id="addWanSource" type="button" class="button secondary compact">Add WAN source</button>
+      <button id="addWan" type="button" class="button secondary compact">＋ Add existing interface</button>
       <button class="button primary compact">SAVE MULTI-WAN</button>
     </div>
   </form>
@@ -1272,6 +1273,7 @@
 <p class="eyebrow">NETWORK INTERFACE</p>
 <h2 id="interfaceConfigTitle">IP settings</h2>
 <p id="interfaceConfigName" class="interface-config-name"></p>
+<div id="wanSourceFields" hidden><label>Physical WAN port<select name="parent_interface"></select></label><div class="form-row"><label>VLAN tag (optional)<input name="vlan_id" type="number" min="1" max="4094" placeholder="Untagged"></label><label>Balancing weight<input name="weight" type="number" min="1" max="100" value="1"></label></div><p class="muted">Leave VLAN blank for an untagged WAN. A tagged source can use DHCP, static IPv4 or a PPPoE client. Use a dedicated WAN port.</p></div>
 <label>Internet source<select name="mode" required><option value="dhcp">Automatic (DHCP)</option><option value="static">Static IPv4</option><option value="pppoe">PPPoE</option></select></label>
 <div id="interfaceStaticFields">
 <label>Static IP address / prefix<input name="address" maxlength="50" placeholder="172.16.20.9/28"></label>
