@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+umask 022
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "Run this installer as root: sudo bash deploy/debian/install.sh" >&2
@@ -13,6 +14,12 @@ SOURCE_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
 APP_DIR=/opt/debian-vendoos
 CONFIG_DIR=/etc/debian-vendoos
 DATA_DIR_DEFAULT=/var/lib/debian-vendoos
+
+# This is a fresh-system installer. Never reconfigure a running installation.
+if [ -e "$CONFIG_DIR/vendo.env" ] || [ -e "$APP_DIR/server.js" ]; then
+  echo 'Existing VendoOS installation found. Use deploy-release.sh for source updates; nothing was changed.' >&2
+  exit 1
+fi
 
 CUSTOMER_IF=${CUSTOMER_IF:-wlan0}
 WAN_IF=${WAN_IF:-eth0}
@@ -36,27 +43,19 @@ case "$CUSTOMER_IF$WAN_IF" in *[!A-Za-z0-9_.:-]*) echo "Invalid network interfac
 case "$HOTSPOT_MODE" in wifi|lan) : ;; *) echo "HOTSPOT_MODE must be wifi or lan" >&2; exit 1;; esac
 case "$SSID" in *[!A-Za-z0-9_.\ -]*) echo "SSID contains unsupported characters" >&2; exit 1;; esac
 
-# PPPoE is optional at runtime, but installing its small Debian helpers keeps
-# every physical WAN ready for DHCP, static IP, or ISP username/password mode.
-if ! command -v pppd >/dev/null 2>&1 || ! command -v pppoe >/dev/null 2>&1; then
-  apt-get update
-  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ppp pppoe
-fi
-
-if ! command -v psql >/dev/null 2>&1; then apt-get update; DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql postgresql-client; fi
-systemctl enable --now postgresql
-
-for required_command in rsync openssl dnsmasq nft ip tc modprobe sudo; do
-  command -v "$required_command" >/dev/null 2>&1 || {
-    echo "Missing required command: $required_command" >&2
-    exit 1
-  }
+[ "$CUSTOMER_IF" != "$WAN_IF" ] || { echo 'WAN and customer interfaces must be different' >&2; exit 1; }
+for interface in "$CUSTOMER_IF" "$WAN_IF"; do
+  ip link show dev "$interface" >/dev/null 2>&1 || { echo "Interface not found: $interface" >&2; exit 1; }
 done
+packages='ca-certificates curl rsync openssl xz-utils dnsmasq nftables iproute2 kmod sudo ppp pppoe postgresql postgresql-client util-linux python3'
+[ "$HOTSPOT_MODE" != wifi ] || packages="$packages hostapd iw"
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
+systemctl enable --now postgresql
 
 need_node=1
 if command -v node >/dev/null 2>&1; then
-  major="$(node -p 'Number(process.versions.node.split(".")[0])' 2>/dev/null || echo 0)"
-  [ "$major" -ge 22 ] && need_node=0
+  if node -e 'const [major,minor]=process.versions.node.split(".").map(Number);process.exit(major>22||(major===22&&minor>=5)?0:1)' 2>/dev/null; then need_node=0; fi
 fi
 if [ "$need_node" -eq 1 ]; then
   case "$(dpkg --print-architecture)" in
@@ -89,6 +88,7 @@ install -d -m 0750 -o vendo -g vendo "$DATA_DIR_DEFAULT" /var/backups/debian-ven
 rsync -a --delete --exclude data --exclude backups --exclude .git --exclude .pio --exclude node_modules "$SOURCE_DIR/" "$APP_DIR/"
 chown -R root:root "$APP_DIR"
 find "$APP_DIR" -type d -exec chmod 0755 {} +
+find "$APP_DIR" -type f -exec chmod 0644 {} +
 if ! command -v npm >/dev/null 2>&1; then apt-get update; DEBIAN_FRONTEND=noninteractive apt-get install -y npm; fi
 (cd "$APP_DIR" && npm ci --omit=dev --ignore-scripts)
 runuser -u postgres -- psql -v ON_ERROR_STOP=1 -tc "SELECT 1 FROM pg_roles WHERE rolname='vendo'" | grep -q 1 || runuser -u postgres -- createuser --no-superuser --no-createdb --no-createrole vendo
@@ -130,7 +130,7 @@ HOTSPOT_NETMASK=$HOTSPOT_NETMASK
 DHCP_START=$DHCP_START
 DHCP_END=$DHCP_END
 DHCP_LEASE=$DHCP_LEASE
-SSID=$SSID
+SSID='$SSID'
 WIFI_CHANNEL=$WIFI_CHANNEL
 WIFI_COUNTRY=$WIFI_COUNTRY
 PORTAL_URL=$PORTAL_URL
@@ -141,8 +141,8 @@ HARDWARE_ONLINE_SECONDS=90
 EOF
 fi
 chmod 0600 "$CONFIG_DIR/vendo.env"
-. "$CONFIG_DIR/vendo.env"
-[ -n "${DATABASE_URL:-}" ] || { echo 'Existing SQLite installation needs the verified PostgreSQL cutover workflow; stopping before network changes.' >&2; exit 1; }
+# Values above already describe this fresh installation. Do not source the
+# systemd EnvironmentFile as shell code (passwords/SSIDs may contain shell characters).
 
 # Keep NetworkManager from reclaiming the dedicated customer interface.
 if systemctl is-active --quiet NetworkManager.service; then

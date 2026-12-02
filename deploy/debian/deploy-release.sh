@@ -31,7 +31,7 @@ trap 'exit 1' INT TERM
 # Reject traversal, links, runtime data and unrelated top-level paths.
 python3 - "$1" "$stage" <<'PY'
 import pathlib, sys, tarfile
-allowed = {'server.js', 'postgres-db.js', 'postgres-network.js', 'postgres-reads.js','coin-updates.js', 'postgres-schema.js', 'postgres-finance.js', 'postgres-store.js', 'package-lock.json', 'access-sync.js', 'multiwan-sync.js', 'vlan-sync.js', 'staff-portals.js',
+allowed = {'install.sh','server.js', 'postgres-db.js', 'postgres-network.js', 'postgres-reads.js','coin-updates.js', 'postgres-schema.js', 'postgres-finance.js', 'postgres-store.js', 'package-lock.json', 'access-sync.js', 'multiwan-sync.js', 'vlan-sync.js', 'staff-portals.js',
            'package.json', 'public', 'deploy', 'docs', 'firmware', 'tools', 'test',
            'README.md', '.gitignore', '.gitattributes'}
 with tarfile.open(sys.argv[1]) as archive:

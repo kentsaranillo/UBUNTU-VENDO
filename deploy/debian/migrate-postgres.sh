@@ -53,7 +53,7 @@ cleanup() {
 trap cleanup EXIT
 python3 - "$1" "$STAGE" <<'PY'
 import pathlib,sys,tarfile
-allowed={'server.js','staff-portals.js','access-sync.js','vlan-sync.js','multiwan-sync.js','postgres-db.js','postgres-network.js','postgres-reads.js','coin-updates.js','postgres-schema.js','postgres-finance.js','postgres-store.js','package.json','package-lock.json','public','deploy','tools','test','docs','README.md','.gitignore','.gitattributes'}
+allowed={'install.sh','server.js','staff-portals.js','access-sync.js','vlan-sync.js','multiwan-sync.js','postgres-db.js','postgres-network.js','postgres-reads.js','coin-updates.js','postgres-schema.js','postgres-finance.js','postgres-store.js','package.json','package-lock.json','public','deploy','tools','test','docs','README.md','.gitignore','.gitattributes'}
 with tarfile.open(sys.argv[1]) as archive:
     for member in archive.getmembers():
         path=pathlib.PurePosixPath(member.name)

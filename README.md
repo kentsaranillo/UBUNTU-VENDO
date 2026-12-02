@@ -2,26 +2,28 @@
 
 ## Install from GitHub
 
-This repository contains the Ubuntu/Debian server source, installer, customer portal themes, Admin dashboard, and ESP firmware sources and BIN files.
-
-On a fresh Ubuntu or Debian server, install Git and download the source:
+On a **fresh Ubuntu or Debian server**, download and run the GitHub installer:
 
 ```sh
-sudo apt update
-sudo apt install -y git
-git clone https://github.com/kentsaranillo/UBUNTU-VENDO.git
-cd UBUNTU-VENDO
-ip -br link
+sudo apt-get update
+sudo apt-get install -y curl
+curl -fsSL https://raw.githubusercontent.com/kentsaranillo/UBUNTU-VENDO/main/install.sh -o install-vendo.sh
+sudo bash install-vendo.sh
 ```
 
-Choose a dedicated customer LAN port and a WAN port from the interface list. Replace the example interface names and management subnet before running:
+The installer lists interfaces and asks for your WAN port, dedicated customer port, and trusted management IPv4 subnet. External access point/LAN mode is the default. It downloads the source from GitHub, installs prerequisites, Node.js and PostgreSQL, configures VendoOS services, and prints the generated administrator password. The selected Git commit is recorded in `/opt/debian-vendoos/INSTALL-SOURCE`. WAN addressing stays under the existing DHCP/static configuration.
+
+To check settings first, replace the example interface names and subnet with your own:
 
 ```sh
-sudo CUSTOMER_IF=enp2s0f1 WAN_IF=enp2s0f0 HOTSPOT_MODE=lan \
-  MANAGEMENT_CIDR=192.168.1.0/24 bash deploy/debian/install.sh
+sudo bash install-vendo.sh --check \
+  --wan-if enp2s0f0 --customer-if enp2s0f1 \
+  --management-cidr 192.168.1.0/24
 ```
 
-The installer configures system services and networking. Use console access for first installation. Open `http://SERVER-IP:3080/admin` afterward and use the administrator credentials printed by the installer.
+Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.5.5` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
+
+An existing VendoOS installation is refused **before any package, application or network changes**. For an installed system, use the release deployment workflow below; do not rerun the fresh installer.
 
 Recent features include Lite, Neon and Battle Royale portals, voucher print templates, pause/resume, PayMongo settings, backup and restore, weighted Multi-WAN routing, HTTPS and DNS-over-HTTPS WAN checks, per-WAN diagnostics, and ESP fleet firmware downloads. Payment setup is documented in [payments and loyalty](docs/payments-ads-loyalty.md). Firmware builds and installation-key requirements are in [fleet firmware](firmware/fleet/README.md).
 
