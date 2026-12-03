@@ -9,12 +9,13 @@ async function fixture(t, extra = {}) {
   await fs.writeFile(path.join(root, 'package.json'), '{"version":"0.5.9"}');
   const urls = [], sha = 'a'.repeat(40);
   const instance = createSystemUpdates({root, requests: path.join(root, 'requests'), statuses: path.join(root, 'status'), ready: async () => true, activeCoins: async () => false,
-    fetch: async url => { urls.push(url); return {ok: true, text: async () => JSON.stringify(url.includes('commits/main') ? {sha} : {version: '0.5.10'})}; }, ...extra});
+    fetch: async url => { urls.push(url); return {ok: true, text: async () => JSON.stringify(url.includes('git/ref/heads/main') ? {object:{sha}} : {version: '0.5.10'})}; }, ...extra});
   return {root, urls, sha, ...instance};
 }
 test('status never contacts GitHub; concurrent checks share a pinned, cached release', async t => {
   const f = await fixture(t); assert.equal((await f.status()).latest, null); assert.equal(f.urls.length, 0);
   await Promise.all([f.check(), f.check(), f.check()]); await f.check(); assert.equal(f.urls.length, 2);
+  assert.equal(f.urls[0], 'https://api.github.com/repos/kentsaranillo/UBUNTU-VENDO/git/ref/heads/main');
   assert.equal(f.urls[1], `https://raw.githubusercontent.com/kentsaranillo/UBUNTU-VENDO/${f.sha}/package.json`);
 });
 test('queue contains only checked commit and actor; duplicate click is rejected', async t => {
@@ -41,7 +42,7 @@ test('completed job survives helper restart and installed commit cannot reinstal
   await assert.rejects(f.install(f.sha, 'admin'), /already installed/);
 });
 test('GitHub failures and malformed SHA cannot create an update', async t => {
-  const bad = await fixture(t, {fetch: async () => ({ok: true, text: async () => '{"sha":"../../etc/passwd"}'})});
+  const bad = await fixture(t, {fetch: async () => ({ok: true, text: async () => '{"object":{"sha":"../../etc/passwd"}}'})});
   await assert.rejects(bad.check(), /invalid commit/);
   const limited = await fixture(t, {fetch: async () => ({ok: false, status: 403})}); await assert.rejects(limited.check(), /rate limit/);
 });

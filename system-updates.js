@@ -25,7 +25,8 @@ function createSystemUpdates(options = {}) {
     if (checking) return checking;
     if (latest && Date.now() - latest.checked_at_ms < 60000) return latest;
     checking = (async () => {
-      const commit = await github(`https://api.github.com/repos/${REPO}/commits/main`);
+      const ref = await github(`https://api.github.com/repos/${REPO}/git/ref/heads/main`);
+      const commit = {sha: ref.object?.sha};
       if (!/^[a-f0-9]{40}$/.test(commit.sha || '')) throw failure('GitHub returned an invalid commit.', 502);
       const pkg = await github(`https://raw.githubusercontent.com/${REPO}/${commit.sha}/package.json`);
       if (!/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(pkg.version || '')) throw failure('GitHub version is invalid.', 502);

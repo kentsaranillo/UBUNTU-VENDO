@@ -44,7 +44,7 @@ class UpdaterTest(unittest.TestCase):
             if target:
                 shutil.copyfile(self.archive, target)
             else:
-                return json.dumps({'sha': self.sha}).encode()
+                return json.dumps({'object': {'sha': self.sha}}).encode()
         def run(args, **kwargs):
             if args[:2] == ['npm', 'ci']:
                 (Path(kwargs['cwd']) / 'node_modules').mkdir()

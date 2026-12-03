@@ -197,8 +197,8 @@ def perform(job):
     journal = STATE / 'recovery.json'
     try:
         report(job, 'checking', 5, 'Verifying the requested GitHub commit.')
-        latest = json.loads(download(f'https://api.github.com/repos/{REPO}/commits/main', limit=100000))
-        if latest.get('sha') != job['commit']:
+        latest = json.loads(download(f'https://api.github.com/repos/{REPO}/git/ref/heads/main', limit=100000))
+        if latest.get('object', {}).get('sha') != job['commit']:
             raise ValueError('GitHub main changed. Check for updates again.')
         config, env = configuration()
         job.update(pause=str(Path(config.get('DATA_DIR', '/var/lib/debian-vendoos')) / 'postgres-cutover.pause'), port=int(config.get('PORT', '3080')))
