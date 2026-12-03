@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.10.62" defer>
+<script src="/assets/admin.js?v=0.10.63" defer>
 </script>
 <script src="/assets/system-updates.js?v=1" defer></script>
 <script src="/assets/admin-campaigns.js?v=3" defer></script>
@@ -22,6 +22,7 @@
 <!-- Previous portal-theme revision markers: style.css?v=0.8.33 admin.js?v=0.10.22 -->
 <link rel="stylesheet" href="/assets/modern-ui.css?v=3">
 <script src="/assets/modern-ui.js?v=1" defer></script>
+<link rel="stylesheet" href="/assets/overview-compact.css?v=1">
 </head>
 <body class="admin-page">
 <section id="loginView" class="login-view"><div class="login-intro"><div class="brand-mark" aria-hidden="true">V</div><p class="eyebrow">KINGSLINK OPERATIONS</p><h2>Your network.<br>One clear view.</h2><p>Manage stations, track your network and keep daily operations moving from one place.</p><div class="login-features"><span>Live network</span><span>Vendo stations</span><span>Sales &amp; vouchers</span></div></div>
@@ -110,15 +111,7 @@
 <div id="networkUsageChart" class="usage-chart" aria-label="Download and upload usage history">
 </div>
 </article>
-<article class="panel">
-<div class="panel-head">
-<div>
-<p class="eyebrow">CAPACITY</p>
-<h2>Gateway performance</h2>
-</div>
-</div>
-<div id="gatewayCapacity" class="usage-chart" aria-live="polite"><p class="muted">Collecting gateway metrics…</p></div>
-</article>
+
 
 </div>
 <div class="dashboard-grid overview-business-grid">
@@ -141,6 +134,15 @@
 </div>
 <div id="stationHealth" class="health-list">
 </div>
+</article>
+<article class="panel">
+<div class="panel-head">
+<div>
+<p class="eyebrow">CAPACITY</p>
+<h2>Gateway performance</h2>
+</div>
+</div>
+<div id="gatewayCapacity" class="usage-chart" aria-live="polite"><p class="muted">Collecting gateway metrics…</p></div>
 </article>
 </div>
 <article class="panel section-gap">
