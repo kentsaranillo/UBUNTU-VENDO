@@ -33,7 +33,7 @@ sudo bash install-vendo.sh --check \
   --management-cidr 192.168.1.0/24
 ```
 
-Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.5.14` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
+Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.5.15` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
 
 An existing VendoOS installation is refused **before any package, application or network changes**. For an installed system, use the release deployment workflow below; do not rerun the fresh installer.
 
@@ -179,7 +179,21 @@ The firewall installer owns only `table inet vendo`; it does not flush unrelated
 
 ## Captive portal behavior
 
-DHCP option 114 advertises the RFC 8910 captive API. Android, iOS, Windows, and many Linux clients also use their platform connectivity-check endpoints, which VendoOS answers locally. Before authorization, HTTP is redirected to the local portal. HTTPS is not intercepted because doing so would cause certificate errors.
+The customer portal stays on HTTP. Android, iOS, Windows, Firefox and many Linux clients use platform connectivity-check endpoints, which VendoOS answers locally. Captive clients receive an HTTP redirect; authorized clients receive the expected success response. HTTPS is not intercepted.
+
+HTTP installations do not advertise DHCP option 114: RFC 8908 requires an HTTPS captive API. The local `/api/captive` diagnostic returns `application/captive+json`, private/no-store responses and active-session remaining seconds. This HTTP deployment is not a full RFC 8908/8910 CAPPORT implementation.
+
+Each theme loads one fingerprinted stylesheet and one compatible script. Run `npm run build:portal` after editing portal JavaScript or CSS and commit `public/portal-dist/`. The Lite stylesheet is approximately 7.6 KiB gzipped. The script uses XHR when fetch is unavailable and memory storage when browsers block local/session storage. Dialog keyboard focus, inline voucher errors, readable input text and visible focus indicators support captive webviews and assistive technology. Current Chromium, Firefox and WebKit are covered by automated checks; unsupported historical browsers are not guaranteed.
+
+## ZeroTier remote administration
+
+Open **System > Remote access** as Owner/Admin and select **Automatic setup**. VendoOS installs ZeroTier if missing, creates a private self-hosted network, joins the server and displays its Network ID and remote admin address. No pre-existing Network ID or Central account is needed. Install ZeroTier on a trusted phone/PC, join the displayed ID, then authorize its Node ID in this panel. Revoke access in the same table.
+
+Remote access permits SSH (22) and the admin HTTP service (3080), plus diagnostic ICMP. It does not route into customer LANs or alter WAN default routes/DNS. HTTP admin traffic travels inside the encrypted ZeroTier tunnel. Setup and refresh run in a fixed root service; the web process cannot read ZeroTier's API token. A path unit processes requests and a timer refreshes status and restores remote firewall rules after reloads. Both start on boot.
+
+New installations use the supported 1.14 package branch, pinned in `/etc/apt/preferences.d/vendo-zerotier`; its published license changes to Apache-2.0 on 2026-01-01. Existing ZeroTier packages are preserved. Review licensing before choosing newer self-hosted controller versions. Vendor references: [support](https://github.com/zerotier/ZeroTierOne/security) and [1.14 license](https://github.com/zerotier/ZeroTierOne/blob/1.14.2/LICENSE.txt).
+
+PostgreSQL backups do not contain the remote controller identity. Preserve `/var/lib/zerotier-one` and `/var/lib/vendoos-remote` separately in an encrypted, root-only system backup. Restoring a different node identity changes the controller Network ID; repair refuses to overwrite an existing identity.
 
 After coin or voucher credit, the entitlement synchronizer puts the device MAC in a timed nftables set. Internet forwarding then starts without adding a RouterOS user or profile.
 

@@ -14,13 +14,16 @@
   <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
   <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
   <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-  <script src="/assets/app.js?v=0.9.36" defer></script>
+  <script src="/assets/app.js?v=0.9.37" defer></script>
   <!-- Previous revision markers retained for upgrade-test compatibility: portal.css?v=0.9.13 app.js?v=0.9.11 -->
 <link rel="stylesheet" href="/assets/modern-ui.css?v=2">
 <script src="/assets/modern-ui.js?v=1" defer></script>
+<link rel="stylesheet" href="/assets/portal-accessibility.css?v=1">
 </head>
 <body class="portal-page promo-portal" data-access-state="ready" data-station-state="checking">
-  <main class="portal-shell">
+  <main id="portalMain" class="portal-shell">
+    <h1 class="portal-sr-only">WiFi access portal</h1>
+    <noscript>Enable JavaScript to insert coins or redeem a voucher. If this sign-in window cannot continue, open this portal in your phone browser.</noscript>
     <section class="portal-card" aria-label="WiFi access portal">
       <img id="liteLogo" class="lite-logo" alt="WiFi" width="220" height="172" hidden>
       <div class="theme-ornaments" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
@@ -38,18 +41,18 @@
       <section id="campaignShowcase" class="campaign-showcase hidden" aria-label="Sponsored offers"></section>
 
       <p id="portalAnnouncement" class="announcement">Reliable internet, ready when you are.</p>
-      <div class="status-panel" aria-live="polite">
+      <div class="status-panel">
         <div class="command-status">
-          <span id="statusIcon" class="status-orb">&#8769;</span>
-          <p class="eyebrow">CONNECTION STATUS</p>
-          <h2 id="connectionStatus">Finding your WiFi station</h2>
+          <span id="statusIcon" class="status-orb" aria-hidden="true">&#8769;</span>
+          <p id="statusCaption" class="eyebrow">CONNECTION STATUS</p>
+          <h2 id="connectionStatus" role="status" aria-live="polite" aria-atomic="true">Finding your WiFi station</h2>
           <small id="commandStatusDetail">Checking customer access</small>
         </div>
         <p class="lite-meta" id="liteDevice"></p>
         <p class="lite-meta" id="liteBalance"></p>
         <div class="access-title" aria-hidden="true"><strong>ACCESS DETAILS</strong><span>＋</span></div>
         <p id="creditLabel" class="credit-label">REMAINING TIME</p>
-        <div id="remainingTime" class="time-display">00d 00h 00m 00s</div>
+        <div id="remainingTime" class="time-display" role="timer" aria-live="off">00d 00h 00m 00s</div>
         <p id="expiryText" class="muted">Please wait</p>
         <button id="pauseButton" class="button secondary quiet" disabled><span class="pause-icon" aria-hidden="true">Ⅱ</span><span id="pauseLabel">PAUSE &amp; DISCONNECT</span></button>
       </div>
@@ -66,11 +69,12 @@
       </div>
 
       <form id="voucherForm" class="voucher-form">
-        <label for="voucherCode">Have a voucher?</label>
+        <label for="voucherCode">Have a voucher?</label><p id="voucherHelp" class="portal-sr-only">Enter the code printed on your voucher, then submit.</p>
         <div class="voucher-row">
-          <input id="voucherCode" name="code" autocomplete="off" maxlength="64" placeholder="Enter voucher code" required>
+          <input id="voucherCode" name="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Voucher code" aria-describedby="voucherHelp voucherError" maxlength="64" placeholder="Enter voucher code" required>
           <button id="redeemButton" class="button primary" type="submit">REDEEM</button>
         </div>
+        <p id="voucherError" class="portal-error" role="alert" hidden></p>
       </form>
       <p id="loyaltyBalance" class="loyalty-balance" hidden></p>
       <p id="portalNotice" class="notice" role="status"></p>
@@ -92,7 +96,7 @@
     <div class="modal-card"><button class="icon-button modal-close" aria-label="Close">&times;</button><p class="eyebrow">PACKAGES</p><h2 id="ratesTitle">WiFi rates</h2><div id="ratesList" class="rates-grid"></div></div>
   </div>
   <div id="coinModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="coinTitle" aria-hidden="true">
-    <div class="modal-card coin-modal-card"><button class="icon-button modal-close" aria-label="Cancel coin session">&times;</button><span class="coin-animation" aria-hidden="true">&#8369;</span><p class="eyebrow">COIN SLOT ACTIVE</p><h2 id="coinTitle">Insert coins now</h2><div id="coinAmount" class="coin-total">&#8369;0.00</div><p id="coinCredit" class="muted">Waiting for a coin pulse</p><div class="lease"><span>Slot closes in</span><strong id="leaseTimer">00d 00h 00m 00s</strong></div><button id="doneButton" class="button primary" disabled>DONE &mdash; CONNECT NOW</button></div>
+    <div class="modal-card coin-modal-card"><button class="icon-button modal-close" aria-label="Cancel coin session">&times;</button><span class="coin-animation" aria-hidden="true">&#8369;</span><p id="coinCaption" class="eyebrow">COIN SLOT ACTIVE</p><h2 id="coinTitle">Insert coins now</h2><div id="coinAmount" class="coin-total">&#8369;0.00</div><p id="coinCredit" class="muted">Waiting for a coin pulse</p><p id="coinModalNotice" class="portal-error" role="alert"></p><div id="coinLease" class="lease"><span>Slot closes in</span><strong id="leaseTimer">00d 00h 00m 00s</strong></div><button id="doneButton" class="button primary" disabled>DONE &mdash; CONNECT NOW</button></div>
   </div>
   <audio id="insertCoinAudio" preload="none" loop></audio>
   <audio id="coinReceivedAudio" preload="none"></audio>

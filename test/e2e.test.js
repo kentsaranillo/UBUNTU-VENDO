@@ -411,6 +411,10 @@ test('voucher redemption never applies a VLAN restriction', () => {
 test('complete Debian-native vendo flow', async () => {
   let result=await request('/health');assert.equal(result.response.status,200);assert.equal(result.body.ok,true);
   result=await request('/portal');assert.equal(result.response.status,200);assert.match(result.body,/insertCoinAudio/);
+  assert.equal((result.body.match(/<link rel="stylesheet"/g)||[]).length,1);assert.equal((result.body.match(/<script src=/g)||[]).length,1);assert.equal(result.response.headers.get('vary'),'Accept-Encoding');
+  result=await request('/api/captive');assert.equal(result.response.headers.get('content-type'),'application/captive+json');assert.equal(result.response.headers.get('cache-control'),'no-store');assert.equal(result.body.captive,true);assert.equal('seconds-remaining' in result.body,false);
+  result=await request('/library/test/success.html',{redirect:'manual'});assert.equal(result.response.status,302);
+
   result = await request('/api/admin/login', { method: 'POST', body: JSON.stringify({ username: 'admin', password: 'wrong-password' }) }); assert.equal(result.response.status, 401);
   result = await request('/api/admin/login', { method: 'POST', body: JSON.stringify({ username: 'admin', password: PASSWORD }) }); assert.equal(result.response.status, 200); assert.equal(result.body.user.role, 'admin'); assert.equal(result.body.user.can_manage_users, true); const adminToken = result.body.token;
 
@@ -496,6 +500,9 @@ test('complete Debian-native vendo flow', async () => {
 
   result = await request('/api/public/access'); assert.equal(result.body.status, 'active');
   result = await request('/generate_204', { redirect: 'manual' }); assert.equal(result.response.status, 204);
+  result=await request('/api/captive');assert.equal(result.body.captive,false);assert.ok(Number.isInteger(result.body['seconds-remaining']));
+  result=await request('/success.txt');assert.equal(result.body,'success\n');
+
   result = await request('/api/public/access/pause', { method: 'POST', body: '{}' }); assert.equal(result.body.status, 'paused');
   result = await request('/api/public/access/resume', { method: 'POST', body: '{}' }); assert.equal(result.body.status, 'active');
 

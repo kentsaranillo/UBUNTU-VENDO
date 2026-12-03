@@ -1,6 +1,6 @@
 {
   "name": "debian-vendoos",
-  "version": "0.5.14",
+  "version": "0.5.15",
   "private": true,
   "description": "Debian-native WiFi vendo gateway without MikroTik",
   "type": "commonjs",
@@ -10,15 +10,20 @@
   "scripts": {
     "start": "node server.js",
     "sync-access": "node access-sync.js",
-    "check": "node --check server.js && node --check tools/wan-sources.js && node --check tools/sticky-wan.js && node --check system-updates.js && node --check public/system-updates.js && node --check access-sync.js && node --check vlan-sync.js && node --check multiwan-sync.js && node --check public/app.js && node --check public/admin.js && node --check postgres-db.js && node --check postgres-schema.js && node --check postgres-finance.js && node --check staff-portals.js && node --check postgres-network.js && node --check postgres-reads.js && node --check coin-updates.js && node --check interface-telemetry.js && node --check public/modern-ui.js && node --check public/admin-campaigns.js && node --check public/staff-access.js",
+    "check": "node --check server.js && node --check tools/wan-sources.js && node --check tools/sticky-wan.js && node --check system-updates.js && node --check public/system-updates.js && node --check access-sync.js && node --check vlan-sync.js && node --check multiwan-sync.js && node --check public/app.js && node --check public/admin.js && node --check postgres-db.js && node --check postgres-schema.js && node --check postgres-finance.js && node --check staff-portals.js && node --check postgres-network.js && node --check postgres-reads.js && node --check coin-updates.js && node --check interface-telemetry.js && node --check public/modern-ui.js && node --check public/admin-campaigns.js && node --check public/staff-access.js && node --check tools/portal-assets.js && node --check tools/remote-access.js && node --check public/remote-access.js",
     "test": "node tools/run-postgres-tests.js",
     "test:postgres": "node tools/run-postgres-tests.js",
-    "test:postgres-import": "node test/postgres-import.test.js"
+    "test:postgres-import": "node test/postgres-import.test.js",
+    "build:portal": "node tools/build-portal.js"
   },
   "dependencies": {
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.1"
+    "@electric-sql/pglite": "^0.6.1",
+    "axe-core": "4.14.1",
+    "esbuild": "0.28.2",
+    "postcss": "8.5.34",
+    "postcss-selector-parser": "7.2.1"
   }
 }

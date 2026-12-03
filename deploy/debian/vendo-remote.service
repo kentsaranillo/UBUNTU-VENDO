@@ -1,0 +1,12 @@
+[Unit]
+Description=VendoOS automatic ZeroTier remote administration
+After=network-online.target
+[Service]
+Type=oneshot
+User=root
+UMask=0027
+ExecStart=/usr/bin/python3 /opt/debian-vendoos/deploy/debian/remote-access.py
+TimeoutStartSec=10min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true

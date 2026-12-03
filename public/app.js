@@ -3,9 +3,18 @@
 const $ = id => document.getElementById(id);
 const state = { context: null, access: null, machineId: null, session: null, timer: null, accessTimer: null, voucherToastTimer: null, lastCoinAmount: 0, soundContext: null, insertSoundTimer: null, coinStream: null, coinCountdown: null, coinDeadline: 0 };
 
+function safePortalStorage(name){const memory={};return{getItem(key){try{return window[name].getItem(key)||memory[key]||null;}catch{return memory[key]||null;}},setItem(key,value){memory[key]=String(value);try{window[name].setItem(key,String(value));}catch{}},removeItem(key){delete memory[key];try{window[name].removeItem(key);}catch{}}};}
+const localStore=safePortalStorage('localStorage'),sessionStore=safePortalStorage('sessionStorage');
+function pendingPayment(){try{return JSON.parse(sessionStore.getItem('vendo_pending_payment')||'null');}catch{sessionStore.removeItem('vendo_pending_payment');return null;}}
+function portalRequest(url,options){
+ if(window.fetch){const controller=!options.signal&&window.AbortController?new AbortController():null,timer=controller?setTimeout(()=>controller.abort(),20000):null;return fetch(url,{...options,...(controller?{signal:controller.signal}:{})}).then(response=>{clearTimeout(timer);return response;},error=>{clearTimeout(timer);if(controller&&controller.signal.aborted)throw Object.assign(Error('Response delayed. Check your remaining time before trying again.'),{name:'AbortError'});throw error;});}
+ return new Promise((resolve,reject)=>{const request=new XMLHttpRequest();request.open(options.method||'GET',url,true);request.timeout=20000;Object.keys(options.headers||{}).forEach(key=>request.setRequestHeader(key,options.headers[key]));request.onload=()=>resolve({ok:request.status>=200&&request.status<300,status:request.status,json:()=>{try{return Promise.resolve(JSON.parse(request.responseText));}catch(error){return Promise.reject(error);}}});request.onerror=()=>reject(Error('Connection interrupted. Check your Wi-Fi connection.'));request.ontimeout=()=>reject(Error('Response delayed. Check your remaining time before trying again.'));request.onabort=()=>reject(Object.assign(Error('Request cancelled'),{name:'AbortError'}));if(options.signal)options.signal.addEventListener('abort',()=>request.abort());request.send(options.body||null);});
+}
+function portalText(element,text){if(element.textContent!==text)element.textContent=text;}
+let modalOpener=null;
 async function api(url, options = {}) {
-  const deviceKey = localStorage.getItem('vendo_device_key') || '';
-  const response = await fetch(url, { cache: 'no-store', ...options, headers: { 'content-type': 'application/json', ...(deviceKey ? { 'x-vendo-device-key': deviceKey } : {}), ...(options.headers || {}) } });
+  const deviceKey = localStore.getItem('vendo_device_key') || '';
+  const response = await portalRequest(url, { cache: 'no-store', ...options, headers: { 'content-type': 'application/json', ...(deviceKey ? { 'x-vendo-device-key': deviceKey } : {}), ...(options.headers || {}) } });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) { const error=new Error(data.error || `Request failed (${response.status})`);error.status=response.status;throw error; }
   return data;
@@ -20,7 +29,7 @@ function durationParts(seconds) {
   return [[days, 'D'], [hours, 'HR'], [minutes, 'MIN'], [secs, 'SEC']];
 }
 function clockDuration(seconds) {
-  return durationParts(seconds).map(([value], index) => String(value).padStart(2, '0') + ['d', 'h', 'm', 's'][index]).join(' ');
+  return durationParts(seconds).map((part, index) => { const value=part[0]; return String(value).padStart(2, '0') + ['d', 'h', 'm', 's'][index]; }).join(' ');
 }
 function renderDuration(element, seconds) {
   const parts = durationParts(seconds);
@@ -31,16 +40,16 @@ function setPortalState(accessState) {
   const allowed = new Set(['ready', 'active', 'paused', 'offline', 'coin']);
   document.body.dataset.accessState = allowed.has(accessState) ? accessState : 'ready';
 }
-function notice(message, isError = false) { $('portalNotice').textContent = message || ''; $('portalNotice').style.color = isError ? 'var(--danger)' : 'var(--brand-dark)'; }
+function notice(message, isError = false) { $('portalNotice').textContent = message || '';$('portalNotice').dataset.error=String(isError);if(isError&&$('coinModal').classList.contains('open'))$('coinModalNotice').textContent=message||''; $('portalNotice').style.color = isError ? 'var(--danger)' : 'var(--brand-dark)'; }
 function closeVoucherToast() { clearTimeout(state.voucherToastTimer); const toast = $('voucherToast'); toast.classList.remove('show'); setTimeout(() => { if (!toast.classList.contains('show')) toast.hidden = true; }, 180); }
 function voucherFeedback(message, type = 'error') {
-  const toast = $('voucherToast'), success = type === 'success'; clearTimeout(state.voucherToastTimer);
+  const toast = $('voucherToast'), success = type === 'success';$('voucherCode').setAttribute('aria-invalid',success?'false':'true');$('voucherError').hidden=success;$('voucherError').textContent=success?'':message; clearTimeout(state.voucherToastTimer);
   $('voucherToastIcon').textContent = success ? '✓' : '!'; $('voucherToastTitle').textContent = success ? 'Voucher accepted' : 'Voucher not accepted'; $('voucherToastMessage').textContent = message;
-  toast.className = `voucher-toast ${success ? 'success' : 'error'}`; toast.hidden = false; requestAnimationFrame(() => toast.classList.add('show'));
+  toast.setAttribute('role',success?'status':'alert');toast.setAttribute('aria-live',success?'polite':'assertive');toast.className = `voucher-toast ${success ? 'success' : 'error'}`; toast.hidden = false; requestAnimationFrame(() => toast.classList.add('show'));
   state.voucherToastTimer = setTimeout(closeVoucherToast, success ? 6500 : 9000);
 }
-function openModal(id) { const modal = $(id); modal.classList.add('open'); modal.setAttribute('aria-hidden', 'false'); if (id === 'coinModal') setPortalState('coin'); modal.querySelector('button')?.focus(); }
-function closeModal(id) { const modal = $(id); modal.classList.remove('open'); modal.setAttribute('aria-hidden', 'true'); if (id === 'coinModal') renderAccess(); }
+function openModal(id){const modal=$(id);modalOpener=document.activeElement&&document.activeElement!==document.body?document.activeElement:$(id==='coinModal'?'coinButton':'ratesButton');modal.classList.add('open');modal.setAttribute('aria-hidden','false');if(id==='coinModal'){setPortalState('coin');$('coinModalNotice').textContent='';}modal.querySelector('button').focus();document.querySelector('.portal-shell').setAttribute('aria-hidden','true');}
+function closeModal(id){const modal=$(id);if(!modal.classList.contains('open'))return;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');document.querySelector('.portal-shell').removeAttribute('aria-hidden');if(id==='coinModal'){renderAccess();$('coinButton').disabled=!selectedMachine();}const opener=modalOpener&&!modalOpener.disabled?modalOpener:$('ratesButton');opener.focus();modalOpener=null;}
 function selectedMachine() { return Number($('machineSelect').value || state.machineId || 0); }
 function validColor(value, fallback) { return /^#[0-9a-f]{6}$/i.test(String(value || '')) ? value : fallback; }
 const PORTAL_THEMES = ['battle-royale', 'neon', 'ad-showcase', 'lite'];
@@ -92,7 +101,7 @@ function applyBranding(settings = {}) {
   const banner = theme === 'lite' ? '' : settings.portal_banner_url || '';
   $('portalBanner').classList.remove('hidden');
   $('portalBannerImage').hidden = !banner;
-  if (banner) { $('portalBannerImage').src = banner; $('portalBannerImage').alt = 'Battle royale game artwork'; }
+  if (banner) { $('portalBannerImage').src = banner; $('portalBannerImage').alt = ''; }
   else { $('portalBannerImage').removeAttribute('src'); $('portalBannerImage').alt = ''; }
   $('insertCoinAudio').src = settings.portal_insert_sound_url || '';
   $('coinReceivedAudio').src = settings.portal_coin_sound_url || '';
@@ -120,21 +129,21 @@ function renderCampaigns() {
 function renderLoyalty(){const loyalty=state.context?.loyalty||{points:0,reward_threshold:100};$('loyaltyBalance').hidden=Number(loyalty.points)<=0;$('loyaltyBalance').innerHTML=`<span>${Number(loyalty.points)||0} WiFi reward points</span>${Number(loyalty.points)>=Number(loyalty.reward_threshold||100)?'<button type="button" class="loyalty-redeem">CLAIM 30 MIN</button>':''}`;}
 async function startCheckout(rateId) {
   const button=document.querySelector(`[data-checkout-rate="${Number(rateId)}"]`);if(button)button.disabled=true;
-  try { const result=await api('/api/public/payments/checkout',{method:'POST',body:JSON.stringify({rate_id:Number(rateId),machine_id:selectedMachine()})});sessionStorage.setItem('vendo_pending_payment',JSON.stringify({orderId:result.order_id,token:result.token}));window.location.assign(result.checkout_url); }
+  try { const result=await api('/api/public/payments/checkout',{method:'POST',body:JSON.stringify({rate_id:Number(rateId),machine_id:selectedMachine()})});sessionStore.setItem('vendo_pending_payment',JSON.stringify({orderId:result.order_id,token:result.token}));window.location.assign(result.checkout_url); }
   catch(error){notice(error.message,true);if(button)button.disabled=false;}
 }
 async function resumePaymentReturn() {
-  const params=new URLSearchParams(location.search),saved=JSON.parse(sessionStorage.getItem('vendo_pending_payment')||'null'),orderId=params.get('payment_order')||saved?.orderId,token=params.get('payment_token')||saved?.token;if(!orderId||!token)return;
-  sessionStorage.setItem('vendo_pending_payment',JSON.stringify({orderId,token}));const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete('payment_order');cleanUrl.searchParams.delete('payment_token');history.replaceState({},'',cleanUrl);
+  const params=new URLSearchParams(location.search),saved=JSON.parse(sessionStore.getItem('vendo_pending_payment')||'null'),orderId=params.get('payment_order')||saved?.orderId,token=params.get('payment_token')||saved?.token;if(!orderId||!token)return;
+  sessionStore.setItem('vendo_pending_payment',JSON.stringify({orderId,token}));const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete('payment_order');cleanUrl.searchParams.delete('payment_token');history.replaceState({},'',cleanUrl);
   notice('Payment received by PayMongo. Confirming your voucher…');
   for(let attempt=0;attempt<90;attempt++){
     try {
       const result=await api(`/api/public/payments/orders/${encodeURIComponent(orderId)}?token=${encodeURIComponent(token)}`),order=result.order;
-      if(order.status==='redeemed'){sessionStorage.removeItem('vendo_pending_payment');await refreshAccess();notice('Payment confirmed. Your WiFi time is active.');return;}
+      if(order.status==='redeemed'){sessionStore.removeItem('vendo_pending_payment');await refreshAccess();notice('Payment confirmed. Your WiFi time is active.');return;}
       if(order.status==='fulfilled'&&order.voucher_code){
-        const redeemed=await api('/api/public/vouchers/redeem',{method:'POST',body:JSON.stringify({code:order.voucher_code})});sessionStorage.removeItem('vendo_pending_payment');state.access=redeemed.access;renderAccess();notice('Payment confirmed. Your WiFi time is active.');return;
+        const redeemed=await api('/api/public/vouchers/redeem',{method:'POST',body:JSON.stringify({code:order.voucher_code})});sessionStore.removeItem('vendo_pending_payment');state.access=redeemed.access;renderAccess();notice('Payment confirmed. Your WiFi time is active.');return;
       }
-      if(['cancelled','failed','expired'].includes(order.status)){sessionStorage.removeItem('vendo_pending_payment');notice('This checkout did not complete. You can choose a WiFi plan and try again.',true);return;}
+      if(['cancelled','failed','expired'].includes(order.status)){sessionStore.removeItem('vendo_pending_payment');notice('This checkout did not complete. You can choose a WiFi plan and try again.',true);return;}
     } catch(error){notice(error.message,true);return;}
     await new Promise(resolve=>setTimeout(resolve,2000));
   }
@@ -146,7 +155,7 @@ function renderAccess() {
   const paused = access.status === 'paused' && access.remaining_seconds > 0;
   const copy=themeCopy();
   setPortalState(active ? 'active' : paused ? 'paused' : state.context?.machines?.length ? 'ready' : 'offline');
-  $('connectionStatus').textContent = active ? copy.active : paused ? copy.paused : copy.ready;
+  portalText($('connectionStatus'), active ? copy.active : paused ? copy.paused : copy.ready);
   $('statusIcon').textContent = active ? '✓' : paused ? 'Ⅱ' : '⌁';
   const remaining = $('remainingTime');
   $('creditLabel').textContent = 'REMAINING TIME';
@@ -192,7 +201,7 @@ async function startCoin() {
     stopCoinCountdown(); state.session = session; state.lastCoinAmount = Number(session.amount_centavos || 0); renderCoin(session); openModal('coinModal'); playAudio($('insertCoinAudio'),'insert'); startCoinStream(); pollCoin();
   } catch (error) { notice(error.message, true); }
   finally {
-    button.disabled = !selectedMachine();
+    button.disabled = !selectedMachine() || Boolean(state.session);
     if (state.portalTheme === 'lite') label.textContent = themeCopy().coin;
   }
 }
@@ -287,7 +296,7 @@ async function pauseOrResume() {
 async function redeem(event) {
   event.preventDefault(); const input = $('voucherCode'), button = $('redeemButton'), code = input.value.toUpperCase().replace(/\s+/g, '');
   if (!code) { voucherFeedback('Enter your voucher code, then tap Redeem.'); input.focus(); return; }
-  button.disabled = true; button.textContent = 'CHECKING…'; notice(''); closeVoucherToast();
+  input.setAttribute('aria-invalid','false');$('voucherError').hidden=true;button.disabled = true; button.textContent = 'CHECKING…'; notice(''); closeVoucherToast();
   try {
     const result = await api('/api/public/vouchers/redeem', { method: 'POST', body: JSON.stringify({ code }) });
     state.access = result.access; input.value = ''; renderAccess(); const added = duration(result.access?.remaining_seconds || 0); voucherFeedback(`${added} of internet time is now available.`, 'success'); notice('Voucher accepted. Time has been added.');
@@ -296,20 +305,21 @@ async function redeem(event) {
 }
 async function init() {
   try {
-    state.context = await api('/api/public/context'); if (state.context.device_key) localStorage.setItem('vendo_device_key', state.context.device_key); state.access = state.context.access; applyBranding(state.context.settings); configureStations(); if (state.portalTheme !== 'lite') { renderRates(); renderCampaigns(); } renderAccess();
+    state.context = await api('/api/public/context'); if (state.context.device_key) localStore.setItem('vendo_device_key', state.context.device_key); state.access = state.context.access; applyBranding(state.context.settings); configureStations(); if (state.portalTheme !== 'lite') { renderRates(); renderCampaigns(); } renderAccess();
     renderLoyalty();
     if (state.context.identity_conflict) notice('This browser identity is already active on another device. Disconnect the other device or ask the operator for help.', true);
     else if (state.context.restored_private_mac) notice('Private MAC changed. Your remaining time was restored automatically.');
-    if(new URLSearchParams(location.search).has('payment_order')||sessionStorage.getItem('vendo_pending_payment'))resumePaymentReturn();
+    if(new URLSearchParams(location.search).has('payment_order')||sessionStore.getItem('vendo_pending_payment'))resumePaymentReturn();
     state.accessTimer = setInterval(() => { if (state.access?.status === 'active') { state.access.remaining_seconds = Math.max(0, state.access.remaining_seconds - 1); if (!state.access.remaining_seconds) refreshAccess(); renderAccess(); } }, 1000);
   } catch (error) {
     // Branding is already included in a successful context response. Fetch it
     // separately only on the error path, avoiding a duplicate startup request.
     try { applyBranding(await api('/api/public/branding')); } catch {}
-    renderAccess(); $('connectionStatus').textContent = 'DISCONNECTED'; $('commandStatusDetail').textContent = 'Connect to this station WiFi and try again'; notice(error.message, true);
+    renderAccess(); portalText($('connectionStatus'), 'DISCONNECTED'); $('commandStatusDetail').textContent = 'Connect to this station WiFi and try again'; notice(error.message, true);
   }
 }
 
+$('voucherCode').addEventListener('input',()=>{$('voucherCode').setAttribute('aria-invalid','false');$('voucherError').hidden=true;});
 $('coinButton').addEventListener('click', startCoin);
 $('doneButton').addEventListener('click', completeCoin);
 $('pauseButton').addEventListener('click', pauseOrResume);
@@ -325,5 +335,5 @@ $('voucherToastClose').addEventListener('click', closeVoucherToast);
 $('machineSelect').addEventListener('change', event => { state.machineId = Number(event.target.value); renderRates(); });
 document.querySelectorAll('.modal-close').forEach(button => button.addEventListener('click', () => button.closest('.modal').id === 'coinModal' ? cancelCoin() : closeModal(button.closest('.modal').id)));
 document.querySelectorAll('.modal').forEach(modal => modal.addEventListener('click', event => { if (event.target === modal) modal.id === 'coinModal' ? cancelCoin() : closeModal(modal.id); }));
-document.addEventListener('keydown', event => { if (event.key === 'Escape') { if ($('coinModal').classList.contains('open')) cancelCoin(); else closeModal('ratesModal'); } });
+document.addEventListener('keydown',event=>{const modal=document.querySelector('.modal.open');if(!modal)return;if(event.key==='Escape'){event.preventDefault();modal.id==='coinModal'?cancelCoin():closeModal(modal.id);}if(event.key==='Tab'){const controls=[...modal.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href]')].filter(el=>el.offsetParent!==null);const first=controls[0],last=controls[controls.length-1];if(!first)return;if(event.shiftKey&&(document.activeElement===first||!modal.contains(document.activeElement))){event.preventDefault();last.focus();}else if(!event.shiftKey&&(document.activeElement===last||!modal.contains(document.activeElement))){event.preventDefault();first.focus();}}});
 init();

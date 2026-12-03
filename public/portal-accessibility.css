@@ -1,0 +1,36 @@
+/* Progressive enhancement: the HTTP portal also works without newer CSS. */
+.portal-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+body.portal-page [hidden],body.portal-page .hidden{display:none!important}
+.portal-page .command-status .eyebrow,.portal-page .access-title,.portal-page .access-title strong,.portal-page #expiryText,.portal-page .portal-footer small{color:#4f6274!important}
+.portal-page #portalNotice{color:#22384d!important}
+.portal-page #portalNotice[data-error="true"]{color:#9e2334!important}
+.portal-page #loyaltyBalance{color:#19465d!important}
+.portal-theme-ad-showcase .ad-promo-brand>span{color:#472008!important}
+#portalMain #statusCaption,#portalMain #expiryText{color:#4f6274!important}
+#portalMain #connectionStatus{color:#b6263c!important}
+[data-access-state="active"] #portalMain #connectionStatus{color:#087443!important}
+[data-access-state="paused"] #portalMain #connectionStatus{color:#795000!important}
+#coinModal #coinTitle,#ratesModal #ratesTitle{color:#142134!important}
+#coinModal #coinAmount,#coinModal #leaseTimer,#ratesModal #ratesList .rate-price{color:#124c70!important}
+#coinModal #coinCredit,#coinModal #coinLease>span,#ratesModal #ratesList .rate-card span{color:#465b70!important}
+#coinModal #coinCaption{color:#465b70!important}
+#coinModal #coinLease{background:#f2f6fa!important;border-color:#d1dce6!important}
+#portalMain #adPromo .ad-promo-brand>span{color:#472008!important}
+.portal-theme-neon #portalMain #connectionStatus{color:#ff9bd3!important}
+.portal-theme-neon #portalMain #statusCaption{color:#b6c7da!important}
+.portal-theme-neon[data-access-state="active"] #portalMain #connectionStatus{color:#7ae5ac!important}
+.portal-theme-neon[data-access-state="paused"] #portalMain #connectionStatus{color:#ffd58a!important}
+.portal-theme-neon #portalMain #coinButton{background:#f03fc5!important;color:#16091b!important;border-color:#f03fc5!important}
+.portal-page input,.portal-page select{font-size:16px!important}
+.portal-page button:focus,.portal-page input:focus,.portal-page select:focus,.portal-page a:focus{outline:3px solid #1674b8;outline-offset:2px}
+.portal-page .modal-close,.portal-page .voucher-toast-close{min-width:44px;min-height:44px}
+.portal-page .portal-error{font:600 13px/1.4 Arial,sans-serif;color:#a51b22;background:#fff4f4;border:1px solid #e8b8bc;border-radius:6px;padding:8px;margin:6px 0 0;white-space:normal}
+.portal-page .portal-error[hidden]{display:none}
+.portal-page .modal-card{max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain}
+.portal-page .modal-card #coinModalNotice:empty{display:none}
+.portal-page noscript{display:block;padding:12px;background:#fff;color:#15293e;font:14px/1.4 Arial,sans-serif}
+@supports not (height:100dvh){.portal-page{min-height:100vh}.portal-page .portal-card{height:auto;min-height:calc(100vh - 8px)}.portal-page .modal{height:100vh}}
+@supports not (width:clamp(1px,2vw,3px)){.portal-page .portal-card{padding:16px}.portal-page .portal-actions .button{min-height:48px}.portal-page #liteLogo{max-width:70%;height:140px}.portal-page .portal-shell{width:100%;max-width:480px}}
+@supports not (color:color-mix(in srgb,white,black)){.portal-page .voucher-row{background:#fff}.portal-page .portal-card{border-color:#c6d1dc}.portal-page .modal-card{background:#fff;color:#142134}}
+@media(max-height:560px){.portal-page{display:block!important;height:auto!important;min-height:100vh;overflow-y:auto!important}.portal-page .portal-shell,.portal-page .portal-card{height:auto!important;min-height:0!important;overflow:visible!important}.portal-page .portal-card{gap:10px!important}.portal-page .portal-promo{height:100px!important}.portal-page .voucher-form{margin-bottom:12px!important}}
+@media(prefers-reduced-motion:reduce){.portal-page *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

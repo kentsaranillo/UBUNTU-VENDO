@@ -14,8 +14,9 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.10.63" defer>
+<script src="/assets/admin.js?v=0.10.64" defer>
 </script>
+<script src="/assets/remote-access.js?v=1" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
 <script src="/assets/admin-campaigns.js?v=3" defer></script>
 <!-- Previous asset revision markers retained for upgrade-test compatibility: style.css?v=0.8.6 admin.js?v=0.8.6 -->
@@ -1117,6 +1118,14 @@
     <div class="payment-setup"><code id="paymentWebhookUrl">/api/webhooks/paymongo</code><span>Use a public HTTPS domain that routes to this server. Configure test keys first, then switch to live keys after a successful test payment.</span></div>
     <div id="paymentOrderStats" class="campaign-stats"></div>
   </article>
+  <article id="remoteAccessPanel" class="panel section-gap">
+<div class="panel-head"><div><p class="eyebrow">PRIVATE REMOTE ADMINISTRATION</p><h2>ZeroTier remote access</h2></div><div class="table-actions"><button id="remoteRefresh" class="button secondary" type="button">Refresh</button><button id="remoteSetup" class="button primary" type="button">Automatic setup</button></div></div>
+<p>Create a private ZeroTier network on this server automatically. No Central account or existing Network ID is required.</p>
+<dl class="network-detail-grid"><div><dt>Server Node ID</dt><dd id="remoteNode">Loading…</dd></div><div><dt>Network ID</dt><dd id="remoteNetwork">Not configured</dd></div><div><dt>Status</dt><dd id="remoteState" role="status">Checking…</dd></div></dl>
+<p id="remoteJob" role="status"></p><p id="remoteError" role="alert"></p><p><a id="remoteAdminLink" target="_blank" rel="noopener" hidden></a></p><code id="remoteSsh"></code>
+<p>Install ZeroTier on your phone or PC, join the Network ID above, then authorize its Node ID below. Remote access permits this server’s admin page and SSH; it does not route customer or WAN traffic.</p>
+<div class="table-wrap"><table><thead><tr><th>Device Node ID</th><th>Assigned IP</th><th>Access</th><th>Action</th></tr></thead><tbody id="remoteMembers"></tbody></table></div>
+</article>
   <article id="systemUpdatesPanel" class="panel section-gap">
 <header class="panel-header"><div><p class="eyebrow">APPLICATION UPDATES</p><h3>Update from GitHub</h3></div><a href="https://github.com/kentsaranillo/UBUNTU-VENDO" target="_blank" rel="noopener">View source</a></header>
 <p>Install the latest version from <strong>kentsaranillo/UBUNTU-VENDO · main</strong>.</p>

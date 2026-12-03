@@ -23,7 +23,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/run/debian-vendoos/update-requests /var/lib/debian-vendoos /var/backups/debian-vendoos /run/debian-vendoos/restore-requests /run/debian-vendoos/restore-status
+ReadWritePaths=/run/debian-vendoos/remote-requests /run/debian-vendoos/update-requests /var/lib/debian-vendoos /var/backups/debian-vendoos /run/debian-vendoos/restore-requests /run/debian-vendoos/restore-status
 CapabilityBoundingSet=
 
 [Install]

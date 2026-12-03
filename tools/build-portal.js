@@ -1,0 +1,31 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib'),esbuild=require('esbuild');
+const root=path.join(__dirname,'../public'),output=path.join(root,'portal-dist');fs.mkdirSync(output,{recursive:true});
+const hash=text=>crypto.createHash('sha256').update(text).digest('hex').slice(0,12);
+function pruneThemes(css,theme){
+ const postcss=require('postcss'),parser=require('postcss-selector-parser'),tree=postcss.parse(css);
+ tree.walkRules(rule=>{if(rule.parent.type==='atrule'&&/keyframes$/i.test(rule.parent.name))return;try{const selectors=parser().astSync(rule.selector);selectors.each(selector=>{let excluded=false;selector.walk(node=>{
+  let parent=node.parent;while(parent&&parent!==selector){if(parent.type==='pseudo')return;parent=parent.parent;}
+  if(node.type==='class'&&((node.value.startsWith('portal-theme-')&&node.value!=='portal-theme-'+theme)||(['admin-page','staff-page','portal-editor-preview'].includes(node.value))||(node.value==='portal-lite-mode'&&theme!=='lite')||(node.value==='promo-portal'&&theme==='lite')))excluded=true;
+  if(node.type==='attribute'&&node.attribute==='class'&&String(node.value).includes('portal-theme-holiday'))excluded=true;
+ });if(excluded)selector.remove();});if(selectors.nodes.length)rule.selector=selectors.toString();else rule.remove();}catch{}});
+ return tree.toString();
+}
+async function build(){
+ const source=fs.readFileSync(path.join(root,'app.js'),'utf8'),script=(await esbuild.transform(source,{loader:'js',target:['chrome60','firefox60','safari11'],minify:true,legalComments:'none'})).code;
+ const manifest={script:`portal-app.${hash(script)}.js`,styles:{}};fs.writeFileSync(path.join(output,manifest.script),script);
+ const html=fs.readFileSync(path.join(root,'portal.html'),'utf8'),styles=[...html.matchAll(/href="\/assets\/([^"?]+\.css)/g)].map(m=>m[1]);
+ for(const theme of ['lite','battle-royale','neon','ad-showcase']){
+  const css=styles.filter(name=>{
+   if(name==='portal-accessibility.css')return true;
+   if(theme==='lite')return name==='portal.css'||name==='portal-lite.css'||name==='modern-ui.css';
+   if(['portal-lite.css','portal-battle-royale.css','portal-neon.css','portal-ad-showcase.css'].includes(name))return name===`portal-${theme}.css`;
+   return true;
+  }).map(name=>fs.readFileSync(path.join(root,name),'utf8')).join('\n');
+  const min=(await esbuild.transform(pruneThemes(css,theme),{loader:'css',target:['chrome60','firefox60','safari11'],minify:true,legalComments:'none'})).code,name=`portal-${theme}.${hash(min)}.css`;
+  manifest.styles[theme]=name;fs.writeFileSync(path.join(output,name),min);
+  console.log(`${theme}: ${zlib.gzipSync(min).length} bytes CSS gzip`);
+ }
+ manifest.id=hash(JSON.stringify(manifest));fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');console.log(`Portal JS: ${zlib.gzipSync(script).length} bytes gzip`);
+}
+build().catch(error=>{console.error(error);process.exitCode=1;});

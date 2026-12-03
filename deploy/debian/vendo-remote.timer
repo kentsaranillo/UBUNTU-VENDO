@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh ZeroTier remote-administration status
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=15s
+Unit=vendo-remote.service
+[Install]
+WantedBy=timers.target

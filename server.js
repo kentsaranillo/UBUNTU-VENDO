@@ -29,6 +29,8 @@ async function main() {
   } = require('./postgres-db');
   const ROOT = __dirname;
   const PUBLIC_DIR = path.join(ROOT, 'public');
+  const {createPortalAssets,acceptedEncoding,captivePayload}=require('./tools/portal-assets');
+  const portalAssets=createPortalAssets(PUBLIC_DIR);
   const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
   const BACKUP_DIR = path.resolve(process.env.BACKUP_DIR || path.join(ROOT, 'backups'));
   const RESTORE_REQUEST_DIR = '/run/debian-vendoos/restore-requests';
@@ -67,6 +69,7 @@ async function main() {
   });
   const db = new PostgresDatabase();
   await db.initialize();
+  const remoteAccess=require('./tools/remote-access').createRemoteAccess();
   const systemUpdates = require('./system-updates').createSystemUpdates({
     activeCoins: async () => Number((await db.prepare("SELECT count(*) total FROM coin_sessions WHERE status='open' AND lease_expires_at>?").get(nowIso())).total) > 0
   });
@@ -1941,6 +1944,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   function adminCan(row, method, pathname) {
     const role = normalizedAdminRole(row.role);
     const group = adminEndpointGroup(pathname);
+    if(pathname==='/api/admin/system/remote-access')return FULL_ACCESS_ROLES.has(role);
     if (pathname === '/api/admin/me') return method === 'GET';
     if (role === 'seller' || role === 'collector') return false;
     if (group === 'users') return FULL_ACCESS_ROLES.has(role);
@@ -2073,7 +2077,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     return false;
   }
   function sendFile(req, res, file, {
-    litePortal = false
+    litePortal = false, portalTheme = null
   } = {}) {
     if (!fs.existsSync(file)) return json(res, 404, {
       error: 'Not found'
@@ -2095,25 +2099,20 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       '.ico': 'image/x-icon',
       '.mp3': 'audio/mpeg'
     };
-    const etag = `"${stat.size.toString(16)}-${Math.trunc(stat.mtimeMs).toString(16)}${litePortal ? '-lite' : ''}"`;
-    const requestUrl = new URL(req.url, 'http://localhost');
-    const versioned = requestUrl.searchParams.has('v') || requestUrl.pathname.startsWith('/assets/defaults/') || requestUrl.pathname.startsWith('/assets/uploads/');
-    const cacheControl = ext === '.html' ? 'no-cache' : versioned ? 'public, max-age=31536000, immutable' : 'public, max-age=3600';
-    if (req.headers['if-none-match'] === etag) {
-      res.writeHead(304, {
-        etag,
-        'cache-control': cacheControl
-      });
-      return res.end();
-    }
-    const accepts = String(req.headers['accept-encoding'] || '');
-    const compressible = ['.html', '.css', '.js', '.svg'].includes(ext) && stat.size > 1024;
-    const encoding = compressible && /\bbr\b/.test(accepts) ? 'br' : compressible && /\bgzip\b/.test(accepts) ? 'gzip' : '';
+    const accepts=String(req.headers['accept-encoding']||''),compressible=['.html','.css','.js','.svg'].includes(ext)&&stat.size>1024;
+    const encoding=compressible?acceptedEncoding(accepts):'';
+    const variant=portalTheme?portalAssets.variant(portalTheme):litePortal?'lite':'';
+    const etag=`"${stat.size.toString(16)}-${Math.trunc(stat.mtimeMs).toString(16)}-${variant}-${encoding||'identity'}"`;
+    const requestUrl=new URL(req.url,'http://localhost');
+    const versioned=requestUrl.searchParams.has('v')||requestUrl.pathname.startsWith('/assets/defaults/')||requestUrl.pathname.startsWith('/assets/uploads/')||/\.[a-f0-9]{12}\.(?:css|js)$/.test(requestUrl.pathname);
+    const cacheControl=ext==='.html'?'no-cache':versioned?'public, max-age=31536000, immutable':'public, max-age=3600';
+    if(req.headers['if-none-match']===etag){res.writeHead(304,{etag,'cache-control':cacheControl,...(compressible?{vary:'Accept-Encoding'}:{})});return res.end();}
     const cacheKey = `${file}:${etag}:${encoding}`;
     let data = staticFileCache.get(cacheKey);
     if (!data) {
       let source = fs.readFileSync(file);
-      if (litePortal) {
+      if(portalTheme) source=Buffer.from(portalAssets.render(source.toString(),portalTheme));
+      else if (litePortal) {
         const html = source.toString().replace(/^[ \t]*<link rel="stylesheet" href="\/assets\/portal-(?!lite\.css)[^"]+">\r?\n/gm, '').replace('portal-page promo-portal', 'portal-page portal-lite-mode').replace('>--:--:--</div>', '>00:00:00:00</div>');
         source = Buffer.from(html);
       }
@@ -2130,6 +2129,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       'content-type': types[ext] || 'application/octet-stream',
       'content-length': data.length,
       'cache-control': cacheControl,
+      ...(compressible?{vary:'Accept-Encoding'}:{}),
       etag
     };
     if (encoding) {
@@ -2204,7 +2204,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         });
         return res.end();
       }
-      if (method === 'GET' && ['/generate_204', '/gen_204', '/hotspot-detect.html', '/ncsi.txt', '/connecttest.txt'].includes(pathname)) {
+      if (['GET','HEAD'].includes(method) && ['/generate_204', '/gen_204', '/hotspot-detect.html', '/library/test/success.html', '/success.txt', '/ncsi.txt', '/connecttest.txt'].includes(pathname)) {
+        res.setHeader('cache-control','no-store');
         const mac = await resolveMac(req);
         const active = mac && (await accessState((await requestZone(req)).id, mac)).status === 'active';
         if (!active) {
@@ -2229,7 +2230,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         res.writeHead(['/generate_204', '/gen_204'].includes(pathname) ? 204 : 200, {
           'content-type': 'text/html'
         });
-        return res.end(pathname === '/hotspot-detect.html' ? '<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>' : '');
+        return res.end(method==='HEAD'?'':['/hotspot-detect.html','/library/test/success.html'].includes(pathname)?'<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>':pathname==='/success.txt'?'success\n':'');
       }
       if (method === 'GET' && pathname === '/api/captive') {
         const mac = await resolveMac(req);
@@ -2237,18 +2238,13 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           status: 'none',
           remaining_seconds: 0
         };
-        return json(res, 200, {
-          captive: state.status !== 'active',
-          'user-portal-url': PORTAL_URL,
-          'venue-info-url': PORTAL_URL,
-          'seconds-remaining': state.remaining_seconds,
-          'can-extend-session': true
-        });
+        return textResponse(res,200,JSON.stringify(captivePayload(state,PORTAL_URL)),'application/captive+json');
       }
       if (method === 'GET' && (pathname === '/' || pathname === '/portal')) {
-        const litePortal = (await db.prepare("SELECT value FROM settings WHERE key='portal_theme'").get())?.value === 'lite';
+        const portalTheme = (await db.prepare("SELECT value FROM settings WHERE key='portal_theme'").get())?.value || 'battle-royale';
+        const litePortal=portalTheme==='lite';
         return sendFile(req, res, path.join(PUBLIC_DIR, 'portal.html'), {
-          litePortal
+          litePortal,portalTheme
         });
       }
       if (method === 'GET' && pathname === '/admin') return sendFile(req, res, path.join(PUBLIC_DIR, 'admin.html'));
@@ -2921,6 +2917,10 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       if (method === 'GET' && pathname === '/api/admin/me') return json(res, 200, {
         user: adminRoleProfile(currentAdmin)
       });
+      if(pathname==='/api/admin/system/remote-access'){
+        if(method==='GET')return json(res,200,await remoteAccess.status());
+        if(method==='POST'){const body=await readBody(req);try{const job=await remoteAccess.request(body.action,body.member_id);await event('warning','system.remote_access_requested','Remote administration configuration requested',{action:body.action,member_id:body.member_id||'',username:currentAdmin.username}).catch(()=>{});return json(res,202,job);}catch(error){return json(res,error.status||503,{error:error.status?error.message:'Remote setup service is not ready.'});}}
+      }
       if (method === 'GET' && pathname === '/api/admin/capacity') return json(res, 200, await capacitySnapshot());
       if (pathname === '/api/admin/system/updates' && method === 'GET') return json(res, 200, await systemUpdates.status());
       if (pathname === '/api/admin/system/updates/check' && method === 'POST') {

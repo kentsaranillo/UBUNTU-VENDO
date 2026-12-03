@@ -1,0 +1,20 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path');
+const THEMES=['lite','battle-royale','neon','ad-showcase'];
+function createPortalAssets(publicDir){
+ let stamp='',manifest;
+ function load(){const file=path.join(publicDir,'portal-dist/manifest.json'),next=String(fs.statSync(file).mtimeMs);if(stamp!==next){manifest=JSON.parse(fs.readFileSync(file,'utf8'));stamp=next;}return manifest;}
+ function variant(theme){const m=load();return `${THEMES.includes(theme)?theme:'battle-royale'}-${m.id}`;}
+ function render(html,theme){
+  const m=load(),chosen=THEMES.includes(theme)?theme:'battle-royale';
+  for(const name of [m.script,m.styles[chosen]])if(!/^[a-z0-9.-]+\.(?:js|css)$/.test(name))throw Error('Invalid portal asset manifest');
+  return html.replace(/^[ \t]*<link rel="stylesheet" href="\/assets\/[^"\n]+">\r?\n/gm,'').replace(/^[ \t]*<script src="\/assets\/(?:app|modern-ui)\.js[^"\n]*" defer><\/script>\r?\n/gm,'').replace('</head>',`<link rel="stylesheet" href="/assets/portal-dist/${m.styles[chosen]}">\n<script src="/assets/portal-dist/${m.script}" defer></script>\n</head>`).replace('class="portal-page promo-portal"',`class="portal-page ${chosen==='lite'?'portal-lite-mode':'promo-portal portal-theme-'+chosen}"`);
+ }
+ return {render,variant};
+}
+function acceptedEncoding(header){
+ const entries=String(header||'').toLowerCase().split(',').map(item=>item.trim().split(';').map(s=>s.trim())),quality=name=>{const item=entries.find(e=>e[0]===name)||entries.find(e=>e[0]==='*');if(!item)return 0;const q=item.find(e=>e.startsWith('q='));return q?Math.max(0,Math.min(1,Number(q.slice(2))||0)):1;};
+ const br=quality('br'),gz=quality('gzip');return br>0&&br>=gz?'br':gz>0?'gzip':'';
+}
+function captivePayload(state,url){const captive=state.status!=='active',body={captive,'user-portal-url':url};if(!captive){body['seconds-remaining']=Math.max(0,Math.floor(Number(state.remaining_seconds)||0));body['can-extend-session']=true;}return body;}
+module.exports={createPortalAssets,acceptedEncoding,captivePayload};
