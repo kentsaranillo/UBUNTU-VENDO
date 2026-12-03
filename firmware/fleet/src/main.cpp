@@ -38,7 +38,7 @@ const uint8_t W5500_RESET_PIN = D2;
 #define VENDO_PROVISION_KEY "CHANGE-ME-FROM-VENDO-ENV"
 #endif
 #ifndef VENDO_FIRMWARE_VERSION
-#define VENDO_FIRMWARE_VERSION "0.2.15"
+#define VENDO_FIRMWARE_VERSION "0.2.16"
 #endif
 #ifndef VENDO_DEFAULT_WIFI_SSID
 #define VENDO_DEFAULT_WIFI_SSID "COMFAST_7E1D_2G"
@@ -431,7 +431,11 @@ bool heartbeat() {
     if (action == "restart") {
       if (slotEnabled || hasUnreportedCoins()) continue;
       setSlot(false);
-      acknowledge(commandId); delay(150); ESP.restart();
+      if (!acknowledge(commandId)) {
+        Serial.println("Restart deferred: controller acknowledgment was not confirmed");
+        continue;
+      }
+      delay(150); ESP.restart();
     }
     if (action == "firmware_update") {
       const String url = command["payload"]["url"].as<String>();

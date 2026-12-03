@@ -118,7 +118,7 @@ bool heartbeat() {
     ack["ack_command_ids"].to<JsonArray>().add(commandId);
     String ackBody; serializeJson(ack, ackBody);
     int ackStatus; postJson("/api/device/heartbeat", ackBody, true, ackStatus);
-    if (action == "restart") { delay(100); ESP.restart(); }
+    if (action == "restart" && ackStatus == 200 && !slotEnabled && pendingPulses == 0) { delay(100); ESP.restart(); }
   }
   lastHeartbeatSuccess = millis();
   return true;
