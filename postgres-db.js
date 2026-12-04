@@ -43,8 +43,11 @@ class PostgresDatabase {
   }
   async query(sql,params=[]){return (this.scope.getStore()?.client||this.pool).query(sql,params);}
   async initialize(){
-    if(this.schema!=='public')await this.query(`CREATE SCHEMA IF NOT EXISTS "${this.schema}"`);
-    await this.query(`CREATE OR REPLACE FUNCTION vendo_datetime(VARIADIC args text[]) RETURNS text LANGUAGE plpgsql STABLE AS $$
+    const bootstrap=await this.pool.connect();
+    await bootstrap.query('SELECT pg_advisory_lock(76192021)');
+    try {
+    if(this.schema!=='public')await bootstrap.query(`CREATE SCHEMA IF NOT EXISTS "${this.schema}"`);
+    await bootstrap.query(`CREATE OR REPLACE FUNCTION vendo_datetime(VARIADIC args text[]) RETURNS text LANGUAGE plpgsql STABLE AS $$
     DECLARE d timestamp; m text; BEGIN
       d := CASE WHEN args[1]='now' THEN CURRENT_TIMESTAMP AT TIME ZONE 'UTC' ELSE args[1]::timestamptz AT TIME ZONE 'UTC' END;
       FOREACH m IN ARRAY args[2:array_length(args,1)] LOOP
@@ -54,6 +57,7 @@ class PostgresDatabase {
       END LOOP;
       RETURN to_char(d,'YYYY-MM-DD HH24:MI:SS'); END $$;
       CREATE OR REPLACE FUNCTION vendo_date(input text) RETURNS text LANGUAGE sql STABLE AS $$ SELECT to_char(input::timestamptz AT TIME ZONE 'UTC','YYYY-MM-DD') $$;`);
+    }finally{try{await bootstrap.query('SELECT pg_advisory_unlock(76192021)');}finally{bootstrap.release();}}
   }
   async all(sql,params=[]){return (await this.query(sql,params)).rows;}
   async get(sql,params=[]){return (await this.query(sql,params)).rows[0];}

@@ -69,7 +69,7 @@ async function main() {
   });
   const db = new PostgresDatabase();
   await db.initialize();
-  const networkChanges=require('./tools/network-changes');await networkChanges.initialize(db);const networkCoordinator=networkChanges.createChanges(db);
+  const networkChanges=require('./tools/network-changes');await networkChanges.initialize(db,{create:true});const networkCoordinator=networkChanges.createChanges(db);
   const networkOps=require('./tools/network-api').createNetworkApi({db,json,readBody,leases:readDhcpLeases,sessions:activeUsers,systemSnapshot,settingsMap,coordinator:networkCoordinator});
   const remoteAccess=require('./tools/remote-access').createRemoteAccess();
   const systemUpdates = require('./system-updates').createSystemUpdates({
