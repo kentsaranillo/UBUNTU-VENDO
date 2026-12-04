@@ -51,6 +51,7 @@ async function main() {
   let appliedSignature = '';
   let interfaceSignature = '';
   let pbrSignature = '';
+  const streaming=require('./tools/streaming-routing');let streamingDnsSignature='',lastStreamingDnsCheck=0;
   const stickyWan = require('./tools/sticky-wan').createStickyWan({run, runLong, fs, file: path.join(RUN_DIR, 'sticky-wan.nft')});
   function run(file, args, ignore = false) {
     try {
@@ -235,6 +236,23 @@ async function main() {
     return [...names];
   }
   const pbrNft=require('./tools/policy-routing').buildRules;
+  function syncStreamingDns(policies,customers,force=false){
+    const selected=policies.filter(streaming.dynamic),config=selected.length?streaming.dnsConfig(selected):'',signature=config+JSON.stringify(customers);
+    if(!force&&signature===streamingDnsSignature&&Date.now()-lastStreamingDnsCheck<15000)return;
+    lastStreamingDnsCheck=Date.now();
+    if(!selected.length){if(streamingDnsSignature!=='off'){run('/usr/bin/systemctl',['stop','vendo-streaming-dns.service'],true);run('/usr/sbin/nft',['delete','table','inet','vendo_streaming_dns'],true);}streamingDnsSignature='off';return;}
+    const file=path.join(RUN_DIR,'streaming-dns.conf');let changed=true;try{changed=fs.readFileSync(file,'utf8')!==config;}catch{}
+    if(changed){fs.writeFileSync(file+'.tmp',config,{mode:0o644});fs.renameSync(file+'.tmp',file);}
+    run('/usr/sbin/dnsmasq',['--test','--conf-file='+file]);
+    const online=run('/usr/bin/systemctl',['is-active','vendo-streaming-dns.service'],true).trim()==='active';
+    let existing=run('/usr/sbin/nft',['list','table','inet','vendo_streaming_dns'],true);
+    function applyDnsRules(redirect){const batch=(existing?'delete table inet vendo_streaming_dns\n':'')+streaming.dnsFirewall(customers,redirect),rulesFile=path.join(RUN_DIR,'streaming-dns.nft');fs.writeFileSync(rulesFile,batch,{mode:0o600});runLong('/usr/sbin/nft',['-c','-f',rulesFile]);runLong('/usr/sbin/nft',['-f',rulesFile]);existing=batch;}
+    // Protect the listening port before starting the resolver; redirect only after startup.
+    if(changed||!online||signature!==streamingDnsSignature||!existing)applyDnsRules(false);
+    if(changed&&online)run('/usr/bin/systemctl',['restart','vendo-streaming-dns.service']);else if(!online)run('/usr/bin/systemctl',['start','vendo-streaming-dns.service']);
+    if(force||changed||!online||signature!==streamingDnsSignature||!existing.includes('redirect to :5354'))applyDnsRules(true);
+    streamingDnsSignature=signature;
+  }
   function clearPbr() {
     run('/usr/sbin/nft', ['delete', 'table', 'inet', PBR_TABLE], true);
     for (let index = 1; index <= 32; index++) {
@@ -254,9 +272,9 @@ async function main() {
       routes: wans.map(item=>[item.source_interface,item.interface,item.gateway,item.point_to_point,item.online]),
       customers: await customerInterfaces(values)
     });
-    if (signature === pbrSignature) return;
-    clearPbr();
+    if (signature === pbrSignature){try{if(enabled)syncStreamingDns(policies,await customerInterfaces(values));let prior={};try{prior=JSON.parse(fs.readFileSync(PBR_STATUS_FILE,'utf8'));}catch{}if(prior.state!=='failed')return;}catch(error){writeJson(PBR_STATUS_FILE,{enabled,state:'failed',policy_count:policies.length,active_count:0,error:error.message,updated_at:new Date().toISOString()});throw error;}}
     if (!enabled || !policies.length) {
+      syncStreamingDns([],[]);clearPbr();
       pbrSignature = signature;
       writeJson(PBR_STATUS_FILE, {
         enabled: false,
@@ -281,7 +299,9 @@ async function main() {
     }
     try {
       const activePolicies = policies.filter(item => wanMap.get(item.interface)?.online);
-      activePolicies.forEach((item, index) => {
+      for(let slot=1;slot<=32;slot++){run('/usr/sbin/ip',['rule','del','priority',String(11100+slot)],true);run('/usr/sbin/ip',['route','flush','table',String(10100+slot)],true);}
+      activePolicies.forEach((item) => {
+        const index=policies.indexOf(item);
         const wan = wanMap.get(item.interface),
           table = 10100 + index + 1,
           priority = 11100 + index + 1,
@@ -290,10 +310,14 @@ async function main() {
         run('/usr/sbin/ip', ['rule', 'add', 'priority', String(priority), 'fwmark', `${mark}/0xffff`, 'table', String(table)]);
       });
       const file = path.join(RUN_DIR, 'pbr.nft');
-      fs.writeFileSync(file, pbrNft(activePolicies, customers), {
+      let existing=null;try{existing=JSON.parse(run('/usr/sbin/nft',['-j','list','table','inet',PBR_TABLE],true)||'null');}catch{}
+      const classification=pbrNft(policies.map(item=>({...item,available:activePolicies.includes(item)})),customers);
+      fs.writeFileSync(file, streaming.reconcileBatch(classification,existing), {
         mode: 0o600
       });
+      runLong('/usr/sbin/nft', ['-c','-f',file]);
       runLong('/usr/sbin/nft', ['-f', file]);
+      syncStreamingDns(policies,customers,true);
       pbrSignature = signature;
       writeJson(PBR_STATUS_FILE, {
         enabled: true,
@@ -301,16 +325,18 @@ async function main() {
         policy_count: policies.length,
         active_count: activePolicies.length,
         fallback_count: policies.length - activePolicies.length,
+        streaming_dns: {enabled:policies.some(streaming.dynamic),state:policies.some(streaming.dynamic)?'active':'off',method:'DNS provider learning; not Layer 7 DPI'},
         policies: policies.map(item => ({
           id: item.id,
           name: item.name,
           interface: item.interface,
-          active: activePolicies.includes(item)
+          active: activePolicies.includes(item),
+          ...(streaming.dynamic(item)?{provider:streaming.normalize(item).provider,learning:'DNS-based; encrypted DNS may bypass matching',set:streaming.setName(item)}:{})
         })),
         updated_at: new Date().toISOString()
       });
     } catch (error) {
-      clearPbr();
+      syncStreamingDns([],[]);clearPbr();
       writeJson(PBR_STATUS_FILE, {
         enabled: true,
         state: 'failed',

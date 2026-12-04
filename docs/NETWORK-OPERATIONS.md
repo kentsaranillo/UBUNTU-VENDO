@@ -52,3 +52,17 @@ Firewall permissions have a 60-second safety timeout and are renewed every 20 se
 `unshare -n python3 test/bypass-firewall-netns.py` validates real captive redirect, MAC/IP/pair bypass, unmatched-client denial, local portal access and paid counter preservation in isolated temporary namespaces. Never run this harness in the host network namespace.
 
 PBR Custom rules support TCP, UDP, TCP + UDP, ICMP, GRE, ESP and any IPv4 protocol. TCP/UDP rules accept destination ports and ranges (1–65535); blank matches every port for that protocol. Port ranges are merged and validated. Other protocols reject port input. Smaller priority numbers match first, and existing connections retain their connection marks; changes apply to new connections. Existing Browsing, Gaming and Streaming presets keep their original matching behavior.
+
+## Streaming provider learning
+
+PBR Streaming offers YouTube, Netflix, custom provider domains, and backwards-compatible manual CIDRs. Provider presets are starting lists, not complete application signatures. A separate dnsmasq service on port 5354 learns IPv4 answers into bounded timeout nftables sets. With an enabled provider policy, only customer interfaces have ordinary TCP/UDP DNS redirected to that resolver; DHCP remains in its existing port=0 service. WAN access to the learning resolver is blocked. Identical and overlapping domain definitions feed all matching policy sets, with normal PBR priority deciding which rule matches. Learned addresses survive classifier reloads; marks keep their slots when another WAN goes offline.
+
+This is DNS-assisted destination steering, not Layer 7 DPI. Encrypted DNS, cached client addresses, VPNs and shared CDN IPs limit identification; a shared address can steer other traffic too. Existing marked connections keep their route. Domain IPs expire after one hour and are relearned from subsequent DNS queries. The learning service stop hook removes DNS redirection, allowing normal DNS forwarding; the WAN worker checks/restarts it. A resolver failure therefore falls back to normal DNS/routing rather than identifying all streaming automatically.
+
+The integration namespace harness sends UDP and TCP DNS questions through the redirect, verifies only the provider answer enters its set, checks the subsequent connection mark, preserves learned entries during a policy reload, and checks direct DNS after redirection is removed.
+
+## Customer VLAN table and station ping
+
+Customers → VLANs is a searchable, paginated table with VLAN/name, interface, network, gateway, active clients, inactive clients, state and management icons. Active means current paid or bypass authorization. Inactive includes known paused, expired, blocked or unpaid clients. DHCP observations and access records are deduplicated by zone and MAC; disabled zones have no active authorization. Counts do not assert physical device connectivity. Historical known clients can remain in the inactive count.
+
+Station rows display cached server-to-station ICMP measurements: green below 100 ms, orange at or above 100 ms, red RTO, and gray when missing/stale. ICMP is independent of heartbeat status and WAN latency. The background monitor rotates up to 32 stations per cycle with eight probes at once; larger fleets take multiple cycles. The browser never launches ping processes.

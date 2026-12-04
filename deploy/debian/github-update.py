@@ -25,7 +25,7 @@ REQUESTS = Path('/run/debian-vendoos/update-requests')
 PROCESSING = Path('/run/debian-vendoos/update-processing')
 UNITS = Path('/etc/systemd/system')
 SERVICES = ['debian-vendoos', 'vendo-access-sync', 'vendo-vlan-sync', 'vendo-multiwan']
-UNIT_FILES = [name + '.service' for name in SERVICES] + ['vendo-update.service', 'vendo-update.path', 'vendo-remote.service', 'vendo-remote.path', 'vendo-remote.timer', 'vendo-network-monitor.service', 'vendo-network.service', 'vendo-firewall.service']
+UNIT_FILES = [name + '.service' for name in SERVICES] + ['vendo-update.service', 'vendo-update.path', 'vendo-remote.service', 'vendo-remote.path', 'vendo-remote.timer', 'vendo-network-monitor.service', 'vendo-streaming-dns.service', 'vendo-network.service', 'vendo-firewall.service']
 ALLOWED = {'install.sh', 'server.js', 'system-updates.js', 'postgres-db.js', 'postgres-network.js',
            'postgres-reads.js', 'postgres-schema.js', 'postgres-finance.js', 'postgres-store.js',
            'coin-updates.js', 'interface-telemetry.js', 'package.json', 'package-lock.json',
@@ -185,6 +185,8 @@ def rollback(job):
     report(job, 'rolling_back', 90, 'Restoring the previous application after an interrupted or failed update.')
     if subprocess.run(['systemctl','is-active','--quiet','vendo-network-monitor.service']).returncode == 0:
         run(['systemctl','stop','vendo-network-monitor.service'])
+    if (UNITS/'vendo-streaming-dns.service').exists():
+        run(['systemctl','stop','vendo-streaming-dns.service'])
     run(['systemctl', 'stop'] + SERVICES)
     if job.get('changed'):
         run(['rsync', '-a', '--delete', '--exclude=data', '--exclude=backups', '--exclude=firmware', str(Path(job['backup']) / 'source') + '/', str(APP) + '/'], timeout=180)
@@ -262,6 +264,8 @@ def perform(job):
                 pause.write(job['id'])
             if subprocess.run(['systemctl','is-active','--quiet','vendo-network-monitor.service']).returncode == 0:
                 run(['systemctl','stop','vendo-network-monitor.service'])
+            if (UNITS/'vendo-streaming-dns.service').exists():
+                run(['systemctl','stop','vendo-streaming-dns.service'])
             run(['systemctl', 'stop'] + SERVICES)
             if active_coins(env):
                 raise ValueError('Coin insertion started before maintenance. Update cancelled.')

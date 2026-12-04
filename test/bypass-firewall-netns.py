@@ -79,6 +79,48 @@ def main():
         assert 'mark=258' in run('conntrack','-L','-f','ipv4','-p','tcp','--dport','80')
         run('nsenter','-t',str(client),'-n','python3','-c',"import socket;s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.sendto(b'policy-test',('192.0.2.2',5555))")
         assert 'mark=259' in run('conntrack','-L','-f','ipv4','-p','udp','--dport','5555')
+        import tempfile
+        fake_dns="import socket,sys,struct\ns=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind((sys.argv[1],int(sys.argv[2])))\nwhile True:\n data,peer=s.recvfrom(4096);idx=12;labels=[]\n while data[idx]:\n  length=data[idx];labels.append(data[idx+1:idx+1+length].decode());idx+=length+1\n name='.'.join(labels);question=data[12:idx+5];ip='192.0.2.2' if name.endswith('video.example.test') else '192.0.2.3';answer=data[:2]+bytes.fromhex('81800001000100000000')+question+bytes.fromhex('c00c000100010000003c0004')+socket.inet_aton(ip);s.sendto(answer,peer)"
+        processes.append(subprocess.Popen(['python3','-c',fake_dns,'127.0.0.1','5301']))
+        processes.append(subprocess.Popen(['nsenter','-t',str(server),'-n','python3','-c',fake_dns,'192.0.2.2','53']))
+        stream_script="const s=require('./tools/streaming-routing'),p=require('./tools/policy-routing');const policy={class:'streaming',provider:'custom',domains:['video.example.test']};process.stdout.write(JSON.stringify({name:s.setName(policy),rules:p.buildRules([policy],['c0']),config:s.dnsConfig([policy]),firewall:s.dnsFirewall(['c0'])}));"
+        stream=json.loads(run('/usr/local/bin/node','-e',stream_script))
+        run('nft','delete','table','inet','vendo_pbr')
+        run('nft','-f','-',input=stream['rules'])
+        with tempfile.TemporaryDirectory(prefix='vendo-stream-dns-') as temporary:
+            config=Path(temporary)/'dnsmasq.conf'
+            config.write_text(stream['config'].replace('server=8.8.8.8','server=127.0.0.1#5301').replace('server=1.1.1.1',''))
+            run('/usr/sbin/dnsmasq','--test','--conf-file='+str(config))
+            log=open(Path(temporary)/'dnsmasq.log','w+')
+            resolver=subprocess.Popen(['/usr/bin/setpriv','--no-new-privs','/usr/sbin/dnsmasq','--keep-in-foreground','--conf-file='+str(config)],stdout=log,stderr=log)
+            processes.append(resolver)
+            time.sleep(.5)
+            if resolver.poll() is not None:
+                log.seek(0)
+                raise RuntimeError(log.read())
+            run('nft','-c','-f','-',input=stream['firewall'])
+            run('nft','-f','-',input=stream['firewall'])
+            dns_query="import socket,struct,sys;name=sys.argv[1];tcp=sys.argv[2]=='tcp';wire=bytes.fromhex('123401000001000000000000')+b''.join(bytes([len(l)])+l.encode() for l in name.split('.'))+bytes.fromhex('0000010001');s=socket.socket(socket.AF_INET,socket.SOCK_STREAM if tcp else socket.SOCK_DGRAM);s.settimeout(2);s.connect((sys.argv[3],int(sys.argv[4]) if len(sys.argv)>4 else 53));s.sendall(struct.pack('!H',len(wire))+wire if tcp else wire);data=s.recv(4096);print(socket.inet_ntoa(data[-4:]))"
+            assert run('nsenter','-t',str(client),'-n','python3','-c',dns_query,'cdn.video.example.test','udp','8.8.8.8').strip()=='192.0.2.2'
+            assert '192.0.2.2' in run('nft','list','set','inet','vendo_pbr',stream['name'])
+            assert run('nsenter','-t',str(client),'-n','python3','-c',dns_query,'cdn.video.example.test','tcp','8.8.8.8').strip()=='192.0.2.2'
+            assert run('nsenter','-t',str(client),'-n','python3','-c',dns_query,'unrelated.example.test','udp','8.8.8.8').strip()=='192.0.2.3'
+            assert '192.0.2.3' not in run('nft','list','set','inet','vendo_pbr',stream['name'])
+            run('conntrack','-F')
+            assert probe(443)=='WAN'
+            assert 'mark=257' in run('conntrack','-L','-f','ipv4','-p','tcp','--dport','443')
+            run('nsenter','-t',str(server),'-n','python3','-c',dns_query,'cdn.video.example.test','udp','192.0.2.1','5354',check=False)
+            assert 'counter packets 1' in run('nft','list','chain','inet','vendo_streaming_dns','protect')
+            existing=run('nft','-j','list','table','inet','vendo_pbr')
+            script="const s=require('./tools/streaming-routing');const input=JSON.parse(process.argv[1]);process.stdout.write(s.reconcileBatch(input.rules,input.existing));"
+            batch=run('/usr/local/bin/node','-e',script,json.dumps({'rules':stream['rules'],'existing':json.loads(existing)}))
+            run('nft','-f','-',input=batch)
+            assert '192.0.2.2' in run('nft','list','set','inet','vendo_pbr',stream['name'])
+            resolver.terminate();resolver.wait(timeout=5)
+            run('nft','flush','chain','inet','vendo_streaming_dns','dns_redirect')
+            assert run('nsenter','-t',str(client),'-n','python3','-c',dns_query,'cdn.video.example.test','udp','192.0.2.2').strip()=='192.0.2.2'
+            log.close()
+        print('PASS: UDP/TCP DNS learning, unrelated domains excluded, provider connection mark, learned-set retention and direct-DNS fallback')
         print('PASS: custom TCP ports select separate marks; UDP port and protocol-only nft rules compile and classify')
         print('PASS: captive redirect, MAC/IP/pair bypass, unmatched clients blocked, local portal, revocation, paid access and accounting preservation')
     finally:

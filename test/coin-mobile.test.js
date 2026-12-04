@@ -27,3 +27,5 @@ test('cancel failure preserves paid coins and the live session',async()=>{
 test('paid cancellation applies the confirmed access result',async()=>{
  const {ctx,state}=mobile(async()=>({session:{status:'completed'},access:{status:'active',remaining_seconds:600}}));await ctx.cancelCoin();assert.equal(state.session,null);assert.equal(state.access.remaining_seconds,600);
 });
+
+test('an older poll cannot erase a newer station-ready acknowledgement',()=>{const {ctx,state}=mobile(async()=>({}));state.session={...state.session,slot_ready:true,slot_state:'ready',slot_checked_at:2000};ctx.applyCoinUpdate({id:1,status:'open',amount_centavos:100,slot_ready:false,slot_state:'starting',slot_checked_at:1000});assert.equal(state.session.slot_ready,true);assert.equal(state.session.slot_checked_at,2000);});

@@ -210,3 +210,5 @@
  #ratesTab.workspace-module .rate-table .rate-select-cell{min-height:1.5rem}
  #ratesTab.workspace-module .rate-table td:last-child{justify-content:center}
 }
+
+.station-ping{display:inline-flex!important;align-items:center;gap:.3rem;width:fit-content;padding:2px 6px;border-radius:4px;font-size:10px!important;font-weight:700;line-height:1.4}.station-ping i{width:6px;height:6px;border-radius:50%;background:currentColor}.station-ping-good{color:#56e6af;background:#173d32}.station-ping-high{color:#ffb454;background:#49321b}.station-ping-rto{color:#ff7c87;background:#49232e}.station-ping-unknown{color:#a9b8ca;background:#263343}

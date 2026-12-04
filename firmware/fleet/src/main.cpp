@@ -38,7 +38,7 @@ const uint8_t W5500_RESET_PIN = D2;
 #define VENDO_PROVISION_KEY "CHANGE-ME-FROM-VENDO-ENV"
 #endif
 #ifndef VENDO_FIRMWARE_VERSION
-#define VENDO_FIRMWARE_VERSION "0.2.16"
+#define VENDO_FIRMWARE_VERSION "0.2.17"
 #endif
 #ifndef VENDO_DEFAULT_WIFI_SSID
 #define VENDO_DEFAULT_WIFI_SSID "COMFAST_7E1D_2G"
@@ -46,9 +46,9 @@ const uint8_t W5500_RESET_PIN = D2;
 
 // Coin-session state is delivered by heartbeat. Keep this short so pressing
 // Insert Coin energizes the physical relay without a noticeable delay.
-const uint32_t DEFAULT_HEARTBEAT_IDLE_MS = 3000;
-const uint32_t DEFAULT_HEARTBEAT_ACTIVE_MS = 1500;
-const uint32_t DEFAULT_HEARTBEAT_JITTER_MS = 2000;
+const uint32_t DEFAULT_HEARTBEAT_IDLE_MS = 1000;
+const uint32_t DEFAULT_HEARTBEAT_ACTIVE_MS = 500;
+const uint32_t DEFAULT_HEARTBEAT_JITTER_MS = 150;
 const uint16_t HEARTBEAT_HTTP_TIMEOUT_MS = 1500;
 const uint16_t PULSE_HTTP_TIMEOUT_MS = 2000;
 const uint32_t FAIL_CLOSED_MS = 30000;
@@ -58,6 +58,7 @@ const uint16_t VALUE_PER_PULSE_CENTAVOS = 100;
 volatile uint16_t pendingPulses = 0;
 volatile uint32_t lastInterruptUs = 0;
 String hardwareId, deviceToken, serverBase, bootId, currentPulseId;
+uint32_t activeSessionId=0,lastHeartbeatHttpMs=0,lastPulseUploadMs=0;
 uint32_t lastHeartbeatAttempt = 0, lastHeartbeatSuccess = 0, pulseSequence = 0;
 uint32_t heartbeatIdleMs = DEFAULT_HEARTBEAT_IDLE_MS, heartbeatActiveMs = DEFAULT_HEARTBEAT_ACTIVE_MS, heartbeatJitterMs = DEFAULT_HEARTBEAT_JITTER_MS, heartbeatDelayMs = 0;
 uint32_t nextFirmwareAttempt = 0;
@@ -291,6 +292,7 @@ String postJson(const String &route, const String &body, bool authenticated, int
   return ethernetRequest("POST", serverBase + route, body, authenticated, false, status, timeoutMs);
 #else
   WiFiClient client;
+  client.setNoDelay(true);
   HTTPClient http;
   if (!http.begin(client, serverBase + route)) { status = -1; return ""; }
   http.setTimeout(timeoutMs);
@@ -332,6 +334,7 @@ bool provision() {
     false, true, status, 6000);
 #else
   WiFiClient client;
+  client.setNoDelay(true);
   HTTPClient http;
   if (!http.begin(client, serverBase + "/api/device/provision")) return false;
   http.setTimeout(6000);
@@ -365,6 +368,7 @@ bool installFirmware(const String &route, const String &expectedDigest) {
   client.stop();
 #else
   WiFiClient client;
+  client.setNoDelay(true);
   HTTPClient http;
   const String url = route.startsWith("http") ? route : serverBase + route;
   if (!http.begin(client, url)) return false;
@@ -406,9 +410,14 @@ bool heartbeat() {
   request["rssi"] = WiFi.RSSI();
 #endif
   request["coin_slot"] = slotEnabled ? "enabled" : "disabled";
+  request["active_session_id"] = activeSessionId;
+  request["last_heartbeat_http_ms"] = lastHeartbeatHttpMs;
+  request["last_pulse_upload_ms"] = lastPulseUploadMs;
   String body; serializeJson(request, body);
   int status;
+  const uint32_t requestStarted=millis();
   const String response = postJson("/api/device/heartbeat", body, true, status, HEARTBEAT_HTTP_TIMEOUT_MS);
+  lastHeartbeatHttpMs=millis()-requestStarted;
   if (status == 401) { Serial.println("Heartbeat: token rejected"); deviceToken = ""; LittleFS.remove("/token.txt"); return false; }
   if (status != 200) { Serial.printf("Heartbeat failed: HTTP %d\n", status); return false; }
   JsonDocument result;
@@ -419,6 +428,7 @@ bool heartbeat() {
   heartbeatActiveMs = result["config"]["heartbeat_active_ms"] | heartbeatActiveMs;
   heartbeatJitterMs = result["config"]["heartbeat_jitter_ms"] | heartbeatJitterMs;
   if (assignedCoin != coinPin || assignedEnable != enablePin) configurePins(assignedCoin, assignedEnable);
+  activeSessionId=result["active_session_id"] | 0;
   const bool requestedSlot = result["coin_slot_enabled"] | false;
   Serial.printf("Heartbeat: slot=%s session=%ld config=%u/%u\n", requestedSlot ? "ON" : "OFF",
     (long)(result["active_session_id"] | 0), assignedCoin, assignedEnable);
@@ -426,8 +436,8 @@ bool heartbeat() {
   for (JsonObject command : result["commands"].as<JsonArray>()) {
     const String action = command["command"].as<String>();
     const uint32_t commandId = command["id"] | 0;
-    if (action == "disable_coin") forcedDisabled = true;
-    if (action == "enable_coin") forcedDisabled = false;
+    if (action == "disable_coin") { forcedDisabled = true; setSlot(false); }
+    if (action == "enable_coin") { forcedDisabled = false; setSlot(requestedSlot); }
     if (action == "restart") {
       if (slotEnabled || hasUnreportedCoins()) continue;
       setSlot(false);
@@ -463,6 +473,7 @@ bool sendPulse(uint16_t count) {
   String body; serializeJson(request, body);
   const uint32_t started = millis();
   int status; postJson("/api/device/pulse", body, true, status, PULSE_HTTP_TIMEOUT_MS);
+  lastPulseUploadMs=millis()-started;
   Serial.printf("Pulse upload: count=%u HTTP=%d latency=%lums\n", count, status, (unsigned long)(millis() - started));
   if (status == 409) setSlot(false);
   return status == 200;
@@ -505,6 +516,12 @@ void connectWiFi() {
   if (WiFi.status() == WL_CONNECTED) return;
   setSlot(false);
   WiFi.mode(WIFI_STA);
+#if defined(ESP8266)
+  WiFi.setSleepMode(WIFI_NONE_SLEEP);
+#else
+  WiFi.setSleep(false);
+#endif
+  WiFi.setAutoReconnect(true);
 
   // Prefer the installation's open management SSID. Calling begin() with
   // only the SSID deliberately clears any stale password saved by an older

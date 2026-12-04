@@ -51,9 +51,9 @@ async function main() {
   const COIN_LEASE_SECONDS = int(process.env.COIN_LEASE_SECONDS, 20, 5, 300);
   const HARDWARE_ONLINE_SECONDS = int(process.env.HARDWARE_ONLINE_SECONDS, 90, 15, 900);
   const ALLOW_TEST_MAC = process.env.ALLOW_TEST_MAC === '1';
-  const DEVICE_HEARTBEAT_IDLE_MS = int(process.env.DEVICE_HEARTBEAT_IDLE_MS, 3000, 1000, 60000);
-  const DEVICE_HEARTBEAT_ACTIVE_MS = int(process.env.DEVICE_HEARTBEAT_ACTIVE_MS, 1500, 500, 30000);
-  const DEVICE_HEARTBEAT_JITTER_MS = int(process.env.DEVICE_HEARTBEAT_JITTER_MS, 2000, 0, 10000);
+  const DEVICE_HEARTBEAT_IDLE_MS = int(process.env.DEVICE_HEARTBEAT_IDLE_MS, 1000, 1000, 60000);
+  const DEVICE_HEARTBEAT_ACTIVE_MS = int(process.env.DEVICE_HEARTBEAT_ACTIVE_MS, 500, 500, 30000);
+  const DEVICE_HEARTBEAT_JITTER_MS = int(process.env.DEVICE_HEARTBEAT_JITTER_MS, 150, 0, 10000);
   const DEVICE_HEARTBEAT_PERSIST_MS = int(process.env.DEVICE_HEARTBEAT_PERSIST_MS, 5000, 1000, 60000);
   const PAYMENT_KEY_FILE = path.join(DATA_DIR, 'paymongo.key');
   if (ADMIN_PASSWORD.length < 12) throw new Error('ADMIN_PASSWORD must contain at least 12 characters');
@@ -950,6 +950,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       disk,
       interfaces,
       services,
+      streaming_providers: require('./tools/streaming-routing').PRESETS,
       dhcp_leases: readDhcpLeases()
     };
     systemSnapshotCachedAt = Date.now();
@@ -1285,12 +1286,14 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     return values;
   }
   async function machineRows() {
+    const stationPing=require('./tools/station-ping'),pingCache=stationPing.readCache(fs);
     return (await db.query(MACHINE_ROWS_SQL,[onlineCutoff(),nowIso()]).then(result=>result.rows)).map(row => {
       try {
         row.telemetry = JSON.parse(row.last_status_json || '{}');
       } catch {
         row.telemetry = {};
       }
+      row.ping=stationPing.forStation(pingCache,row);
       return row;
     });
   }
@@ -1654,6 +1657,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       }
     };
   }
+  const deviceSlotState=new Map();
   const coinUpdates=require('./coin-updates').createCoinUpdates({streams:coinSessionStreams,read:id=>db.prepare('SELECT * FROM coin_sessions WHERE id=?').get(id),view:sessionView});
   async function publishCoinSession(id){return coinUpdates.publish(id);}
   async function openCoinSessionStream(req,res,row){return coinUpdates.subscribe(req,res,row.id);}
@@ -1986,10 +1990,14 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     if (identity && points > 0) await db.prepare('INSERT OR IGNORE INTO loyalty_ledger(identity_id,points,reason,reference) VALUES(?,?,?,?)').run(identity.id, points, reason, `LOYALTY-${reference}`);
   }
   async function sessionView(row) {
+    const slot=deviceSlotState.get(Number(row.machine_id)),slotReady=row.status==='open'&&slot?.enabled&&slot.session_id===Number(row.id)&&Date.now()-slot.seen_at<5000;
     const credit = row.status==='completed'?{seconds:Number(row.credited_seconds)}:await coinCredit(row.zone_id, Number(row.amount_centavos), row.machine_id);
     return {
       id: row.id,
       machine_id: row.machine_id,
+      slot_ready: Boolean(slotReady),
+      slot_checked_at: slot?.seen_at||0,
+      slot_state: row.status!=='open'?'disabled':slotReady?'ready':'starting',
       status: row.status,
       amount_centavos: Number(row.amount_centavos),
       recovery_pending: Boolean(row.recovery_pending),
@@ -2783,13 +2791,18 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         const now = nowIso(),
           ackIds = [...new Set((Array.isArray(body.ack_command_ids) ? body.ack_command_ids : []).slice(0, 20).map(id => int(id, 0, 1)).filter(Boolean))];
         if (ackIds.length) await db.prepare(`UPDATE hardware_commands SET status='acked',acked_at=? WHERE machine_id=? AND id IN (${ackIds.map(() => '?').join(',')})`).run(now, machine.id, ...ackIds);
+        const previousSlot=deviceSlotState.get(machine.id),hasSlotReport=['enabled','disabled'].includes(body.coin_slot),slotReport=hasSlotReport?{session_id:Number.isSafeInteger(body.active_session_id)?body.active_session_id:previousSlot?.requested_session_id||0,enabled:body.coin_slot==='enabled',seen_at:Date.now()}:previousSlot||{session_id:0,enabled:false,seen_at:0};if(hasSlotReport)deviceSlotState.set(machine.id,slotReport);
         const shouldPersist = ackIds.length || Date.now() - (heartbeatPersistedAt.get(machine.id) || 0) >= DEVICE_HEARTBEAT_PERSIST_MS;
         if (shouldPersist) {
-          await db.prepare(`UPDATE machines SET last_seen_at=?,ip_address=?,firmware_version=?,last_status_json=?,updated_at=? WHERE id=?`).run(now, clientIp(req), cleanText(body.firmware_version, 40), JSON.stringify({
-            uptime_seconds: int(body.uptime_seconds, 0, 0),
-            free_heap: int(body.free_heap, 0, 0),
-            rssi: int(body.rssi, 0, -200, 0),
-            coin_slot: body.coin_slot || null
+          let priorTelemetry={};try{priorTelemetry=JSON.parse(machine.last_status_json||'{}')}catch{}
+          await db.prepare(`UPDATE machines SET last_seen_at=?,ip_address=?,firmware_version=?,last_status_json=?,updated_at=? WHERE id=?`).run(now, clientIp(req), cleanText(body.firmware_version||machine.firmware_version, 40), JSON.stringify({
+            uptime_seconds: body.uptime_seconds===undefined?priorTelemetry.uptime_seconds||0:int(body.uptime_seconds, 0, 0),
+            free_heap: body.free_heap===undefined?priorTelemetry.free_heap||0:int(body.free_heap, 0, 0),
+            rssi: body.rssi===undefined?priorTelemetry.rssi||0:int(body.rssi, 0, -200, 0),
+            coin_slot: hasSlotReport?body.coin_slot:priorTelemetry.coin_slot||null,
+            active_session_id: hasSlotReport?slotReport.session_id:priorTelemetry.active_session_id||0,
+            last_heartbeat_http_ms: body.last_heartbeat_http_ms===undefined?priorTelemetry.last_heartbeat_http_ms||0:int(body.last_heartbeat_http_ms,0,0,60000),
+            last_pulse_upload_ms: body.last_pulse_upload_ms===undefined?priorTelemetry.last_pulse_upload_ms||0:int(body.last_pulse_upload_ms,0,0,60000)
           }), now, machine.id);
           heartbeatPersistedAt.set(machine.id, Date.now());
         }
@@ -2800,6 +2813,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         }));
         if (commands.length) await db.prepare(`UPDATE hardware_commands SET status='delivered',delivered_at=? WHERE status='pending' AND id IN (${commands.map(() => '?').join(',')})`).run(now, ...commands.map(command => command.id));
         const active = await db.prepare(`SELECT id,client_mac,lease_expires_at FROM coin_sessions WHERE machine_id=? AND status='open' AND lease_expires_at>?`).get(machine.id, nowIso());
+        if(hasSlotReport)slotReport.requested_session_id=Number(active?.id)||0;
+        if(hasSlotReport&&active&&(!previousSlot||previousSlot.enabled!==slotReport.enabled||previousSlot.session_id!==slotReport.session_id))publishCoinSession(active.id).catch(()=>{});
         return json(res, 200, {
           ok: true,
           server_time: now,
@@ -3201,10 +3216,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         });
       }
       if (method === 'GET' && pathname === '/api/admin/machines') return json(res, 200, await machineRows());
-      if (method === 'GET' && pathname === '/api/admin/zones') return json(res, 200, await db.prepare(`SELECT z.*,
-    (SELECT COUNT(*) FROM machines m WHERE m.zone_id=z.id AND m.enabled=1) machine_count,
-    (SELECT COUNT(*) FROM access_entitlements a WHERE a.zone_id=z.id AND a.status IN ('active','paused')) active_access_count
-    FROM zones z ORDER BY z.enabled DESC,z.managed,z.vlan_id,z.id`).all());
+      if (method === 'GET' && pathname === '/api/admin/zones') {const zones=await db.prepare(`SELECT z.*,(SELECT COUNT(*) FROM machines m WHERE m.zone_id=z.id AND m.enabled=1) machine_count,(SELECT COUNT(*) FROM access_entitlements a WHERE a.zone_id=z.id AND a.status IN ('active','paused')) active_access_count FROM zones z ORDER BY z.enabled DESC,z.managed,z.vlan_id,z.id`).all(),values=await settingsMap();return json(res,200,await require('./tools/vlan-clients').counts(db,zones,readDhcpLeases(),require('./tools/customer-bypass').readRules(values.network_bypass_rules)));}
       const zoneItem = pathname.match(/^\/api\/admin\/zones\/(\d+)$/);
       if (method === 'PATCH' && zoneItem) {
         const id = Number(zoneItem[1]);
@@ -3970,7 +3982,9 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           });
           priorities.add(priority);
           let match = '';
-          if (trafficClass === 'streaming') {
+          let streamingConfig;
+          if(trafficClass==='streaming'){try{streamingConfig=require('./tools/streaming-routing').normalize(item);}catch(error){return json(res,400,{error:error.message});}}
+          if (trafficClass === 'streaming'&&streamingConfig.provider==='cidr') {
             const values = String(item.match || '').split(/[\s,]+/).filter(Boolean);
             if (!values.length || values.some(value => !validInterfaceCidr(value))) return json(res, 400, {
               error: `Streaming policy ${name} requires valid destination CIDRs`
@@ -3983,6 +3997,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
             id: cleanText(item.id, 40) || `pbr-${Date.now()}-${index}`,
             name,
             class: trafficClass,
+            ...(streamingConfig||{}),
             ...(trafficClass==='custom'?{protocol:require('./tools/policy-routing').custom(item).protocol}:{}),
             interface: interfaceName,
             priority,

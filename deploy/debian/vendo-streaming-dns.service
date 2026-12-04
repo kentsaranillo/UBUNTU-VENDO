@@ -1,0 +1,22 @@
+[Unit]
+Description=VendoOS streaming provider DNS learning
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=/usr/sbin/nft list chain inet vendo_streaming_dns protect
+ExecStartPre=/usr/sbin/dnsmasq --test --conf-file=/run/debian-vendoos/streaming-dns.conf
+ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --conf-file=/run/debian-vendoos/streaming-dns.conf
+# Restore direct customer DNS if the learning resolver exits or is stopped.
+ExecStopPost=-/usr/sbin/nft flush chain inet vendo_streaming_dns dns_redirect
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/run/debian-vendoos
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_NET_RAW CAP_SETUID CAP_SETGID
+
+[Install]
+WantedBy=multi-user.target

@@ -235,6 +235,7 @@ function applyCoinUpdate(session) {
   if(!state.session || session.id!==state.session.id)return false;
   if(state.session.status!=='open'&&session.status==='open')return false;
   if(Number(session.amount_centavos)<Number(state.session.amount_centavos))return false;
+  if(Number(session.slot_checked_at||0)<Number(state.session.slot_checked_at||0)){session.slot_ready=state.session.slot_ready;session.slot_state=state.session.slot_state;session.slot_checked_at=state.session.slot_checked_at;}
   session.token=state.session.token;state.session=session;renderCoin(session);return true;
 }
 async function finishCoinUpdate(session) {
@@ -247,7 +248,7 @@ function renderCoin(session) {
   if (amount > state.lastCoinAmount) playAudio($('coinReceivedAudio'),'coin');
   state.lastCoinAmount = amount;
   $('coinAmount').textContent = money(session.amount_centavos);
-  $('coinCredit').textContent = session.credited_seconds > 0 ? `${clockDuration(session.credited_seconds)} internet time` : 'Waiting for a coin pulse';
+  $('coinCredit').textContent = session.credited_seconds > 0 ? `${clockDuration(session.credited_seconds)} internet time` : session.slot_ready===false?'Enabling coin slot…':session.slot_ready?'Coin slot enabled · insert coins now':'Waiting for a coin pulse';
   if (session.status === 'open') syncCoinCountdown(session); else stopCoinCountdown();
   $('doneButton').disabled = Number(session.amount_centavos) <= 0;
 }

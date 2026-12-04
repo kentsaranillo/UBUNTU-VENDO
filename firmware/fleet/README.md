@@ -2,9 +2,9 @@
 
 Build targets and release images:
 
-- `VendoOS-ESP8266-0.2.16.bin` for NodeMCU ESP8266 Wi-Fi. Coin input D4/GPIO2, enable output D8/GPIO15.
-- `VendoOS-ESP32-0.2.16.bin` for generic ESP32 DevKit Wi-Fi. Coin input GPIO27, enable output GPIO26.
-- `VendoOS-ESP8266-W5500-0.3.6.bin` for NodeMCU ESP8266 with W5500 Ethernet. Coin input D4/GPIO2, enable output D8/GPIO15.
+- `VendoOS-ESP8266-0.2.17.bin` for NodeMCU ESP8266 Wi-Fi. Coin input D4/GPIO2, enable output D8/GPIO15.
+- `VendoOS-ESP32-0.2.17.bin` for generic ESP32 DevKit Wi-Fi. Coin input GPIO27, enable output GPIO26.
+- `VendoOS-ESP8266-W5500-0.3.7.bin` for NodeMCU ESP8266 with W5500 Ethernet. Coin input D4/GPIO2, enable output D8/GPIO15.
 
 Wi-Fi and Ethernet use the station network's DHCP gateway as the controller address on port 3080. Connect the station to a customer VLAN whose gateway runs VendoOS. For Wi-Fi setup, use `VendoOS-Setup-XXXX` if the board cannot join its default SSID. The station then provisions, appears in **Stations**, and accepts remote configuration and OTA releases.
 
@@ -19,3 +19,5 @@ Build with PlatformIO. Supply the server provisioning key at build time for firs
 ```sh
 PLATFORMIO_BUILD_FLAGS='-D VENDO_PROVISION_KEY=\"your-key\"' pio run
 ```
+
+Low-latency builds disable Wi-Fi modem sleep on ESP8266/ESP32 and use TCP_NODELAY for HTTP requests. Default heartbeat discovery is 1000 ms with up to 150 ms jitter; active sessions use 500 ms plus jitter. Server config can override these intervals. The station reports its active session, relay state, last heartbeat HTTP duration and last pulse-upload duration. Portal readiness confirms the reported enable output, not a voltage measurement at the acceptor. Pulse debounce, idempotent retries and fail-closed behavior remain unchanged. Build release images with the installation provisioning key in a private build workspace; never publish keyed images or build flags in Git. Bundled public images use the generic provisioning placeholder; signed installation-specific images are distributed through the authenticated server firmware module.

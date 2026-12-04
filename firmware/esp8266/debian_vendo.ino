@@ -47,6 +47,7 @@ void setSlot(bool enabled) {
 
 String postJson(const String &route, const String &body, bool authenticated, int &status) {
   WiFiClient client;
+  client.setNoDelay(true);
   HTTPClient http;
   if (!http.begin(client, serverBase + route)) { status = -1; return ""; }
   http.setTimeout(4000);
@@ -81,6 +82,7 @@ bool provision() {
   String body; serializeJson(request, body);
 
   WiFiClient client;
+  client.setNoDelay(true);
   HTTPClient http;
   if (!http.begin(client, serverBase + "/api/device/provision")) return false;
   http.setTimeout(5000);
@@ -141,6 +143,8 @@ void connectWiFi() {
   setSlot(false);
   WiFi.mode(WIFI_STA);
   WiFi.persistent(false);
+  WiFi.setSleepMode(WIFI_NONE_SLEEP);
+  WiFi.setAutoReconnect(true);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   const uint32_t started = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - started < 15000) delay(250);
