@@ -80,3 +80,55 @@ body.admin-page .modal{padding:max(20px,env(safe-area-inset-top,0px)) max(20px,e
 @media(max-width:640px){.admin-page .header-actions .admin-identity{display:grid;max-width:140px;padding-right:0}}
 
 .update-versions{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin:24px 0}.update-versions>div{padding:18px;border:1px solid var(--border,#344154);border-radius:12px}.update-versions small,.update-versions strong{display:block;overflow-wrap:anywhere}.update-versions strong{margin-top:8px}#updateProgress{width:100%;height:14px;accent-color:#18b8a6}#updateError,#updateJob[data-phase="failed"],#updateJob[data-phase="rollback_failed"]{color:#ff9b9b}#updateJob[data-phase="complete"]{color:#5ee5b4}
+
+/* Dense station inventory; full hardware telemetry lives behind View. */
+.admin-page #stationsTab .panel-head{margin-bottom:10px;gap:12px;flex-wrap:wrap}
+.admin-page #stationsTab .panel-head .eyebrow{margin:0 0 3px}
+.admin-page #stationsTab .panel-head h2{font-size:18px;margin:0 0 3px}
+.admin-page #stationSalesNotice:empty{display:none}
+.admin-page #stationSearch{margin-left:auto;max-width:250px;min-height:36px;padding:7px 10px}
+.admin-page .station-table{font-size:12px}
+.admin-page .station-table :is(th,td){padding:10px 8px;vertical-align:middle}
+.admin-page .station-table th{font-size:10px;letter-spacing:0}
+.admin-page .station-table td strong{font-weight:600;font-variant-numeric:tabular-nums}
+.admin-page .station-table td small{display:block;font-size:10px;color:var(--muted);margin-top:3px}
+.admin-page .station-identity{max-width:235px}
+.admin-page .station-identity>strong{display:block;overflow:hidden;text-overflow:ellipsis}
+.admin-page .station-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--muted);margin-right:5px}
+.admin-page .station-dot.online{background:var(--success)}
+.admin-page .station-dot.offline{background:var(--danger)}
+.admin-page .station-actions{gap:5px;justify-content:flex-end}
+.admin-page .station-icon-button,.admin-page #stationsBody .station-icon-button{display:inline-grid;place-items:center;width:32px;min-width:32px;height:32px;min-height:32px;padding:0;border-radius:7px;flex:none}
+.admin-page .station-icon-button svg{display:block;pointer-events:none}
+.admin-page .station-icon-button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.admin-page .station-icon-button[data-station-view]{color:var(--brand)}
+.admin-page .station-icon-button.station-reset-icon{color:#f0c878}
+.admin-page .station-view-dialog{box-sizing:border-box;width:calc(100% - 32px);max-width:540px;max-height:85dvh;overflow:auto;padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink)}
+.admin-page .station-view-dialog::backdrop{background:rgb(0 0 0 / .6)}
+.admin-page .station-view-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.admin-page .station-view-head .eyebrow{margin:0 0 5px}
+.admin-page .station-view-head h2{margin:0;font-size:19px}
+.admin-page .station-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px 24px;margin:22px 0 0}
+.admin-page .station-detail-grid dt{font-size:11px;color:var(--muted);margin-bottom:4px}
+.admin-page .station-detail-grid dd{margin:0;font-size:13px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+@media(max-width:900px){
+ .admin-page #stationsTab .panel-head{gap:8px}
+ .admin-page #stationSearch{max-width:none;flex:1;min-width:120px;min-height:40px}
+ .admin-page #stationsTab .panel-head>div{width:100%}
+ .admin-page .station-table-wrap{overflow:visible}
+ .admin-page .station-table thead{display:none}
+ .admin-page .station-table tbody{display:grid;gap:8px}
+ .admin-page .station-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2)}
+ .admin-page .station-table .station-row td{padding:0;border:0;white-space:normal;min-width:0}
+ .admin-page .station-identity{grid-column:span 2;max-width:none}
+ .admin-page .station-network{text-align:right;overflow-wrap:anywhere}
+ .admin-page .station-table td[data-label]:not(.station-network)::before{content:attr(data-label);display:block;color:var(--muted);font-size:10px;margin-bottom:4px}
+ .admin-page .station-uptime strong{font-size:10px;white-space:nowrap}
+ .admin-page .station-actions-cell{grid-column:1/-1}
+ .admin-page .station-actions{justify-content:flex-start;padding-top:9px;border-top:1px solid var(--line);gap:8px}
+ .admin-page .station-icon-button,.admin-page #stationsBody .station-icon-button{width:40px;min-width:40px;height:40px;min-height:40px}
+ .admin-page .station-detail-grid{gap:14px}
+}
+
+.admin-page .station-table tbody tr:hover td{background:transparent}
+.admin-page #stationsTab>.section-gap{margin-top:0}

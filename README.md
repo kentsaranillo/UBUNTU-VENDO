@@ -33,7 +33,7 @@ sudo bash install-vendo.sh --check \
   --management-cidr 192.168.1.0/24
 ```
 
-Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.5.18` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
+Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.5.19` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
 
 An existing VendoOS installation is refused **before any package, application or network changes**. For an installed system, use the release deployment workflow below; do not rerun the fresh installer.
 
@@ -224,3 +224,5 @@ See [payments, ads, loyalty, and backup setup](docs/payments-ads-loyalty.md) for
 Voucher batch reprints: in **Vouchers > Manage vouchers**, enter the original batch code, choose a status filter and select **Reprint batch**. Existing voucher codes, validity and redemption status are retained. The print preview offers economy, strip and card templates. Used, disabled and expired codes remain visibly marked. Batches above 10,000 require a narrower selection.
 
 Each **Vendo stations** row includes **Reset sales** for Owner/Admin. Confirmation identifies the selected station. The controller creates a PostgreSQL backup, then clears that station's sales history and cash-waiting total in one transaction. Active coin insertion blocks the reset. Other stations and existing customer access time are retained.
+
+The station inventory uses compact desktop rows and responsive mobile cards. Icon actions provide View, Restart, Edit, Reset sales and Delete with accessible names and tooltips. View opens a read-only details dialog containing firmware, GPIO assignments, network and heartbeat telemetry. Existing write permissions and reset confirmations apply.

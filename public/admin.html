@@ -14,14 +14,14 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.10.66" defer>
+<script src="/assets/admin.js?v=0.10.67" defer>
 </script>
 <script src="/assets/remote-access.js?v=1" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
 <script src="/assets/admin-campaigns.js?v=3" defer></script>
 <!-- Previous asset revision markers retained for upgrade-test compatibility: style.css?v=0.8.6 admin.js?v=0.8.6 -->
 <!-- Previous portal-theme revision markers: style.css?v=0.8.33 admin.js?v=0.10.22 -->
-<link rel="stylesheet" href="/assets/modern-ui.css?v=3">
+<link rel="stylesheet" href="/assets/modern-ui.css?v=4">
 <script src="/assets/modern-ui.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/overview-compact.css?v=1">
 </head>
@@ -223,23 +223,21 @@
 <div class="panel-head">
 <div>
 <p class="eyebrow">HARDWARE FLEET</p>
-<h2>Vendo stations</h2>
+<h2>Vendo stations</h2><small id="stationCount" class="muted">Loading stations…</small>
 </div>
-<input id="stationSearch" class="search-input" placeholder="Search stations">
-<button id="openCustomerVlans" type="button" class="button secondary compact">Manage customer VLANs</button>
+<input id="stationSearch" class="search-input" placeholder="Search stations" aria-label="Search vendo stations">
+<button id="openCustomerVlans" type="button" class="mini-button station-icon-button" title="Manage customer VLANs" aria-label="Manage customer VLANs"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="3" width="8" height="5" rx="1"/><rect x="2" y="16" width="7" height="5" rx="1"/><rect x="15" y="16" width="7" height="5" rx="1"/><path d="M12 8v4M5.5 16v-4h13v4"/></svg></button>
 </div>
 <p id="stationSalesNotice" class="muted" role="status" aria-live="polite"></p>
-<div class="table-wrap">
-<table>
+<div class="table-wrap station-table-wrap">
+<table class="station-table">
 <thead>
 <tr>
 <th>Station</th>
-<th>VLAN / status</th>
 <th>Network</th>
 <th>Cash waiting</th>
 <th>Sales today</th>
 <th>Station uptime</th>
-<th>Heartbeat</th>
 <th>Actions</th>
 </tr>
 </thead>
@@ -1259,6 +1257,7 @@
 </form>
 </div>
 
+<dialog id="stationViewDialog" class="station-view-dialog" aria-labelledby="stationViewTitle"><div class="station-view-head"><div><p class="eyebrow">STATION DETAILS</p><h2 id="stationViewTitle">Station</h2></div><form method="dialog"><button class="mini-button station-icon-button" aria-label="Close station details" title="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form></div><dl id="stationViewDetails" class="station-detail-grid"></dl></dialog>
 <div id="machineModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="machineModalTitle">
 <form id="machineForm" class="modal-card form-panel">
 <button type="button" class="icon-button modal-close" data-machine-close aria-label="Close">×</button>

@@ -314,7 +314,7 @@ test('ESP8266 pins use board silk-screen labels in the admin UI', () => {
   assert.match(html, /D8 \(GPIO15\)/);
   assert.match(client, /function pinLabel/);
   assert.match(client, /16:'D0',5:'D1',4:'D2',0:'D3',2:'D4',14:'D5',12:'D6',13:'D7',15:'D8'/);
-  assert.match(client, /Pulse \$\{pinLabel\(m\.board,m\.coin_pin\)\}/);
+  assert.match(client, /\['Coin input',pinLabel\(m\.board,m\.coin_pin\)\]/);
 });
 
 test('network interface table supports large paged views', () => {
