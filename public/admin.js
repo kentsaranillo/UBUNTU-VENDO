@@ -95,25 +95,18 @@ function voucherPrintTickets(vouchers) {
 }
 
 function openVoucherPrint(tickets, existingWindow = null) {
-  const printWindow = existingWindow || window.open('', '_blank');
-  if (!printWindow) {
-    notice('Allow pop-ups for this site to open the voucher print preview.', true);
-    return;
-  }
-  printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voucher print templates</title><link rel="stylesheet" href="${location.origin}/assets/voucher-print.css?v=6"></head><body data-template="economy"><header><label>Print template <select id="printTemplate"><option value="economy" selected>Economy · 4 columns · save paper</option><option value="strip">KINGSLINK strips · save paper</option><option value="classic">Classic · 4 columns</option><option value="compact">Compact · 5 columns</option><option value="large">Large cards · 2 columns</option><option value="ticket">WiFi ticket · sample design</option></select></label><button id="printSheet">Print / Save PDF</button><span>Preview your template below. Use A4 paper.</span></header><main>${tickets}</main></body></html>`);
-  printWindow.document.close();
-  printWindow.document.querySelectorAll('.voucher-ticket').forEach(ticket => {
-    const instructions = printWindow.document.createElement('div');
-    instructions.className = 'ticket-instructions';
-    instructions.textContent = 'Connect to KINGSLINK WiFi. Open http://10.0.0.1 in your browser. Enter the voucher code and press Submit. ONE TIME USE ONLY. NON REFUNDABLE.';
-    ticket.append(instructions);
-  });
-  printWindow.document.getElementById('printTemplate').addEventListener('change', event => {
-    printWindow.document.body.dataset.template = event.target.value;
-  });
-  printWindow.document.getElementById('printSheet').addEventListener('click', () => printWindow.print());
-  printWindow.opener = null;
-  printWindow.focus();
+  const preview=existingWindow||window.open('','_blank');
+  if(!preview){notice('Allow pop-ups for this site to open the voucher print preview.',true);return;}
+  const origin=location.origin;
+  const cleanup=()=>{clearTimeout(timeout);window.removeEventListener('message',ready);};
+  const ready=event=>{
+    if(event.origin!==origin||event.source!==preview||event.data?.type!=='vendo.print.ready')return;
+    preview.postMessage({type:'vendo.print.content',tickets},origin);cleanup();
+  };
+  const timeout=setTimeout(()=>{cleanup();if(!preview.closed)notice('Print preview did not finish loading. Close it and try reprinting the batch.',true);},15000);
+  window.addEventListener('message',ready);
+  // A normal page navigation loads styles reliably after an asynchronous batch request.
+  preview.location.replace(origin+'/assets/voucher-print.html?v=1');preview.focus();
 }
 function renderCollections(){$('collectionsBody').innerHTML=admin.collections.map(c=>`<tr><td data-sort-value="${Date.parse(c.collected_at+'Z')}">${new Date(c.collected_at+'Z').toLocaleString()}</td><td>${esc(c.machine_name)}</td><td data-sort-value="${Number(c.system_amount_centavos)}">${peso(c.system_amount_centavos)}</td><td data-sort-value="${Number(c.actual_amount_centavos)}">${peso(c.actual_amount_centavos)}</td><td data-sort-value="${Number(c.variance_centavos)}" class="${c.variance_centavos?'variance':''}">${peso(c.variance_centavos)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No collections.</td></tr>';applyTableSort('collectionsBody')}
 function renderNetwork(){const n=admin.network;if(!n)return;const s=n.settings||{};$('networkCards').innerHTML=[['Gateway uptime',duration(n.uptime_seconds)],['Memory used',`${n.memory_percent}%`],['Disk used',`${n.disk.used_percent}%`],['DHCP clients',n.dhcp_leases.length]].map(x=>`<article class="kpi-card"><span class="muted">${x[0]}</span><div class="kpi-value">${x[1]}</div></article>`).join('');$('dhcpBody').innerHTML=n.dhcp_leases.map(l=>`<tr><td>${esc(l.hostname||'Unknown')}</td><td>${esc(l.mac)}</td><td>${esc(l.ip)}</td><td data-sort-value="${l.expires_at?Date.parse(l.expires_at):0}">${l.expires_at?new Date(l.expires_at).toLocaleString():'Static'}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">No active DHCP leases.</td></tr>';applyTableSort('dhcpBody');const names=n.interfaces.map(i=>i.ifname).filter(Boolean),opts=names.map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('');$('networkWan').innerHTML=opts;$('networkCustomer').innerHTML=opts;$('networkBridge').innerHTML='<option value="">Not used</option>'+opts;$('interfaceSpeedWan').innerHTML=opts;const f=$('networkSettingsForm');for(const key of['network_wan_if','network_customer_if','network_bridge_if','network_mode','cake_download_mbps','cake_upload_mbps'])if(f.elements[key]&&s[key]!==undefined)f.elements[key].value=s[key];f.elements.cake_enabled.checked=s.cake_enabled==='1';const speedForm=$('interfaceSpeedForm');for(const key of['network_wan_if','cake_download_mbps','cake_upload_mbps'])if(speedForm.elements[key]&&s[key]!==undefined)speedForm.elements[key].value=s[key];speedForm.elements.cake_enabled.checked=s.cake_enabled==='1';$('interfacesBody').innerHTML=n.interfaces.map(item=>{const name=item.ifname||'',roles=[...(n.interface_roles?.[name]||[])];const status=item.carrier||name==='lo'?'Up':item.operstate==='up'?'Up':'Down',addresses=(item.addr_info||[]).map(address=>`${address.local}/${address.prefixlen}`).join(', ')||'—',speed=item.speed_mbps?`${item.speed_mbps} Mbps${item.duplex?` · ${item.duplex}`:''}`:'Auto / virtual';return `<tr><td><strong>${esc(name)}</strong><br><small>${esc(item.address||item.link_type||'')}</small></td><td>${roles.length?roles.map(role=>`<span class="badge online">${esc(role)}</span>`).join(' '):'<span class="muted">Unassigned</span>'}</td><td data-sort-value="${status==='Up'?1:0}"><span class="badge ${status==='Up'?'online':'offline'}">${status}</span><br><small>${esc(item.operstate||'unknown')}</small></td><td>${esc(addresses)}</td><td data-sort-value="${Number(item.speed_mbps)||0}">${esc(speed)}</td><td data-sort-value="${Number(item.mtu)||0}">${Number(item.mtu)||'—'}</td><td data-sort-value="${Number(item.rx_bytes||0)+Number(item.tx_bytes||0)}">↓ ${bytes(item.rx_bytes)}<br>↑ ${bytes(item.tx_bytes)}</td></tr>`}).join('')||'<tr><td colspan="7" class="muted">No network interfaces detected.</td></tr>';$('interfaceRefreshTime').textContent=`Updated ${new Date().toLocaleTimeString()}`;applyTableSort('interfacesBody')}
