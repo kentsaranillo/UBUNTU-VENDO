@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.10.64" defer>
+<script src="/assets/admin.js?v=0.10.65" defer>
 </script>
 <script src="/assets/remote-access.js?v=1" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
@@ -228,6 +228,7 @@
 <input id="stationSearch" class="search-input" placeholder="Search stations">
 <button id="openCustomerVlans" type="button" class="button secondary compact">Manage customer VLANs</button>
 </div>
+<p id="stationSalesNotice" class="muted" role="status" aria-live="polite"></p>
 <div class="table-wrap">
 <table>
 <thead>
@@ -429,7 +430,7 @@
 </div>
 <article class="panel section-gap">
 <div class="filter-bar voucher-tools">
-<input id="voucherBatchFilter" placeholder="Batch code">
+<input id="voucherBatchFilter" placeholder="Batch code" maxlength="30" aria-label="Voucher batch code" autocomplete="off">
 <select id="voucherStatusFilter">
 <option value="">All status</option>
 <option>unused</option>
@@ -437,6 +438,7 @@
 <option>disabled</option>
 </select>
 <button id="filterVouchers" class="button secondary compact">Filter</button>
+<button id="reprintVoucherBatch" class="button secondary compact" type="button">Reprint batch</button>
 <button id="printSelectedVouchers" class="button secondary compact" type="button" disabled>Print selected</button>
 <label class="quantity-control">PCS<input id="voucherDeleteCount" type="number" min="1" max="500" value="1" aria-label="Number of unused vouchers to delete">
 </label>
@@ -445,6 +447,7 @@
 <button id="deleteVoucherBatch" class="button secondary compact">Delete batch</button>
 <button id="exportVouchers" class="button secondary compact">Export CSV</button>
 </div>
+<p id="voucherBatchNotice" class="muted" role="status" aria-live="polite"></p>
 <div class="table-wrap">
 <table>
 <thead>

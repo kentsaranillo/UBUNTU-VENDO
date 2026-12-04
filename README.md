@@ -33,7 +33,7 @@ sudo bash install-vendo.sh --check \
   --management-cidr 192.168.1.0/24
 ```
 
-Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.5.16` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
+Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.5.17` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
 
 An existing VendoOS installation is refused **before any package, application or network changes**. For an installed system, use the release deployment workflow below; do not rerun the fresh installer.
 
@@ -220,3 +220,7 @@ This first release is a solid single-gateway system. One gateway can run many ES
 # Payments, sponsored ads, loyalty and offsite recovery
 
 See [payments, ads, loyalty, and backup setup](docs/payments-ads-loyalty.md) for PayMongo Hosted Checkout configuration, public HTTPS/webhook requirements, campaign management, reward points, and optional encrypted offsite backups.
+
+Voucher batch reprints: in **Vouchers > Manage vouchers**, enter the original batch code, choose a status filter and select **Reprint batch**. Existing voucher codes, validity and redemption status are retained. The print preview offers economy, strip and card templates. Used, disabled and expired codes remain visibly marked. Batches above 10,000 require a narrower selection.
+
+Each **Vendo stations** row includes **Reset sales** for Owner/Admin. Confirmation identifies the selected station. The controller creates a PostgreSQL backup, then clears that station's sales history and cash-waiting total in one transaction. Active coin insertion blocks the reset. Other stations and existing customer access time are retained.

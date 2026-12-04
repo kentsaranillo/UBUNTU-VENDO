@@ -42,3 +42,6 @@ body[data-template="economy"] span{font-size:8px;line-height:1.15}
 body[data-template="economy"] .ticket-price{font-weight:bold}
 body[data-template="economy"] .ticket-instructions,
 body[data-template="economy"] article>span:last-of-type{display:none}
+
+/* Reprinted used/disabled codes must stay visibly marked in economy layouts. */
+article>.voucher-print-status:not([data-status="unused"]){display:block!important;font-weight:bold;text-transform:uppercase}

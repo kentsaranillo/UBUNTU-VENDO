@@ -579,6 +579,12 @@ test('complete Debian-native vendo flow', async () => {
   result = await request('/api/admin/sellers', { method: 'POST', headers: auth, body: JSON.stringify({ code: 'SELLER-A', name: 'Test Seller', location: 'Market' }) }); assert.equal(result.response.status, 201);
   result = await request('/api/admin/sellers', { headers: auth }); assert.equal(result.body[0].code, 'SELLER-A');
   result = await request('/api/admin/vouchers?batch=TEST-BATCH', { headers: auth }); assert.equal(result.body.length, 2); assert.ok(result.body[0].code_value);
+  const savedBatchCodes=result.body.map(v=>v.code_value).sort();
+  result=await request('/api/admin/vouchers/print-batch?batch=test-batch',{headers:auth});assert.equal(result.response.status,200);assert.equal(result.body.batch_code,'TEST-BATCH');assert.deepEqual(result.body.vouchers.map(v=>v.code_value).sort(),savedBatchCodes);
+  result=await request('/api/admin/vouchers/print-batch?batch=TEST-BATCH&status=used',{headers:auth});assert.equal(result.body.vouchers.length,1);assert.equal(result.body.vouchers[0].status,'used');
+  result=await request('/api/admin/vouchers/print-batch?batch=TEST',{headers:auth});assert.equal(result.response.status,404);
+  result=await request('/api/admin/vouchers/print-batch',{headers:auth});assert.equal(result.response.status,400);
+  result=await request('/api/admin/vouchers/print-batch?batch=TEST-BATCH&status=bad',{headers:auth});assert.equal(result.response.status,400);
   result = await request('/api/admin/vouchers/generate', { method: 'POST', headers: auth, body: JSON.stringify({ quantity: 4, duration_seconds: 900, batch_code: 'DELETE-BATCH' }) }); assert.equal(result.body.codes.length, 4);
   result = await request('/api/admin/vouchers', { method: 'DELETE', headers: auth, body: JSON.stringify({ quantity: 2, batch_code: 'DELETE-BATCH' }) }); assert.equal(result.body.deleted, 2);
   result = await request('/api/admin/vouchers?batch=DELETE-BATCH', { headers: auth }); assert.equal(result.body.length, 2); const selectedVoucherId = result.body[0].id;
@@ -658,4 +664,30 @@ test('complete Debian-native vendo flow', async () => {
 
   result = await request(`/api/admin/machines/${machineId}`, { method: 'DELETE', headers: { authorization: `Bearer ${adminToken}` } }); assert.equal(result.response.status, 200);
   result = await request('/api/public/context'); assert.equal(result.body.machines.length, 0);
+  // Exercise resets against two independent stations, using only this test schema.
+  async function resetFixture(hardware,mac,amount){
+    const p=await request('/api/device/provision',{method:'POST',headers:{'x-provision-key':PROVISION_KEY},body:JSON.stringify({hardware_id:hardware,name:hardware,coin_pin:2,enable_pin:15})});assert.equal(p.response.status,200);
+    const id=Number(p.body.machine.id),headers={'x-vendo-device':hardware,authorization:'Bearer '+p.body.token};
+    await request('/api/device/heartbeat',{method:'POST',headers,body:'{}'});
+    const opened=await request('/api/public/sessions',{method:'POST',body:JSON.stringify({machine_id:id})},mac);assert.equal(opened.response.status,201);
+    const pulse=await request('/api/device/pulse',{method:'POST',headers,body:JSON.stringify({pulse_id:'reset-fixture',value_centavos:amount})});assert.equal(pulse.response.status,200);
+    return {id,session:opened.body,mac};
+  }
+  const stationA=await resetFixture('ESP8266-RESET-A',CLIENT_2,100);
+  result=await request('/api/admin/sales/reset',{method:'POST',headers:auth,body:JSON.stringify({machine_id:stationA.id})});assert.equal(result.response.status,409);
+  result=await request('/api/admin/sales/reset',{method:'POST',headers:auth,body:'{}'});assert.equal(result.response.status,409);
+  for(const bad of ['bad',0,-1,1.5]){result=await request('/api/admin/sales/reset',{method:'POST',headers:auth,body:JSON.stringify({machine_id:bad})});assert.equal(result.response.status,400,'Invalid station IDs must never reset all stations');}
+  result=await request(`/api/public/sessions/${stationA.session.id}/complete`,{method:'POST',headers:{authorization:'Bearer '+stationA.session.token},body:'{}'},stationA.mac);assert.equal(result.response.status,200);
+  const stationB=await resetFixture('ESP8266-RESET-B',CLIENT_4,200);
+  result=await request(`/api/public/sessions/${stationB.session.id}/complete`,{method:'POST',headers:{authorization:'Bearer '+stationB.session.token},body:'{}'},stationB.mac);assert.equal(result.response.status,200);
+  const accessBefore=(await request('/api/public/access',{},stationA.mac)).body;
+  result=await request('/api/admin/sales/reset',{method:'POST',headers:auth,body:JSON.stringify({machine_id:stationA.id})});assert.equal(result.response.status,200);assert.equal(result.body.deleted_sales,1);assert.equal(result.body.cash_reset_stations,1);const resetBackup=result.body.backup;
+  result=await request('/api/admin/backups',{headers:auth});assert.ok(result.body.some(b=>b.name===resetBackup));
+  result=await request('/api/admin/sales',{headers:auth});assert.equal(result.body.filter(s=>Number(s.machine_id)===stationA.id).length,0);assert.equal(result.body.filter(s=>Number(s.machine_id)===stationB.id).length,1);
+  result=await request('/api/admin/machines',{headers:auth});assert.equal(Number(result.body.find(m=>Number(m.id)===stationA.id).cash_on_hand_centavos),0);assert.equal(Number(result.body.find(m=>Number(m.id)===stationB.id).cash_on_hand_centavos),200);
+  const accessAfter=(await request('/api/public/access',{},stationA.mac)).body;assert.equal(accessAfter.status,accessBefore.status);assert.ok(accessAfter.remaining_seconds>0);
+  for(const station of [stationA,stationB])await request(`/api/admin/machines/${station.id}`,{method:'DELETE',headers:auth});
+  for(const quantity of [500,500,500,500,5]){result=await request('/api/admin/vouchers/generate',{method:'POST',headers:auth,body:JSON.stringify({quantity,duration_seconds:600,batch_code:'LARGE-REPRINT'})});assert.equal(result.response.status,201);}
+  result=await request('/api/admin/vouchers/print-batch?batch=LARGE-REPRINT',{headers:auth});assert.equal(result.response.status,200);assert.equal(result.body.vouchers.length,2005,'Batch reprints must not truncate at the management list limit');
+
 });

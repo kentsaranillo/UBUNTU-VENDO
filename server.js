@@ -3613,6 +3613,15 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           ok: true
         });
       }
+      if(method==='GET'&&pathname==='/api/admin/vouchers/print-batch'){
+        const batch=String(url.searchParams.get('batch')||'').trim().toUpperCase(),status=String(url.searchParams.get('status')||'');
+        if(!batch||batch.length>30||!['','unused','used','disabled'].includes(status))return json(res,400,{error:'Enter a valid batch code and voucher status.'});
+        const rows=await db.prepare(`SELECT id,code_value,batch_code,zone_id,price_centavos,duration_seconds,status,expires_at,created_at FROM vouchers WHERE batch_code=?${status?' AND status=?':''} ORDER BY id LIMIT 10001`).all(batch,...(status?[status]:[]));
+        if(!rows.length)return json(res,404,{error:'No vouchers match this batch code and status.'});
+        if(rows.length>10000)return json(res,413,{error:'This batch exceeds 10,000 vouchers. Narrow the status filter or print selected vouchers.'});
+        if(rows.some(row=>!row.code_value))return json(res,409,{error:'This batch contains legacy vouchers without recoverable codes. Filter the voucher list and print selected recoverable codes.'});
+        return json(res,200,{batch_code:batch,vouchers:rows});
+      }
       if (method === 'GET' && pathname === '/api/admin/vouchers') {
         const batch = cleanText(url.searchParams.get('batch'), 30);
         const seller = cleanText(url.searchParams.get('seller'), 30);
@@ -3727,45 +3736,27 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         });
       }
       if (method === 'GET' && pathname === '/api/admin/sales') return json(res, 200, await salesRows(url));
-      if (method === 'POST' && pathname === '/api/admin/sales/reset') {
-        const body = await readBody(req);
-        const machineId = body.machine_id ? int(body.machine_id, 0, 1) : 0;
-        let machine = null;
-        if (machineId) {
-          machine = await db.prepare('SELECT id,name FROM machines WHERE id=?').get(machineId);
-          if (!machine) return json(res, 404, {
-            error: 'Station not found'
-          });
-        }
-        const backupName = `pre-sales-reset-${new Date().toISOString().replace(/[:.]/g, '-')}.dump`;
-        const backupPath = path.join(BACKUP_DIR, backupName);
-        await db.backup(backupPath);
-        await db.exec('BEGIN IMMEDIATE');
-        try {
-          const deleted = machineId ? await db.prepare('DELETE FROM sales WHERE machine_id=?').run(machineId) : await db.prepare('DELETE FROM sales').run();
-          const cashReset = machineId ? await db.prepare('UPDATE machines SET cash_on_hand_centavos=0,updated_at=? WHERE id=?').run(nowIso(), machineId) : await db.prepare('UPDATE machines SET cash_on_hand_centavos=0,updated_at=?').run(nowIso());
-          await db.exec('COMMIT');
-          const scope = machine ? machine.name : 'all stations';
-          await event('warning', 'sales.reset', `Sales reset for ${scope}`, {
-            machine_id: machineId || null,
-            deleted_sales: deleted.changes,
-            cash_reset_stations: cashReset.changes,
-            backup: backupName
-          });
-          return json(res, 200, {
-            ok: true,
-            scope,
-            deleted_sales: deleted.changes,
-            cash_reset_stations: cashReset.changes,
-            backup: backupName
-          });
-        } catch (error) {
-          await db.exec('ROLLBACK');
-          try {
-            fs.unlinkSync(backupPath);
-          } catch {}
-          throw error;
-        }
+      if(method==='POST'&&pathname==='/api/admin/sales/reset'){
+        const body=await readBody(req),supplied=body.machine_id!=null;
+        if(supplied&&(!Number.isSafeInteger(body.machine_id)||body.machine_id<1))return json(res,400,{error:'A valid station ID is required.'});
+        const machineId=supplied?body.machine_id:0;
+        const machine=machineId?await db.prepare('SELECT id,name FROM machines WHERE id=?').get(machineId):null;
+        if(machineId&&!machine)return json(res,404,{error:'Station not found'});
+        const active=()=>db.prepare(`SELECT id FROM coin_sessions WHERE status='open' AND lease_expires_at>?${machineId?' AND machine_id=?':''} LIMIT 1`).get(nowIso(),...(machineId?[machineId]:[]));
+        if(await active())return json(res,409,{error:'Coin insertion is active. Wait for it to finish before resetting station sales.'});
+        const backupName=`pre-sales-reset-${new Date().toISOString().replace(/[:.]/g,'-')}-${crypto.randomBytes(4).toString('hex')}.dump`;
+        await db.backup(path.join(BACKUP_DIR,backupName));
+        const reset=await db.transaction(async()=>{
+          // Use the same machine lock as financial coin/collection operations.
+          await db.prepare(`SELECT id FROM machines${machineId?' WHERE id=?':''} ORDER BY id FOR UPDATE`).all(...(machineId?[machineId]:[]));
+          if(await active())throw Object.assign(new Error('Coin insertion started. Wait for it to finish before resetting sales.'),{status:409});
+          const deleted=machineId?await db.prepare('DELETE FROM sales WHERE machine_id=?').run(machineId):await db.prepare('DELETE FROM sales').run();
+          const cash=machineId?await db.prepare('UPDATE machines SET cash_on_hand_centavos=0,updated_at=? WHERE id=?').run(nowIso(),machineId):await db.prepare('UPDATE machines SET cash_on_hand_centavos=0,updated_at=?').run(nowIso());
+          return {deleted_sales:deleted.changes,cash_reset_stations:cash.changes};
+        });
+        const scope=machine?machine.name:'all stations';
+        await event('warning','sales.reset',`Sales reset for ${scope}`,{machine_id:machineId||null,...reset,backup:backupName});
+        return json(res,200,{ok:true,scope,...reset,backup:backupName});
       }
       if (method === 'GET' && pathname === '/api/admin/export/sales.csv') {
         const rows = await salesRows(url, 10000);
