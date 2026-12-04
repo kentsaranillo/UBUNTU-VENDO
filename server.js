@@ -70,7 +70,7 @@ async function main() {
   const db = new PostgresDatabase();
   await db.initialize();
   const networkChanges=require('./tools/network-changes');await networkChanges.initialize(db,{create:true});const networkCoordinator=networkChanges.createChanges(db);
-  const networkOps=require('./tools/network-api').createNetworkApi({db,json,readBody,leases:readDhcpLeases,sessions:activeUsers,systemSnapshot,settingsMap,coordinator:networkCoordinator});
+  const networkOps=require('./tools/network-api').createNetworkApi({db,json,readBody,leases:readDhcpLeases,sessions:activeUsers,systemSnapshot,settingsMap,coordinator:networkCoordinator,event});
   const remoteAccess=require('./tools/remote-access').createRemoteAccess();
   const systemUpdates = require('./system-updates').createSystemUpdates({
     activeNetwork:async()=>Boolean(await networkChanges.current(db)),
@@ -824,24 +824,9 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     return /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2})?)?$/.test(text) ? text.replace('T', ' ') : '';
   }
   function readDhcpLeases() {
-    const candidates = ['/var/lib/misc/dnsmasq.leases', '/var/lib/dnsmasq/dnsmasq.leases'];
-    const file = candidates.find(candidate => fs.existsSync(candidate));
-    if (!file) return [];
-    try {
-      return fs.readFileSync(file, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(line => {
-        const [expires, mac, ip, hostname, client_id] = line.trim().split(/\s+/);
-        return {
-          expires_at: Number(expires) ? new Date(Number(expires) * 1000).toISOString() : null,
-          mac: normalizeMac(mac),
-          ip,
-          hostname: hostname === '*' ? '' : hostname,
-          client_id: client_id === '*' ? '' : client_id
-        };
-      });
-    } catch {
-      return [];
-    }
+    return require('./tools/customer-bypass').readLeases(fs);
   }
+
   async function activeUsers() {
     const leases = new Map(readDhcpLeases().map(lease => [lease.mac, lease]));
     return (await db.prepare(`SELECT a.*,z.name zone_name,m.name machine_name,

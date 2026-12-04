@@ -25,6 +25,8 @@ async function main() {
   const db = new PostgresDatabase();
   await db.initialize();
   const netChanges=require('./tools/network-changes');await netChanges.initialize(db);
+  const bypass=require('./tools/customer-bypass');
+  let previousBypass='',lastFirewallCheck=0,lastBypassRefresh=0;
   let previousNft = '';
   let previousLimits = '';
   let previousInterfaces = new Set();
@@ -39,6 +41,8 @@ async function main() {
     }
     return lines.join('\n') + '\n';
   }
+  function ensureBypassFirewall(){if(DRY_RUN||Date.now()-lastFirewallCheck<15000)return;const redirect=nft(['list','chain','inet','vendo','captive_redirect']),forward=nft(['list','chain','inet','vendo','customer_forward']);if(!redirect.includes('@bypass_pairs')||!forward.includes('@bypass_pairs')){const batch=bypass.firewallBatch(fs.readFileSync(path.join(__dirname,'deploy/debian/vendo.nft'),'utf8'),process.env);nft(['-c','-f','-'],batch);nft(['-f','-'],batch);previousNft='';previousBypass='';}lastFirewallCheck=Date.now();}
+  async function syncBypass(){const rows=bypass.readRules(await setting(bypass.KEY)),zones=await db.prepare('SELECT * FROM zones WHERE enabled=1').all(),leases=bypass.readLeases(fs);try{for(const line of fs.readFileSync('/proc/net/arp','utf8').split('\n').slice(1)){const [ip,,flags,mac]=line.trim().split(/\s+/);if((parseInt(flags,16)&2)!==0&&bypass.mac(mac))leases.push({ip,mac:mac.toLowerCase()});}}catch{}const desired=bypass.sets(rows,zones,leases),batch=bypass.batch(desired);if(batch===previousBypass&&Date.now()-lastBypassRefresh<20000)return;let old=[];if(!DRY_RUN){const parsed=JSON.parse(nft(['-j','list','set','inet','vendo','bypass_seen_ips']));old=parsed.nftables.map(r=>r.set).find(Boolean)?.elem||[];nft(['-f','-'],bypass.batch(desired,false));}else process.stdout.write(batch);const paid=new Set((await db.prepare(TRAFFIC_ACCESS_SQL).all()).map(r=>r.ip_address));const oldIps=old.map(v=>typeof v==='string'?v:v?.elem?.val||v?.val).filter(v=>require('node:net').isIPv4(v));for(const ip of [...new Set([...oldIps.filter(v=>!desired.seen.includes(v)),...desired.seen.filter(v=>!oldIps.includes(v))])].filter(v=>!paid.has(v))){for(const direction of ['-s','-d']){if(DRY_RUN)continue;try{execFileSync('/usr/sbin/conntrack',['-D','-f','ipv4',direction,ip],{timeout:5000,stdio:'ignore'});}catch(e){if(e.status!==1)throw e;}}}if(!DRY_RUN)nft(['-f','-'],'flush set inet vendo bypass_seen_ips\n'+(desired.seen.length?'add element inet vendo bypass_seen_ips { '+desired.seen.join(', ')+' }\n':''));const signature=JSON.stringify({macs:desired.macs,ips:desired.ips,pairs:desired.pairs});await db.prepare('INSERT INTO settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at').run('customer_bypass_applied',JSON.stringify({signature,applied_at:new Date().toISOString()}),new Date().toISOString());previousBypass=batch;lastBypassRefresh=Date.now();}
   async function setting(key) {
     return (await db.prepare('SELECT value FROM settings WHERE key=?').get(key))?.value || '';
   }
@@ -161,6 +165,8 @@ async function main() {
     try {
       release=await netChanges.lock(db);if(!release)return;revision=await netChanges.revision(db);
       try {
+        ensureBypassFirewall();
+        await syncBypass();
         const batch = await nftBatch();
         if (batch !== previousNft) {
           if (DRY_RUN) process.stdout.write(batch);else execFileSync('/usr/sbin/nft', ['-f', '-'], {

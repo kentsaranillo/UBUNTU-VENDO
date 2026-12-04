@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id),panel=$('networkTab');if(!panel)return;
- const views={wan:{interfaces:[$('interfaceLinksPanel')],multiwan:[$('multiWanPanel')],routing:[$('pbrPanel')],bandwidth:[$('interfaceSpeedForm')],setup:[$('networkRolesPanel')]},customers:{dhcp:[$('dhcpPanel')],vlans:[$('stationEnrollForm')?.closest('.enroll-panel'),$('zoneList')?.closest('article')],speed:[$('userSpeedForm')]}};
+ const views={wan:{interfaces:[$('interfaceLinksPanel')],multiwan:[$('multiWanPanel')],routing:[$('pbrPanel')],bandwidth:[$('interfaceSpeedForm')],setup:[$('networkRolesPanel')]},customers:{dhcp:[$('dhcpPanel')],bypass:[$('networkBypassPanel')],vlans:[$('stationEnrollForm')?.closest('.enroll-panel'),$('zoneList')?.closest('article')],speed:[$('userSpeedForm')]}};
  const selected={wan:'interfaces',customers:'dhcp'};let busy=false,timer,data={},history=[],pending=null,reviewResolve;
  const visible=()=>admin.token&&!$('adminApp').classList.contains('hidden')&&panel.classList.contains('active');
  const canEdit=()=>typeof canWrite==='function'&&canWrite('network');

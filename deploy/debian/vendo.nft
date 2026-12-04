@@ -5,6 +5,11 @@ table inet vendo {
     timeout 1h
   }
 
+  set bypass_macs { type ether_addr; flags timeout; timeout 60s; }
+  set bypass_ips { type ipv4_addr; flags timeout; timeout 60s; }
+  set bypass_pairs { type ether_addr . ipv4_addr; flags timeout; timeout 60s; }
+  set bypass_seen_ips { type ipv4_addr; }
+
   set customer_interfaces {
     type ifname
     elements = { "__CUSTOMER_IF__" }
@@ -36,6 +41,10 @@ table inet vendo {
   chain captive_redirect {
     type nat hook prerouting priority dstnat; policy accept;
     iifname @customer_interfaces ip daddr 10.0.0.1 tcp dport 80 redirect to :3080
+    # vendo-bypass-v1: local portal remains reachable for bypassed devices.
+    iifname @customer_interfaces fib daddr type != local ether saddr @bypass_macs return
+    iifname @customer_interfaces fib daddr type != local ip saddr @bypass_ips return
+    iifname @customer_interfaces fib daddr type != local ether saddr . ip saddr @bypass_pairs return
     iifname @customer_interfaces ether saddr @allowed_macs return
     iifname @customer_interfaces tcp dport 80 redirect to :3080
   }
@@ -47,11 +56,16 @@ table inet vendo {
     ct state invalid drop
     iifname @customer_interfaces ip saddr @accounting_upload
     oifname @customer_interfaces ip daddr @accounting_download
-    ct state established,related accept
     iifname @customer_interfaces oifname @wan_interfaces tcp flags syn tcp option maxseg size set rt mtu
     iifname @customer_interfaces ip daddr { 8.8.8.8, 1.1.1.1 } udp dport 53 accept
     iifname @customer_interfaces ip daddr { 8.8.8.8, 1.1.1.1 } tcp dport 53 accept
     iifname @customer_interfaces oifname @wan_interfaces ether saddr @allowed_macs accept
+    iifname @customer_interfaces oifname @wan_interfaces ether saddr @bypass_macs accept
+    iifname @customer_interfaces oifname @wan_interfaces ip saddr @bypass_ips accept
+    iifname @customer_interfaces oifname @wan_interfaces ether saddr . ip saddr @bypass_pairs accept
+    # Check customer authorization even on established outbound connections.
+    iifname @customer_interfaces oifname @wan_interfaces drop
+    ct state established,related accept
     iifname @customer_interfaces drop
   }
 
