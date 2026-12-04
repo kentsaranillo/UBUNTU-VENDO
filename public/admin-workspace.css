@@ -83,3 +83,10 @@
 #activityTab.workspace-module .activity-item{border-left:3px solid #3c7b72}
 #activityTab.workspace-module .activity-item[data-event-level="warning"]{border-left-color:#e8bd6a}
 #activityTab.workspace-module .activity-item[data-event-level="error"]{border-left-color:var(--danger)}
+
+#remoteAccessPanel .remote-network-join{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+#remoteAccessPanel .remote-network-join h3{font-size:15px;margin:0 0 8px}
+#remoteAccessPanel td small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+#remoteAccessPanel #remoteError{color:var(--danger)}
+
+#remoteJoinForm{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px;margin:16px 0}#remoteJoinForm label{display:grid;gap:6px;margin:0}#remoteJoinForm small{font-size:12px;color:var(--muted)}#remoteJoinForm input{width:100%;min-width:0;font-size:16px}#remoteJoinForm button{min-height:42px}@media(max-width:540px){#remoteJoinForm{grid-template-columns:1fr}#remoteJoinForm button{width:100%}}

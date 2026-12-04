@@ -1945,6 +1945,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     const role = normalizedAdminRole(row.role);
     const group = adminEndpointGroup(pathname);
     if(pathname==='/api/admin/system/remote-access')return FULL_ACCESS_ROLES.has(role);
+    if(/^\/api\/admin\/machines\/\d+\/rates$/.test(pathname)&&method!=='GET')return FULL_ACCESS_ROLES.has(role);
     if (pathname === '/api/admin/me') return method === 'GET';
     if (role === 'seller' || role === 'collector') return false;
     if (group === 'users') return FULL_ACCESS_ROLES.has(role);
@@ -2919,7 +2920,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       });
       if(pathname==='/api/admin/system/remote-access'){
         if(method==='GET')return json(res,200,await remoteAccess.status());
-        if(method==='POST'){const body=await readBody(req);try{const job=await remoteAccess.request(body.action,body.member_id);await event('warning','system.remote_access_requested','Remote administration configuration requested',{action:body.action,member_id:body.member_id||'',username:currentAdmin.username}).catch(()=>{});return json(res,202,job);}catch(error){return json(res,error.status||503,{error:error.status?error.message:'Remote setup service is not ready.'});}}
+        if(method==='POST'){const body=await readBody(req);try{const job=await remoteAccess.request(body.action,body.member_id,body.network_id);await event('warning','system.remote_access_requested','Remote administration configuration requested',{action:body.action,member_id:body.member_id||'',network_id:body.network_id||'',username:currentAdmin.username}).catch(()=>{});return json(res,202,job);}catch(error){return json(res,error.status||503,{error:error.status?error.message:'Remote setup service is not ready.'});}}
       }
       if (method === 'GET' && pathname === '/api/admin/capacity') return json(res, 200, await capacitySnapshot());
       if (pathname === '/api/admin/system/updates' && method === 'GET') return json(res, 200, await systemUpdates.status());
@@ -3442,7 +3443,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         });
         return json(res, 200, (await machineRows()).find(item => item.id === id));
       }
-      if (method === 'GET' && pathname === '/api/admin/rates') return json(res, 200, await ratesFor(zoneId, null, true));
+      if(method==='GET'&&pathname==='/api/admin/rates')return json(res,200,url.searchParams.get('catalog')==='1'?await db.prepare('SELECT id,name,price_centavos,duration_seconds,rate_limit,pausable,sort_order,expiry_seconds,pause_limit,points,is_default,enabled FROM rates WHERE zone_id=? OR zone_id IS NULL ORDER BY sort_order,price_centavos').all(zoneId):await ratesFor(zoneId,null,true));
       if (method === 'POST' && pathname === '/api/admin/rates') {
         const body = await readBody(req);
         const price = int(body.price_centavos, 0, 1, 1000000);
@@ -3530,6 +3531,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           error: 'Machine not found'
         });
         const ids = [...new Set((Array.isArray(body.rate_ids) ? body.rate_ids : []).map(Number).filter(Number.isInteger))];
+        if(ids.length){const found=await db.prepare(`SELECT COUNT(*) total FROM rates WHERE id IN (${ids.map(()=>'?').join(',')}) AND enabled=1`).get(...ids);if(Number(found.total)!==ids.length)return json(res,400,{error:'One or more selected rates are unavailable or disabled.'});}
         await db.exec('BEGIN IMMEDIATE');
         try {
           await db.prepare('DELETE FROM machine_rates WHERE machine_id=?').run(machineId);

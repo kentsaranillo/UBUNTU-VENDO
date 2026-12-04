@@ -596,6 +596,15 @@ test('complete Debian-native vendo flow', async () => {
   result = await request('/api/admin/rates/apply-all', { method: 'PUT', headers: auth, body: JSON.stringify({ rate_ids: selectedRates }) }); assert.ok(result.body.machine_count >= 1);
   result = await request(`/api/admin/machines/${machineId}/rates`, { method: 'PUT', headers: auth, body: JSON.stringify({ rate_ids: selectedRates }) }); assert.equal(result.body.length, 2);
   result = await request('/api/public/context'); assert.equal(result.body.machine_rates[machineId].length, 2);
+  result=await request('/api/admin/rates',{method:'POST',headers:auth,body:JSON.stringify({name:'Station-only selection',price_centavos:700,duration_seconds:7200,is_default:false,enabled:true})});assert.equal(result.response.status,200);
+  result=await request('/api/admin/rates?catalog=1',{headers:auth});const stationPackage=result.body.find(r=>r.name==='Station-only selection');assert.ok(stationPackage);assert.equal(Number(stationPackage.is_default),0);
+  result=await request('/api/admin/rates',{headers:auth});assert.equal(result.body.some(r=>r.id===stationPackage.id),false);
+  result=await request(`/api/admin/machines/${machineId}/rates`,{method:'PUT',headers:auth,body:JSON.stringify({rate_ids:[stationPackage.id]})});assert.equal(result.response.status,200);assert.equal(result.body[0].price_centavos,700);
+  result=await request('/api/admin/rates',{method:'POST',headers:auth,body:JSON.stringify({...stationPackage,price_centavos:800})});assert.equal(result.response.status,200);
+  result=await request(`/api/admin/machines/${machineId}/rates`,{headers:auth});assert.equal(result.body[0].price_centavos,800);
+  result=await request(`/api/admin/machines/${machineId}/rates`,{method:'PUT',headers:auth,body:JSON.stringify({rate_ids:[999999999]})});assert.equal(result.response.status,400);
+  result=await request(`/api/admin/machines/${machineId}/rates`,{headers:auth});assert.equal(result.body[0].id,stationPackage.id);
+  await request(`/api/admin/machines/${machineId}/rates`,{method:'PUT',headers:auth,body:JSON.stringify({rate_ids:selectedRates})});
   result = await request('/api/admin/sessions', { headers: auth }); const live = result.body.find(item => item.mac === CLIENT); assert.ok(live);
   result = await request(`/api/admin/sessions/${live.id}/actions`, { method: 'POST', headers: auth, body: JSON.stringify({ action: 'auto_pause' }) }); assert.equal(result.response.status, 200); assert.equal(result.body.status, 'paused'); assert.equal(result.body.auto_reconnect, true);
   result = await request('/api/admin/sessions', { headers: auth }); assert.equal(result.body.find(item => item.id === live.id).auto_reconnect, true);

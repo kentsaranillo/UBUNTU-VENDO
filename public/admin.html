@@ -14,17 +14,17 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.10.67" defer>
+<script src="/assets/admin.js?v=0.10.68" defer>
 </script>
-<script src="/assets/remote-access.js?v=1" defer></script>
+<script src="/assets/remote-access.js?v=2" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
 <script src="/assets/admin-campaigns.js?v=3" defer></script>
 <!-- Previous asset revision markers retained for upgrade-test compatibility: style.css?v=0.8.6 admin.js?v=0.8.6 -->
 <!-- Previous portal-theme revision markers: style.css?v=0.8.33 admin.js?v=0.10.22 -->
-<link rel="stylesheet" href="/assets/modern-ui.css?v=4">
+<link rel="stylesheet" href="/assets/modern-ui.css?v=5">
 <script src="/assets/modern-ui.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/overview-compact.css?v=1">
-<link rel="stylesheet" href="/assets/admin-workspace.css?v=1">
+<link rel="stylesheet" href="/assets/admin-workspace.css?v=2">
 <script src="/assets/admin-workspace.js?v=1" defer></script>
 </head>
 <body class="admin-page">
@@ -252,6 +252,7 @@
 </section>
 <section id="ratesTab" class="tab-panel">
 <article class="panel rate-management">
+<p id="stationRateScope" class="muted" role="status"></p>
 <div class="rate-toolbar">
 <label>Station<select id="rateMachineSelect">
 <option value="">Default rates</option>
@@ -336,6 +337,7 @@
 <input name="id" type="hidden">
 <p class="eyebrow">RATE & BANDWIDTH</p>
 <h2 id="rateModalTitle">Add WiFi rate</h2>
+<p id="ratePackageScope" class="muted"></p><p id="rateFormError" role="alert"></p>
 <label>Package name<input name="name" required maxlength="80" placeholder="PHP 5 / 3 hours">
 </label>
 <label>Price (PHP)<input name="price" type="number" min="1" step="1" required>
@@ -1127,6 +1129,8 @@
 <dl class="network-detail-grid"><div><dt>Server Node ID</dt><dd id="remoteNode">Loading…</dd></div><div><dt>Network ID</dt><dd id="remoteNetwork">Not configured</dd></div><div><dt>Status</dt><dd id="remoteState" role="status">Checking…</dd></div></dl>
 <p id="remoteJob" role="status"></p><p id="remoteError" role="alert"></p><p><a id="remoteAdminLink" target="_blank" rel="noopener" hidden></a></p><code id="remoteSsh"></code>
 <p>Install ZeroTier on your phone or PC, join the Network ID above, then authorize its Node ID below. Remote access permits this server’s admin page and SSH; it does not route customer or WAN traffic.</p>
+<section class="remote-network-join" aria-labelledby="joinRemoteTitle"><h3 id="joinRemoteTitle">Join another ZeroTier network</h3><p class="muted">Use a Network ID from any ZeroTier account. Its owner must authorize the Server Node ID shown above. No account password or API key is needed.</p><form id="remoteJoinForm" class="remote-join-form" novalidate><label><span>Network ID <span aria-hidden="true">*</span></span><small id="remoteJoinHint">16 hexadecimal characters from the network owner.</small><input id="remoteJoinNetwork" type="text" inputmode="text" name="network_id" pattern="[a-fA-F0-9]{16}" placeholder="Example: 0123456789abcdef" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="remoteJoinHint remoteError" required></label><button id="remoteJoinButton" type="submit" class="button primary compact">Join network</button></form><p class="muted">Access is limited to this server. Use a private IPv4 subnet that does not overlap local networks. WAN routes, customer routing and DNS remain unchanged.</p><div class="table-wrap"><table><thead><tr><th>Network</th><th>Status</th><th>Server IP / admin</th><th>Action</th></tr></thead><tbody id="remoteNetworks"><tr><td colspan="4">Loading joined networks…</td></tr></tbody></table></div></section>
+<h3>Automatic network members</h3>
 <div class="table-wrap"><table><thead><tr><th>Device Node ID</th><th>Assigned IP</th><th>Access</th><th>Action</th></tr></thead><tbody id="remoteMembers"></tbody></table></div>
 </article>
   <article id="systemUpdatesPanel" class="panel section-gap">

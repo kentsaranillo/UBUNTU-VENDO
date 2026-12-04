@@ -33,7 +33,7 @@ sudo bash install-vendo.sh --check \
   --management-cidr 192.168.1.0/24
 ```
 
-Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.5.20` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
+Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.5.21` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
 
 An existing VendoOS installation is refused **before any package, application or network changes**. For an installed system, use the release deployment workflow below; do not rerun the fresh installer.
 
@@ -185,9 +185,15 @@ HTTP installations do not advertise DHCP option 114: RFC 8908 requires an HTTPS 
 
 Each theme loads one fingerprinted stylesheet and one compatible script. Run `npm run build:portal` after editing portal JavaScript or CSS and commit `public/portal-dist/`. The Lite stylesheet is approximately 7.6 KiB gzipped. The script uses XHR when fetch is unavailable and memory storage when browsers block local/session storage. Dialog keyboard focus, inline voucher errors, readable input text and visible focus indicators support captive webviews and assistive technology. Current Chromium, Firefox and WebKit are covered by automated checks; unsupported historical browsers are not guaranteed.
 
+## Station rates
+
+In **Vendo Stations**, use the **Rates** tag icon on a station to open its current package selections. Select packages and save station rates. Package edits are shared across stations using that package; create a new non-default package and assign it to one station for a different price or duration. Only Owner/Admin can change rates.
+
 ## ZeroTier remote administration
 
 Open **System > Remote access** as Owner/Admin and select **Automatic setup**. VendoOS installs ZeroTier if missing, creates a private self-hosted network, joins the server and displays its Network ID and remote admin address. No pre-existing Network ID or Central account is needed. Install ZeroTier on a trusted phone/PC, join the displayed ID, then authorize its Node ID in this panel. Revoke access in the same table.
+
+To join a network owned by another ZeroTier account, enter its 16-character Network ID under **Join another ZeroTier network**. The owner authorizes the displayed Server Node ID in their controller/Central account. Joined networks show their authorization status and admin addresses; **Leave** removes an external membership while the automatic management network is protected. Multiple memberships are supported. Only non-conflicting private IPv4 addresses are applied; imported managed routes, default routes and DNS are disabled. This feature joins ZeroTier networks, not OpenVPN or WireGuard accounts. See the [ZeroTier CLI documentation](https://docs.zerotier.com/cli/).
 
 Remote access permits SSH (22) and the admin HTTP service (3080), plus diagnostic ICMP. It does not route into customer LANs or alter WAN default routes/DNS. HTTP admin traffic travels inside the encrypted ZeroTier tunnel. Setup and refresh run in a fixed root service; the web process cannot read ZeroTier's API token. A path unit processes requests and a timer refreshes status and restores remote firewall rules after reloads. Both start on boot.
 

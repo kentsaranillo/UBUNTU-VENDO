@@ -132,3 +132,9 @@ body.admin-page .modal{padding:max(20px,env(safe-area-inset-top,0px)) max(20px,e
 
 .admin-page .station-table tbody tr:hover td{background:transparent}
 .admin-page #stationsTab>.section-gap{margin-top:0}
+
+.admin-page #stationRateScope{font-size:12px;margin:0 0 12px;line-height:1.5}
+.admin-page #rateFormError{color:var(--danger)}
+.admin-page #rateFormError:empty{display:none}
+.admin-page #stationsBody .station-actions{gap:6px}
+@media(max-width:360px){.admin-page #stationsBody .station-actions{gap:4px}.admin-page #stationsBody .station-icon-button{width:36px;min-width:36px;height:36px;min-height:36px}}

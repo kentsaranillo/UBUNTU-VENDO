@@ -37,4 +37,28 @@ class RemoteTest(unittest.TestCase):
   with patch.object(r,'run',return_value=''):r.firewall('ztabcdefgh')
   rules=(self.state/'firewall.nft').read_text();self.assertIn('tcp dport { 22, 3080 } accept',rules);self.assertIn('iifname "ztabcdefgh" drop',rules);self.assertIn('oifname "ztabcdefgh" drop',rules)
   with self.assertRaises(ValueError):r.firewall('evil";flush ruleset')
+ def test_external_join_does_not_import_routes_or_dns(self):
+  with patch.object(r,'run'),patch.object(r,'transport'),patch.object(r,'api') as api:
+   r.join_network(' ABCDEF0123456789 ')
+  api.assert_called_once_with('/network/abcdef0123456789',{'allowManaged':False,'allowDefault':False,'allowGlobal':False,'allowDNS':False})
+  self.assertIn('abcdef0123456789',r.joined_state())
+ def test_primary_network_cannot_be_left_or_reconfigured_as_external(self):
+  (self.state/'network.json').write_text(json.dumps({'id':'0123456789abcdef'}))
+  with self.assertRaisesRegex(ValueError,'automatic'):r.leave_network('0123456789abcdef')
+  with patch.object(r,'run'),patch.object(r,'transport'),patch.object(r,'api') as api:r.join_network('0123456789abcdef')
+  api.assert_not_called()
+ def test_external_addresses_reject_local_overlap_public_and_default_subnets(self):
+  network={'portDeviceName':'ztabcdefgh','assignedAddresses':['172.29.10.1/24','fd00::1/64']}
+  with patch.object(r,'run',return_value='[{"dst":"default"},{"dst":"172.16.20.0/24","dev":"wan2"},{"dst":"10.0.0.0/8","dev":"customer"}]'):
+   self.assertEqual(r.safe_addresses(network),['172.29.10.1/24'])
+   for address in ['10.200.0.1/24','172.16.20.9/24','8.8.8.8/24','172.29.10.1/0']:
+    network['assignedAddresses']=[address]
+    with self.assertRaises(ValueError):r.safe_addresses(network)
+ def test_revoked_network_loses_previously_applied_addresses(self):
+  record={'addresses':['172.29.10.1/24']}
+  with patch.object(r,'run') as run:addresses,error=r.external_network({'status':'ACCESS_DENIED','portDeviceName':'ztabcdefgh'},record)
+  run.assert_called_once_with(['ip','address','del','172.29.10.1/24','dev','ztabcdefgh']);self.assertEqual(addresses,[]);self.assertIsNone(error)
+ def test_multiple_networks_share_the_server_only_firewall(self):
+  with patch.object(r,'run',return_value=''):r.firewall(['ztabcdefgh','ztijklmnop'])
+  rules=(self.state/'firewall.nft').read_text();self.assertIn('iifname { "ztabcdefgh", "ztijklmnop" } drop',rules);self.assertIn('oifname { "ztabcdefgh", "ztijklmnop" } drop',rules)
 if __name__=='__main__':unittest.main()

@@ -13,9 +13,9 @@ def write(file,value,private=False):
     with open(tmp,'w') as stream:json.dump(value,stream);stream.flush();os.fsync(stream.fileno())
     os.chmod(tmp,0o600 if private else 0o640)
     os.chown(tmp,0,0 if private else grp.getgrnam('vendo').gr_gid);os.replace(tmp,file)
-def api(route,data=None):
+def api(route,data=None,method=None):
     token=(ZT/'authtoken.secret').read_text().strip()
-    request=urllib.request.Request('http://127.0.0.1:9993'+route,data=json.dumps(data).encode() if data is not None else None,headers={'X-ZT1-AUTH':token,'Content-Type':'application/json'})
+    request=urllib.request.Request('http://127.0.0.1:9993'+route,data=json.dumps(data).encode() if data is not None else None,headers={'X-ZT1-AUTH':token,'Content-Type':'application/json'},method=method)
     with urllib.request.urlopen(request,timeout=8) as result:return json.load(result)
 def state():
     try:return json.loads((STATE/'network.json').read_text())
@@ -27,20 +27,26 @@ def subnet():
         candidate=ipaddress.ip_network(f'172.30.{i}.0/24')
         if not any(candidate.overlaps(other) for other in existing):return candidate
     raise ValueError('No unused remote-management subnet was found.')
-def firewall(device):
-    if not re.fullmatch(r'zt[a-z0-9]{4,13}',device):raise ValueError('Invalid ZeroTier interface.')
+def firewall(devices):
+    devices=[devices] if isinstance(devices,str) else sorted(set(devices))
+    if any(not re.fullmatch(r'zt[a-z0-9]{4,13}',d) for d in devices):raise ValueError('Invalid ZeroTier interface.')
+    if not devices:
+        try:run(['nft','delete','table','inet','vendo_remote_access'])
+        except subprocess.CalledProcessError:pass
+        return
+    selector='"'+devices[0]+'"' if len(devices)==1 else '{ '+', '.join('"'+d+'"' for d in devices)+' }'
     content=f'''add table inet vendo_remote_access
 delete table inet vendo_remote_access
 table inet vendo_remote_access {{
  chain input {{ type filter hook input priority -5; policy accept;
-  iifname "{device}" ct state established,related accept
-  iifname "{device}" meta l4proto {{ icmp, ipv6-icmp }} accept
-  iifname "{device}" tcp dport {{ 22, 3080 }} accept
-  iifname "{device}" drop
+  iifname {selector} ct state established,related accept
+  iifname {selector} meta l4proto {{ icmp, ipv6-icmp }} accept
+  iifname {selector} tcp dport {{ 22, 3080 }} accept
+  iifname {selector} drop
  }}
  chain forward {{ type filter hook forward priority -5; policy accept;
-  iifname "{device}" drop
-  oifname "{device}" drop
+  iifname {selector} drop
+  oifname {selector} drop
  }}
 }}
 '''
@@ -50,6 +56,7 @@ table inet vendo_remote_access {{
         except subprocess.CalledProcessError:pass
     file.write_text(content);os.chmod(file,0o600)
     run(['nft','-c','-f',str(file)]);run(['nft','-f',str(file)])
+
 def transport():
     # Ignore customer VLANs instead of binding hundreds of sockets. Never bind
     # a DHCP WAN address: both uplinks remain available after lease changes.
@@ -88,7 +95,7 @@ def setup():
     api('/controller/network/'+saved['id']+'/member/'+node,{'authorized':True,'ipAssignments':[saved['server_ip']],'noAutoAssignIps':True})
     for _ in range(15):
         current=api('/network/'+saved['id'])
-        if current.get('portDeviceName'):firewall(current['portDeviceName']);break
+        if current.get('portDeviceName'):break
         time.sleep(1)
     return saved
 def member(action,node):
@@ -98,24 +105,88 @@ def member(action,node):
     if node==saved['node']:raise ValueError('The server member cannot be revoked or edited here.')
     api('/controller/network/'+saved['id']+'/member/'+node)
     api('/controller/network/'+saved['id']+'/member/'+node,{'authorized':action=='authorize'})
+def joined_state():
+    try:return json.loads((STATE/'joined-networks.json').read_text())
+    except FileNotFoundError:return {}
+
+def network_id(value):
+    value=str(value).strip().lower()
+    if not re.fullmatch('[a-f0-9]{16}',value) or value=='0000000000000000':raise ValueError('Network ID must contain 16 hexadecimal characters.')
+    return value
+
+def join_network(value):
+    nid=network_id(value)
+    run(['bash','/opt/debian-vendoos/deploy/debian/install-zerotier.sh']);transport()
+    saved=state()
+    if saved and nid==saved['id']:return
+    # Never import another account's default, DNS or managed routes.
+    api('/network/'+nid,{'allowManaged':False,'allowDefault':False,'allowGlobal':False,'allowDNS':False})
+    joined=joined_state();joined.setdefault(nid,{'addresses':[]});write(STATE/'joined-networks.json',joined,True)
+
+def leave_network(value):
+    nid=network_id(value);saved=state()
+    if saved and nid==saved['id']:raise ValueError('The automatic management network cannot be left here.')
+    api('/network/'+nid,method='DELETE')
+    joined=joined_state();joined.pop(nid,None);write(STATE/'joined-networks.json',joined,True)
+
+def safe_addresses(current):
+    device=current.get('portDeviceName','')
+    if not re.fullmatch(r'zt[a-z0-9]{4,13}',device):raise ValueError('ZeroTier interface is not ready.')
+    routes=json.loads(run(['ip','-j','-4','route','show','table','all']))
+    existing=[ipaddress.ip_network(row['dst'],strict=False) for row in routes if row.get('dst') and row['dst']!='default' and row.get('dev')!=device]
+    permitted=[ipaddress.ip_network(n) for n in ['10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','100.64.0.0/10']]
+    addresses=[]
+    for value in current.get('assignedAddresses',[]):
+        interface=ipaddress.ip_interface(value)
+        if interface.version!=4:continue
+        if not 8<=interface.network.prefixlen<=30 or not any(interface.network.subnet_of(n) for n in permitted):raise ValueError('Use a private IPv4 subnet with a prefix from /8 to /30 for remote management.')
+        if any(interface.network.overlaps(route) for route in existing):raise ValueError('Network address range overlaps a local network. Ask its owner to choose a different IPv4 subnet.')
+        addresses.append(str(interface))
+    return sorted(set(addresses))
+
+def external_network(current,record):
+    device=current.get('portDeviceName','');desired=[];error=None
+    if current.get('status')=='OK':
+        try:desired=safe_addresses(current)
+        except ValueError as problem:error=str(problem)
+    if re.fullmatch(r'zt[a-z0-9]{4,13}',device):
+        for address in record.get('addresses',[]):
+            if address not in desired:
+                try:run(['ip','address','del',address,'dev',device])
+                except subprocess.CalledProcessError:pass
+        if desired:
+            run(['ip','link','set','dev',device,'up'])
+            for address in desired:run(['ip','address','replace',address,'dev',device])
+    record['addresses']=desired
+    return desired,error
+
 def refresh():
-    result={'installed':(ZT/'authtoken.secret').exists(),'configured':False,'updated_at':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())}
+    result={'installed':(ZT/'authtoken.secret').exists(),'configured':False,'networks':[],'updated_at':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())}
     if result['installed']:
         info=api('/status');result.update(node_id=info['address'],online=info.get('online',False),version=info.get('version'),relay=bool(info.get('tcpFallbackActive')))
-        saved=state()
+        saved=state();joined=joined_state();networks=api('/network');devices=[n['portDeviceName'] for n in networks if n.get('portDeviceName')];firewall(devices)
+        for current in networks:
+            nid=current.get('id') or current.get('nwid');owned=bool(saved and nid==saved['id']);addresses=current.get('assignedAddresses',[]);error=None
+            if nid in joined and not owned:addresses,error=external_network(current,joined[nid])
+            ips=[str(ipaddress.ip_interface(a).ip) for a in addresses if ipaddress.ip_interface(a).version==4]
+            result['networks'].append({'id':nid,'name':current.get('name') or '', 'status':current.get('status'),'addresses':addresses,'admin_urls':['http://'+ip+':3080/admin' for ip in ips],'automatic':owned,'managed_here':nid in joined,'error':error})
+        if joined:write(STATE/'joined-networks.json',joined,True)
         if saved:
-            current=api('/network/'+saved['id']);ids=api('/controller/network/'+saved['id']+'/member');members=[]
+            current=next((n for n in networks if (n.get('id') or n.get('nwid'))==saved['id']),{})
+            ids=api('/controller/network/'+saved['id']+'/member');members=[]
             for node in list(ids)[:256]:
                 value=api('/controller/network/'+saved['id']+'/member/'+node)
                 members.append({'id':node,'authorized':bool(value.get('authorized')),'addresses':value.get('ipAssignments',[]),'server':node==saved['node']})
-            if current.get('portDeviceName'):firewall(current['portDeviceName'])
-            result.update(configured=True,network_id=saved['id'],subnet=saved['subnet'],server_ip=saved['server_ip'],status=current.get('status'),addresses=current.get('assignedAddresses',[]),device=current.get('portDeviceName'),members=members,admin_url='http://'+saved['server_ip']+':3080/admin')
+            result.update(configured=True,network_id=saved['id'],subnet=saved['subnet'],server_ip=saved['server_ip'],status=current.get('status','NOT_JOINED'),addresses=current.get('assignedAddresses',[]),device=current.get('portDeviceName'),members=members,admin_url='http://'+saved['server_ip']+':3080/admin')
     write(STATE/'status.json',result)
+
 def process_job(job):
     write(STATE/'active-request.json',job,True)
-    write(STATE/'job.json',{'id':job['id'],'phase':'running','message':'Configuring ZeroTier remote accessâ€¦'})
+    write(STATE/'job.json',{'id':job['id'],'phase':'running','message':'Configuring ZeroTier remote access...'})
     try:
         if job.get('action')=='setup':setup()
+        elif job.get('action')=='join':join_network(job.get('network_id',''))
+        elif job.get('action')=='leave':leave_network(job.get('network_id',''))
         elif job.get('action') in ('authorize','revoke'):member(job['action'],job.get('member_id',''))
         else:raise ValueError('Unsupported action.')
         refresh();write(STATE/'job.json',{'id':job['id'],'phase':'complete','message':'Remote access configuration saved.'})
