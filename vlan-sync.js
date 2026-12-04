@@ -30,6 +30,7 @@ async function main() {
     recursive: true
   });
   let previous = '';
+  let lastCustomerCheck=0,customerPolicy='';
   let previousInterfaceSignature = '';
   let lastInterfaceReconcileAt = 0;
   function run(file, args, ignore = false) {
@@ -171,6 +172,7 @@ async function main() {
         const main = await db.prepare('SELECT * FROM zones WHERE managed=0 AND enabled=1 ORDER BY id LIMIT 1').get();
         const customer = config.network_mode === 'bridge' && config.network_bridge_if ? config.network_bridge_if : config.network_customer_if;
         const wans = configuredWans(config);
+        const policyKey=JSON.stringify([customer,main?.gateway,main?.subnet]);if(customer&&main&&(policyKey!==customerPolicy||Date.now()-lastCustomerCheck>30000)){require('./tools/customer-network').reconcileCustomer({fs,run,name:customer,gateway:main.gateway,prefix:Number(main.subnet.split('/')[1]),wans});customerPolicy=policyKey;lastCustomerCheck=Date.now();}
         const customerInterfaces = new Set(customer ? [customer] : []);
         const interfaceSignature = JSON.stringify({
           zones: all.map(zone => [zone.id, zone.enabled, zone.parent_if, zone.vlan_id, zone.gateway, zone.subnet, zone.netmask]),
