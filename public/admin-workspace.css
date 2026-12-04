@@ -1,4 +1,4 @@
-/* Operational admin surfaces only. No selectors target Network or the portal preview. */
+/* Admin module styles, including Network. Customer portal previews are excluded. */
 .workspace-module{--workspace-edge:#304055;--workspace-fill:#111d2b;--workspace-soft:#162537}
 .workspace-module .workspace-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 12px;border:1px solid var(--workspace-edge);border-radius:10px;background:var(--workspace-fill);overflow:hidden}
 .workspace-module .workspace-summary>div{min-width:0;padding:12px 16px;border-right:1px solid var(--workspace-edge)}
@@ -90,3 +90,123 @@
 #remoteAccessPanel #remoteError{color:var(--danger)}
 
 #remoteJoinForm{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px;margin:16px 0}#remoteJoinForm label{display:grid;gap:6px;margin:0}#remoteJoinForm small{font-size:12px;color:var(--muted)}#remoteJoinForm input{width:100%;min-width:0;font-size:16px}#remoteJoinForm button{min-height:42px}@media(max-width:540px){#remoteJoinForm{grid-template-columns:1fr}#remoteJoinForm button{width:100%}}
+/* Compact operations layout. Primary actions and live warnings stay visible. */
+.admin-page:has(.workspace-module.active) .admin-main{padding:1rem .75rem 2rem;max-width:1800px}
+.admin-page:has(.workspace-module.active) .admin-header{gap:.625rem;margin-bottom:.625rem;padding-bottom:.625rem}
+.admin-page:has(.workspace-module.active) .admin-header h1{font-size:1.25rem;margin:0}
+.admin-page:has(.workspace-module.active) .admin-header>.eyebrow,.admin-page:has(.workspace-module.active) .admin-header>div>.eyebrow{display:none}
+.admin-page:has(.workspace-module.active) .header-actions{margin-top:.5rem;gap:.5rem;flex-wrap:wrap}
+.workspace-module .workspace-summary{margin-bottom:.625rem}
+.workspace-module .workspace-summary>div{padding:.625rem .75rem}
+.workspace-module .workspace-summary small{font-size:.6875rem;min-height:0;margin-bottom:.125rem}
+.workspace-module .workspace-summary strong{font-size:1.125rem}
+.workspace-module:not(#overviewTab) .panel:not(#portalEditorPreview *){padding:.75rem;border-radius:.5rem}
+.workspace-module .panel-head,.workspace-module .panel-header{margin-bottom:.625rem;gap:.5rem}
+.workspace-module .panel-head .eyebrow,.workspace-module .panel-header .eyebrow{display:none}
+.workspace-module .panel-head h2,.workspace-module .panel-header h3{font-size:.9375rem;margin:0}
+.workspace-module .section-gap,.workspace-module .section-gap-small{margin-top:.625rem}
+.workspace-module .form-panel{gap:.625rem}
+.workspace-module .form-panel>h2{margin-bottom:.375rem;font-size:1rem}
+.workspace-module .filter-bar,.workspace-module .rate-toolbar{padding:.625rem;gap:.5rem;margin-bottom:.625rem}
+.workspace-module .table-tools{margin:.5rem 0;gap:.5rem}
+.workspace-module .form-row{gap:.625rem}
+.workspace-module>.module-subnav{padding:.25rem;gap:.25rem;margin-bottom:.625rem;flex-wrap:nowrap}
+.workspace-module>.module-subnav .module-tab{min-height:2.75rem;padding:.5rem .625rem;font-size:.75rem}
+.workspace-module :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea):not(#portalEditorPreview *){min-height:2.75rem;font-size:1rem;padding:.5rem .625rem}
+.workspace-module :is(.button,.mini-button,.station-icon-button,.session-icon-button):not(#portalEditorPreview *){min-height:2.75rem}
+.workspace-module :is(.workspace-icon-only,.station-icon-button,.session-icon-button){width:2.75rem;min-width:2.75rem;padding:0}
+.workspace-module .table-actions{gap:.5rem}
+.workspace-module .station-actions{flex-wrap:wrap;gap:.5rem}
+.workspace-module:not(#stationsTab) .table-wrap{max-height:62dvh}
+.workspace-module:not(#stationsTab) .table-wrap th{font-size:.6875rem;padding:.5rem .625rem}
+.workspace-module:not(#stationsTab) .table-wrap td{padding:.5rem .625rem;font-size:.75rem;line-height:1.4}
+.workspace-module :is(.health-item,.activity-item,.sale-item){padding:.625rem .75rem;gap:.625rem;border-radius:.375rem}
+.workspace-module :is(.health-list,.activity-list){gap:.375rem}
+.workspace-module .portal-theme-option{padding:.625rem;gap:.625rem;min-height:3.5rem}
+.workspace-module .portal-theme-option .theme-option-copy small{display:none}
+.workspace-module .portal-theme-option .theme-thumbnail{width:2.25rem;height:2rem;flex-shrink:0}
+.workspace-module .portal-theme-option .theme-option-copy strong{font-size:.75rem}
+.workspace-module .portal-theme-option:focus-within{outline:2px solid var(--brand);outline-offset:2px}
+.workspace-module .power-summary>div,.workspace-module .update-versions>div,.workspace-module .ota-summary>div{padding:.625rem .75rem}
+.workspace-module .workspace-help-source{display:none!important}
+.workspace-module .workspace-heading-with-help{display:flex;gap:.5rem;align-items:center}
+.workspace-module .workspace-help-button{display:inline-flex;align-items:center;justify-content:center;gap:.375rem;width:fit-content;min-width:2.75rem;min-height:2.75rem;padding:.375rem .625rem;font-size:.75rem;border:1px solid var(--workspace-edge);border-radius:.375rem;background:#142235;color:#b9cadc;cursor:pointer;vertical-align:middle}
+.workspace-module .workspace-help-icon{padding:0;flex:none}
+.workspace-module .workspace-help-button:hover{color:var(--brand);border-color:var(--brand)}
+.workspace-guide{margin:.5rem 0;color:var(--muted);font-size:.75rem}
+.workspace-guide>summary{cursor:pointer;min-height:2.75rem;align-content:center}
+.workspace-guide .role-guide{margin:.375rem 0}
+.workspace-action-hint{position:fixed;z-index:10000;max-width:min(20rem,calc(100vw - 1rem));padding:.5rem .625rem;border:1px solid #4c647e;border-radius:.375rem;background:#22364b;color:#f2f7fc;font-size:.8125rem;line-height:1.4;box-shadow:0 4px 12px #0004;pointer-events:none;overflow-wrap:anywhere}
+.workspace-action-hint[hidden]{display:none}
+.workspace-help-dialog{width:min(30rem,calc(100vw - 1.5rem));max-height:80dvh;overflow:auto;padding:1rem;border:1px solid #425a73;border-radius:.625rem;background:#121f2f;color:#e8f0fa;font:inherit;line-height:1.7}
+.workspace-help-dialog::backdrop{background:#060b14b3}
+.workspace-help-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.75rem}
+.workspace-help-heading h2{margin:0;font-size:1rem}
+.workspace-help-heading button{width:2.75rem;min-height:2.75rem;border:1px solid #425a73;border-radius:.375rem;background:#1c3046;color:#fff;font-size:1.25rem;cursor:pointer}
+#workspaceHelpBody{font-size:.875rem;overflow-wrap:anywhere}#workspaceHelpBody code{white-space:normal}
+#networkTab.workspace-module .network-overview-stats{gap:.5rem;margin:.625rem 0}
+#networkTab.workspace-module .network-overview-stats>div{padding:.625rem .75rem;border-radius:.375rem}
+#networkTab.workspace-module .network-overview-layout{gap:.625rem;margin:.625rem 0}
+#networkTab.workspace-module .network-overview-block{padding:.75rem;border-radius:.5rem}
+#networkTab.workspace-module .network-block-head{margin-bottom:.625rem}
+#networkTab.workspace-module .network-block-head h3{font-size:.875rem}
+#networkTab.workspace-module .network-detail-grid{gap:.375rem}
+#networkTab.workspace-module .network-health-item{padding:.5rem}
+#networkTab.workspace-module .network-quick-actions{gap:.5rem;margin-top:.625rem}
+#networkTab.workspace-module .network-task-button{padding:.625rem;min-height:3.25rem;border-radius:.375rem;gap:.5rem}
+#networkTab.workspace-module .network-task-button small{display:none}
+#networkTab.workspace-module .network-task-button strong{font-size:.8125rem}
+#networkTab.workspace-module .sqm-runtime{padding:.75rem;margin:.5rem 0}
+#networkTab.workspace-module .sqm-runtime-stats{gap:.5rem}
+#networkTab.workspace-module .sqm-runtime-stats>div{padding:.625rem}
+#networkTab.workspace-module .optimization-summary{gap:.5rem;margin:.5rem 0}
+#networkTab.workspace-module .interface-description-edit.workspace-icon-only{display:inline-flex;vertical-align:middle}
+@media(min-width:768px){
+ .admin-page:has(.workspace-module.active) .admin-main{padding:1rem 1.125rem 2rem}
+ .admin-page:has(.workspace-module.active) .admin-header h1{font-size:1.375rem}
+ .admin-page:has(.workspace-module.active) .header-actions{margin-top:0}
+ .workspace-module:not(#overviewTab) .panel:not(#portalEditorPreview *){padding:.875rem}
+ .workspace-module .workspace-summary>div{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.625rem .875rem}
+ .workspace-module .workspace-summary small{margin:0}
+ .workspace-module :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea):not(#portalEditorPreview *){min-height:2.25rem;font-size:.8125rem;padding:.375rem .625rem}
+ .workspace-module :is(.button,.mini-button):not(#portalEditorPreview *){min-height:2.125rem;font-size:.75rem}
+ .workspace-module :is(.workspace-icon-only,.station-icon-button,.session-icon-button){width:2.125rem;min-width:2.125rem;min-height:2.125rem}
+ .workspace-module>.module-subnav .module-tab{min-height:2.125rem;padding:.375rem .625rem}
+ .workspace-module .workspace-help-button{min-width:2rem;min-height:2rem}
+ .workspace-guide>summary{min-height:2rem}
+ .workspace-module .portal-theme-options{gap:.5rem}
+ #networkTab.workspace-module .network-task-icon{width:2rem;height:2rem;font-size:1rem}
+}
+@media(pointer:coarse){.workspace-module :is(.button,.mini-button,.workspace-icon-only,.station-icon-button,.session-icon-button,.module-tab,.workspace-help-button):not(#portalEditorPreview *){min-height:2.75rem}.workspace-module :is(.workspace-icon-only,.station-icon-button,.session-icon-button){min-width:2.75rem}.workspace-module :is(input:not([type="checkbox"]):not([type="radio"]),select):not(#portalEditorPreview *){min-height:2.75rem;font-size:1rem}}
+.workspace-action-hint{box-sizing:border-box}
+.workspace-module .workspace-action{position:relative}
+#networkTab.workspace-module .network-command-center{gap:.625rem}
+#networkTab.workspace-module .network-stat{min-height:5rem;gap:.125rem;background:#142235;border-color:var(--workspace-edge);border-radius:.375rem}
+#networkTab.workspace-module .network-stat>span{font-size:.625rem;letter-spacing:.025em}
+#networkTab.workspace-module .network-stat>strong{font-size:1.125rem}
+#networkTab.workspace-module .network-stat>small{font-size:.6875rem;line-height:1.4}
+#networkTab.workspace-module .network-overview-block{background:#111d2b;border-color:var(--workspace-edge)}
+#networkTab.workspace-module .network-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
+#networkTab.workspace-module .network-detail-grid>div{padding:.5rem .375rem}
+#networkTab.workspace-module .network-detail-grid dt{font-size:.6875rem;font-weight:500}
+#networkTab.workspace-module .network-detail-grid dd{font-size:.8125rem;font-weight:600}
+#networkTab.workspace-module .network-health-list{gap:.125rem}
+#networkTab.workspace-module .network-health-item{min-height:2.75rem;gap:.5rem;padding:.375rem .25rem}
+#networkTab.workspace-module .network-health-item strong{font-size:.75rem}
+#networkTab.workspace-module .network-health-item small{font-size:.6875rem}
+#networkTab.workspace-module .network-block-head>.muted{font-size:.6875rem}
+#networkTab.workspace-module .network-quick-actions{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
+#networkTab.workspace-module .network-task-button{grid-template-columns:1.75rem minmax(0,1fr);padding:.5rem;background:#142235}
+#networkTab.workspace-module .network-task-icon{width:1.75rem;height:1.75rem;border-radius:.375rem;background:#1d4a40;color:#7be5c4}
+@media(min-width:768px){#networkTab.workspace-module .network-health-list{grid-template-columns:repeat(2,minmax(0,1fr))}#networkTab.workspace-module .network-quick-actions{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){
+ #ratesTab.workspace-module .rate-actions{display:flex;flex-wrap:wrap}
+ #ratesTab.workspace-module .rate-actions .workspace-icon-only{width:2.75rem!important;flex:0 0 2.75rem}
+ #ratesTab.workspace-module .rate-actions .button:not(.workspace-icon-only){width:auto;flex:1}
+ #ratesTab.workspace-module .rate-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin-bottom:.5rem;padding:.375rem;background:#142235;border-radius:.5rem}
+ #ratesTab.workspace-module .rate-table td{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;gap:.25rem;width:auto;min-width:0;border:0;border-bottom:1px solid #293a4e;padding:.5rem}
+ #ratesTab.workspace-module .rate-table td::before{font-size:.625rem;font-weight:500;letter-spacing:.025em}
+ #ratesTab.workspace-module .rate-table td[colspan]{grid-column:1/-1}
+ #ratesTab.workspace-module .rate-table .rate-select-cell{min-height:1.5rem}
+ #ratesTab.workspace-module .rate-table td:last-child{justify-content:center}
+}

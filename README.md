@@ -1,5 +1,9 @@
 # Debian VendoOS
 
+## Compact admin console
+
+All eleven admin modules, including Network, use compact headers, tables and consistent action icons. Hover or focus an icon for its hint. Help buttons open explanations without leaving the form; Escape closes help. Mobile controls retain 44px touch targets, and lengthy tables scroll within their panels. Customer portal designs remain independent of these admin styles.
+
 ## WAN sources
 
 Use **Network → WAN & Failover → Add WAN source** for DHCP, static IPv4 or PPPoE, with an optional VLAN tag. See [WAN source setup](docs/WAN-SOURCES.md).
@@ -33,7 +37,7 @@ sudo bash install-vendo.sh --check \
   --management-cidr 192.168.1.0/24
 ```
 
-Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.5.21` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
+Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.5.22` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
 
 An existing VendoOS installation is refused **before any package, application or network changes**. For an installed system, use the release deployment workflow below; do not rerun the fresh installer.
 
