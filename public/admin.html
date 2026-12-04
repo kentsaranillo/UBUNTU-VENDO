@@ -608,6 +608,10 @@
       <div id="networkHealthList" class="network-health-list" role="list"></div>
     </section>
   </div>
+  <section class="section-gap" aria-labelledby="networkVlanHealthHeading">
+    <div class="network-block-head"><h3 id="networkVlanHealthHeading">VLAN &amp; DHCP health</h3><button id="checkVlans" type="button" class="mini-button" title="Check VLAN interfaces and DHCP" aria-label="Check VLAN interfaces and DHCP">Check VLANs</button></div>
+    <div id="vlanHealthSummary" class="vlan-health-summary" aria-live="polite"><p class="muted">Checking VLAN interfaces, gateways and DHCP…</p></div>
+  </section>
   <nav class="network-quick-actions" aria-label="Common network tasks">
     <button type="button" class="network-task-button" data-network-section="interfaces"><span class="network-task-icon" aria-hidden="true">↔</span><span><strong>Interfaces</strong><small>IP, gateway, DNS &amp; PPPoE</small></span></button>
     <button type="button" class="network-task-button" data-network-section="multiwan"><span class="network-task-icon" aria-hidden="true">⇄</span><span><strong>WAN &amp; failover</strong><small>Balance and monitor uplinks</small></span></button>
@@ -862,9 +866,8 @@
 <p class="eyebrow">CUSTOMER NETWORKS</p>
 <h2>Managed VLANs <span id="vlanTableCount" class="badge neutral">0</span></h2>
 </div>
-<div class="table-actions"><button id="openCustomerVlanCreate" type="button" class="mini-button" title="Create customer VLAN" aria-label="Create customer VLAN">＋</button><button id="checkVlans" type="button" class="mini-button" title="Check VLAN interfaces and DHCP" aria-label="Check VLAN interfaces and DHCP">↻</button></div>
+<div class="table-actions"><button id="openCustomerVlanCreate" type="button" class="mini-button" title="Create customer VLAN" aria-label="Create customer VLAN">＋</button></div>
 </div>
-<div id="vlanHealthSummary" class="vlan-health-summary" aria-live="polite"><p class="muted">Checking VLAN interfaces, gateways and DHCP…</p></div>
 <div class="filter-bar"><label>Find VLAN<input id="vlanTableSearch" type="search" placeholder="VLAN, interface, network or name"></label><label>Rows<select id="vlanTablePageSize"><option value="25">25</option><option value="50">50</option><option value="100">100</option><option value="500">500</option></select></label></div>
 <p class="muted" id="vlanClientCountHint">Active = valid paid or bypass authorization. Inactive = known clients without current authorization, including paused, expired and blocked clients. These counts do not prove a device is online.</p>
 <div class="table-wrap vlan-table-wrap"><table><thead><tr><th>VLAN / name</th><th>Interface</th><th>Network</th><th>Gateway</th><th>Active clients</th><th>Inactive clients</th><th>State</th><th>Manage</th></tr></thead><tbody id="zoneList"></tbody></table></div>
