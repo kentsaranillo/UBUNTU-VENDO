@@ -1,0 +1,3 @@
+'use strict';
+function customerIpv6Rules(names){const interfaces=[...new Set(names)].sort();if(interfaces.some(n=>!/^[A-Za-z0-9_.:-]{1,15}$/.test(n)))throw Error('Invalid customer interface');return 'add table inet vendo_customer_ipv6\ndelete table inet vendo_customer_ipv6\ntable inet vendo_customer_ipv6 {\n set customers { type ifname;'+(interfaces.length?' elements = { '+interfaces.map(n=>JSON.stringify(n)).join(', ')+' };':'')+' }\n chain forward { type filter hook forward priority -10; policy accept; iifname @customers meta nfproto ipv6 counter drop; oifname @customers meta nfproto ipv6 counter drop; }\n chain input { type filter hook input priority -10; policy accept; iifname @customers meta nfproto ipv6 counter drop; }\n}\n';}
+module.exports={customerIpv6Rules};

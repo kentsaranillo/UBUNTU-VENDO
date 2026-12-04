@@ -1,0 +1,4 @@
+'use strict';
+// Fixed systemd entry point: shares the configuration lock with all reconcilers.
+const path=require('node:path'),{execFileSync}=require('node:child_process'),{PostgresDatabase}=require('../postgres-db'),{lock}=require('./network-changes');
+(async()=>{const script={firewall:'apply-firewall.sh',baseline:'setup-network.sh'}[process.argv[2]];if(!script)throw Error('Unsupported network task');const db=new PostgresDatabase();let release;try{for(let i=0;i<120;i++){release=await lock(db);if(release)break;await new Promise(r=>setTimeout(r,500));}if(!release)throw Error('Network coordinator is busy; no rules changed');execFileSync('/bin/sh',[path.join(__dirname,'../deploy/debian',script)],{stdio:'inherit',timeout:60000});}finally{if(release)await release();await db.close();}})().catch(error=>{console.error('Network apply failed:',error.code||error.message);process.exitCode=1});

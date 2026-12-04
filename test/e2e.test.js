@@ -63,7 +63,7 @@ test.before(async () => {
   const port = await freePort(); base = `http://127.0.0.1:${port}`;
   child = spawn(process.env.NODE_BINARY||process.execPath, [path.join(ROOT, 'server.js')], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: tempDir, DB_FILE: path.join(tempDir, 'test.db'), BACKUP_DIR: path.join(tempDir, 'backups'), ADMIN_PASSWORD: PASSWORD, PROVISION_KEY, ALLOW_TEST_MAC: '1', DISABLE_SYSTEM_POWER: '1', COIN_LEASE_SECONDS: '5', PORTAL_URL: `${base}/` },
+    env: { ...process.env, NETWORK_SAFE_APPLY:'0', PORT: String(port), HOST: '127.0.0.1', DATA_DIR: tempDir, DB_FILE: path.join(tempDir, 'test.db'), BACKUP_DIR: path.join(tempDir, 'backups'), ADMIN_PASSWORD: PASSWORD, PROVISION_KEY, ALLOW_TEST_MAC: '1', DISABLE_SYSTEM_POWER: '1', COIN_LEASE_SECONDS: '5', PORTAL_URL: `${base}/` },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   child.stdout.on('data', chunk => { output += chunk; }); child.stderr.on('data', chunk => { output += chunk; });
@@ -113,7 +113,7 @@ test('network administration is organized into focused accessible sections', () 
   const html = fs.readFileSync(path.join(ROOT, 'public', 'admin.html'), 'utf8');
   const client = fs.readFileSync(path.join(ROOT, 'public', 'admin.js'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'public', 'style.css'), 'utf8');
-  for (const label of ['Overview', 'Interfaces', 'WAN & Failover', 'Traffic Routing', 'QoS & Speed', 'Customers', 'Customer VLANs', 'Advanced Setup']) assert.match(client, new RegExp(`label:'${label}'`));
+  for (const label of ['Health', 'WAN', 'Customers', 'Diagnostics', 'Changes']) assert.match(client, new RegExp(`label:'${label}'`));
   for (const id of ['networkOverviewPanel', 'networkOverviewStats', 'networkDetailGrid', 'networkHealthList']) assert.match(html, new RegExp(`id="${id}"`));
   for (const section of ['interfaces', 'multiwan', 'bandwidth', 'vlans']) assert.match(html, new RegExp(`data-network-section="${section}"`));
   assert.match(html, /id="interfaceLinksPanel"/);

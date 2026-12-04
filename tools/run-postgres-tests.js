@@ -5,7 +5,7 @@ if(!process.env.TEST_DATABASE_URL){console.error('Set TEST_DATABASE_URL to a ded
 const env={...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL};
 delete env.TEST_API_ONLY;delete env.TEST_STATIC_ONLY;delete env.TEST_PG_RUNTIME;
 const node=env.NODE_BINARY||process.execPath;
-for(const file of ['voucher-print.test.js','portal-assets.test.js','remote-access.test.js','wan-sources.test.js','sticky-wan.test.js','system-updates.test.js','module-navigation.test.js','interface-telemetry.test.js','installer.test.js','postgres-recovery.test.js','coin-updates.test.js','coin-mobile.test.js','e2e.test.js','staff-portals.test.js','postgres-import.test.js','postgres-network.test.js','postgres-reads.test.js','postgres-finance.test.js','postgres-finance.test.js']){
+for(const file of ['network-api.test.js','network-insights.test.js','network-changes.test.js','voucher-print.test.js','portal-assets.test.js','remote-access.test.js','wan-sources.test.js','sticky-wan.test.js','system-updates.test.js','module-navigation.test.js','interface-telemetry.test.js','installer.test.js','postgres-recovery.test.js','coin-updates.test.js','coin-mobile.test.js','e2e.test.js','staff-portals.test.js','postgres-import.test.js','postgres-network.test.js','postgres-reads.test.js','postgres-finance.test.js','postgres-finance.test.js']){
   const runtime=file==='postgres-finance.test.js'&&env.FINANCE_ALREADY_TESTED==='1';
   const childEnv={...env,...(runtime?{TEST_PG_RUNTIME:'1'}:{})};
   const result=spawnSync(node,[path.join(__dirname,'../test',file)],{env:childEnv,stdio:'inherit'});

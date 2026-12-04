@@ -60,4 +60,7 @@ for unit in vendo-network.service vendo-firewall.service debian-vendoos.service 
   fi
 done
 
+# The network rollback monitor must survive unattended service failures.
+if [ -f /etc/systemd/system/vendo-network-monitor.service ]; then ensure_started vendo-network-monitor.service; fi
+
 exit "$failed"

@@ -1,0 +1,37 @@
+# Network operations and recovery
+
+Network uses five task groups: **Health**, **WAN**, **Customers**, **Diagnostics**, and **Changes**. WAN and Customers contain focused secondary views, including advanced roles, QoS, VLAN enrollment and customer speed settings.
+
+## Safe configuration changes
+
+WAN source, Multi-WAN, PBR, interface/SQM settings, VLAN edits and VLAN enrollment use a shared PostgreSQL advisory lock with the WAN, VLAN, access and fixed firewall/baseline apply workers. A configuration snapshot is persisted before a write. Other configuration edits are rejected while confirmation or rollback is pending.
+
+The browser shows a redacted before/after preview. After saving, all three reconciliation workers must acknowledge the same revision without an apply error. The operator then has the remainder of 120 seconds to verify management **and customer** connectivity and confirm the change. Worker acknowledgements verify successful application; they do not prove a customer can browse. If confirmation is absent, the independent monitor restores the saved settings and VLAN configuration. Rollback is shown complete only after workers acknowledge its new revision. PostgreSQL persistence allows recovery after a controller restart or reboot, provided the database and recovery service are available.
+
+The snapshot includes network settings, protected WAN credentials and VLAN configuration. HTTP history redacts passwords, secrets and PPPoE usernames. It does not rewind sales, balances, paid-access time, existing per-customer speed changes or station records/assignments. Newly created VLANs are archived rather than deleted during rollback, preserving references and history. Review station assignments after rolling back enrollment. Individual customer actions remain separate from network configuration recovery.
+
+**Changes** lists the actor, time, state and field differences. Restoring a completed configuration requires a fresh conflict scan, a current comparison preview, a working recovery monitor and a new confirmation window. The application updater refuses to run while a network change is pending.
+
+## Background observations
+
+`vendo-network-monitor.service` writes a cached snapshot in `/run/debian-vendoos/network-insights.json` approximately every five seconds. PostgreSQL receives a small recovery heartbeat each cycle and a durable quality snapshot approximately once a minute; connection rows stay in the runtime cache to limit database/WAL churn. DNS probes run approximately every 30 seconds. The GUI reads the cache; refresh does not launch network probes. Stale data is labeled and safe changes are refused when the recovery heartbeat is older than 45 seconds.
+
+WAN quality retains up to one hour of observations and 50 outage records per WAN. Recent ICMP samples supply packet loss, mean latency and mean consecutive-sample RTT variation (jitter). ICMP filtering is indistinguishable from loss: it can mark quality degraded but does not independently decide WAN failover. The existing HTTPS/DNS WAN health checks retain their routing behavior. Monitoring continues when balancing is disabled.
+
+DNS diagnostics query `example.com` using standard UDP and TCP port 53 against `8.8.8.8` and `1.1.1.1`, the resolvers currently advertised by VendoOS DHCP. Probes bind to the WAN's current IPv4 address and follow DHCP changes. These are server-originated checks, not simulated customer/VLAN path tests. Failure of these checks can expose a port-53 problem that DNS-over-HTTPS monitoring misses.
+
+Connection tracking requires the `conntrack` package. The monitor reads a bounded sample of at most 5,000 IPv4 connections, never flushing them. The API returns at most 1,000 sampled entries to a browser, which filters that subset and displays up to 100 rows. Customer diagnosis can inspect the full server sample. Kernel total/capacity and sampled high-source counts are separate; sampled counts are not exact per-customer totals. Owned connection marks identify pinned WANs; unmarked and PBR-marked traffic is labeled rather than guessed.
+
+Customer diagnosis combines DHCP lease, current or expired access record, VLAN, station name, speed limit, sampled WAN connections and the latest matching recorded warning. It does not modify paid access.
+
+## Maintenance and policy
+
+Drain mode stops assigning **new** marked connections to an ISP while keeping its healthy existing marks and route table. A second healthy non-draining WAN is required. Resume the WAN before changing to ECMP, and reassign/disable explicit PBR policies using the WAN before draining it. Draining does not bond uplinks, migrate established TCP sessions, or guarantee uninterrupted sessions if the ISP actually fails.
+
+Customer interfaces and managed VLANs have IPv6 disabled and an IPv6 input/forward drop policy, protecting against access-control bypass while balancing and paid access remain IPv4-only. WAN and ZeroTier IPv6 settings are not changed. VendoOS does not enable packet flow offload; the normal accounting and shaping paths remain active. Firewall reloads replace owned chains atomically and preserve the existing paid MAC and accounting sets, including counters.
+
+## Deployment and verification
+
+Fresh installs include `conntrack` and enable the monitor. Existing installations must install the new `vendo-network-monitor.service`, updated `vendo-network.service`/`vendo-firewall.service` units and reload systemd on the first upgrade from a version without these units. Later GitHub updates manage these files and restart the monitor. Recovery checks also restart it if missing.
+
+Tests use a separate PostgreSQL database/schema and mocked browser requests. Network namespace validation checks firewall syntax and counter preservation without changing live routing. Live verification should use a configuration difference with no routing effect, confirm worker acknowledgements, and verify confirmation/rollback before attempting disruptive IP changes remotely.

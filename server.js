@@ -69,8 +69,11 @@ async function main() {
   });
   const db = new PostgresDatabase();
   await db.initialize();
+  const networkChanges=require('./tools/network-changes');await networkChanges.initialize(db);const networkCoordinator=networkChanges.createChanges(db);
+  const networkOps=require('./tools/network-api').createNetworkApi({db,json,readBody,leases:readDhcpLeases,sessions:activeUsers,systemSnapshot,settingsMap,coordinator:networkCoordinator});
   const remoteAccess=require('./tools/remote-access').createRemoteAccess();
   const systemUpdates = require('./system-updates').createSystemUpdates({
+    activeNetwork:async()=>Boolean(await networkChanges.current(db)),
     activeCoins: async () => Number((await db.prepare("SELECT count(*) total FROM coin_sessions WHERE status='open' AND lease_expires_at>?").get(nowIso())).total) > 0
   });
   const finance = require('./postgres-finance').createPostgresFinance(db, {
@@ -752,6 +755,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     res.end(body);
   }
   function readBody(req, limit = 64 * 1024) {
+    if(req.networkBody!==undefined)return Promise.resolve(req.networkBody);
     return new Promise((resolve, reject) => {
       let data = '';
       req.on('data', chunk => {
@@ -2915,6 +2919,14 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           role: normalizedAdminRole(currentAdmin.role)
         });
       }
+      if(currentAdmin&&!['GET','HEAD'].includes(method)&&!networkChanges.critical(method,pathname)&&(pathname.startsWith('/api/admin/network/')||/^\/api\/admin\/zones\/\d+\/stations$/.test(pathname))&&!pathname.endsWith('/preflight')&&!pathname.endsWith('/actions')&&await networkChanges.current(db))return json(res,409,{error:'Confirm or roll back the pending network change before making another network edit.'});
+      if(currentAdmin&&networkChanges.critical(method,pathname)&&process.env.NETWORK_SAFE_APPLY!=='0'){
+        if(await db.prepare("SELECT 1 FROM coin_sessions WHERE status='open' AND lease_expires_at>? LIMIT 1").get(nowIso()))return json(res,409,{error:'Coin insertion is active. Finish it before changing the network.'});
+        const body=method==='DELETE'?{}:await readBody(req);req.networkBody=body;
+        const check=await networkOps.preflight(pathname,body,method);if(!check.valid)return json(res,409,{error:'Network conflict detected. No configuration was changed.',conflicts:check.introduced});
+        req.networkChange=await networkCoordinator.begin(currentAdmin.username,pathname);res.setHeader('x-network-change-id',req.networkChange.id);
+      }
+      if(currentAdmin&&await networkOps.handle(req,res,method,pathname,url,currentAdmin))return;
       if (method === 'GET' && pathname === '/api/admin/me') return json(res, 200, {
         user: adminRoleProfile(currentAdmin)
       });
@@ -3947,7 +3959,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         try {
           wans = JSON.parse(settings.multi_wan_config || '[]');
         } catch {}
-        const available = new Map(wans.filter(item => item && item.enabled !== false).map(item => [cleanText(item.interface, 30), item]));
+        let draining=[];try{draining=JSON.parse(settings.network_wan_draining||'[]');}catch{}
+        const available = new Map(wans.filter(item => item && item.enabled !== false&&!draining.includes(item.interface)).map(item => [cleanText(item.interface, 30), item]));
         const input = Array.isArray(body.policies) ? body.policies.slice(0, 32) : [],
           policies = [],
           priorities = new Set();
@@ -4056,6 +4069,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         const enabled = Boolean(body.enabled);
         const mode = body.mode === undefined ? ((await db.prepare("SELECT value FROM settings WHERE key='multi_wan_mode'").get())?.value || 'sticky') : body.mode;
         if (!['sticky','pcc','device','ecmp','failover'].includes(mode)) return json(res, 400, {error: 'Choose a supported multi-WAN balancing mode'});
+        if(mode==='ecmp'){let draining=[];try{draining=JSON.parse((await settingsMap()).network_wan_draining||'[]');}catch{}if(draining.length)return json(res,409,{error:'Resume drained WANs before switching to ECMP.'});}
         if (enabled && !wans.some(item => item.enabled)) return json(res, 400, {
           error: 'Add and enable at least one WAN before enabling Multi-WAN'
         });
@@ -4635,7 +4649,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       if (!res.headersSent) json(res, error.status || 500, {
         error: error.status ? error.message : 'Internal server error'
       });else res.end();
-    });
+    }).finally(async()=>{if(req.networkChange)try{await networkCoordinator.finish(req.networkChange,res.statusCode<400);}catch(error){console.error('Network change persistence failed',error.code||error.message);}});
   });
   server.keepAliveTimeout = 65000;
   server.headersTimeout = 66000;

@@ -58,6 +58,7 @@ function createSystemUpdates(options = {}) {
       const checked = await check();
       if (commit !== checked.commit) throw failure('GitHub changed. Check for updates again.');
       if (state.current.commit === commit) throw failure('This commit is already installed.');
+      if(options.activeNetwork&&await options.activeNetwork())throw failure('Confirm or roll back the pending network change before updating.');
       if (await options.activeCoins()) throw failure('Coin insertion is active. Wait until it finishes, then update.');
       const id = randomBytes(16).toString('hex');
       const temporary = path.join(requests, id + '.tmp');

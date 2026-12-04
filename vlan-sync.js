@@ -25,6 +25,7 @@ async function main() {
   const CLIENT_DNS = '8.8.8.8,1.1.1.1';
   const db = new PostgresDatabase();
   await db.initialize();
+  const netChanges=require('./tools/network-changes');await netChanges.initialize(db);
   fs.mkdirSync(RUN_DIR, {
     recursive: true
   });
@@ -160,8 +161,9 @@ async function main() {
   }
   async function sync() {
     if (syncBusy) return;
-    syncBusy = true;
+    syncBusy = true;let release,revision,syncError=null;
     try {
+      release=await netChanges.lock(db);if(!release)return;revision=await netChanges.revision(db);
       try {
         const config = await settings();
         const all = await db.prepare('SELECT * FROM zones WHERE managed=1 ORDER BY id').all();
@@ -197,6 +199,9 @@ async function main() {
         } else {
           for (const zone of active) customerInterfaces.add(interfaceName(zone));
         }
+        for(const name of customerInterfaces){if(!/^[A-Za-z0-9_.:-]{1,15}$/.test(name))throw Error('Invalid customer interface');const file='/proc/sys/net/ipv6/conf/'+name+'/disable_ipv6';if(fs.existsSync(file)&&fs.readFileSync(file,'utf8').trim()!=='1')fs.writeFileSync(file,'1');}
+        const ipv6Rules=require('./tools/network-policy').customerIpv6Rules([...customerInterfaces]);
+        const ipv6File=path.join(RUN_DIR,'customer-ipv6.nft');if(!fs.existsSync(ipv6File)||fs.readFileSync(ipv6File,'utf8')!==ipv6Rules||!run('/usr/sbin/nft',['list','table','inet','vendo_customer_ipv6'],true)){fs.writeFileSync(ipv6File,ipv6Rules,{mode:0o600});run('/usr/sbin/nft',['-c','-f',ipv6File]);run('/usr/sbin/nft',['-f',ipv6File]);}
         syncNftSet('customer_interfaces', customerInterfaces);
         syncNftSet('wan_interfaces', new Set(wans));
         const signature = JSON.stringify({
@@ -262,6 +267,7 @@ async function main() {
         }
       } catch (error) {
         console.error(`Network sync failed: ${error.message}`);
+        syncError=error.message;
         writeCakeStatus({
           enabled: false,
           state: 'failed',
@@ -271,6 +277,7 @@ async function main() {
         });
       }
     } finally {
+      if(release){try{let status={};try{status=JSON.parse(fs.readFileSync(CAKE_STATUS_FILE,'utf8'));}catch{}await netChanges.report(db,'vlan',revision,syncError||(status.state==='failed'?status.error:null));}finally{await release();}}
       syncBusy = false;
     }
   }

@@ -25,7 +25,7 @@ REQUESTS = Path('/run/debian-vendoos/update-requests')
 PROCESSING = Path('/run/debian-vendoos/update-processing')
 UNITS = Path('/etc/systemd/system')
 SERVICES = ['debian-vendoos', 'vendo-access-sync', 'vendo-vlan-sync', 'vendo-multiwan']
-UNIT_FILES = [name + '.service' for name in SERVICES] + ['vendo-update.service', 'vendo-update.path', 'vendo-remote.service', 'vendo-remote.path', 'vendo-remote.timer']
+UNIT_FILES = [name + '.service' for name in SERVICES] + ['vendo-update.service', 'vendo-update.path', 'vendo-remote.service', 'vendo-remote.path', 'vendo-remote.timer', 'vendo-network-monitor.service', 'vendo-network.service', 'vendo-firewall.service']
 ALLOWED = {'install.sh', 'server.js', 'system-updates.js', 'postgres-db.js', 'postgres-network.js',
            'postgres-reads.js', 'postgres-schema.js', 'postgres-finance.js', 'postgres-store.js',
            'coin-updates.js', 'interface-telemetry.js', 'package.json', 'package-lock.json',
@@ -154,6 +154,13 @@ def active_coins(env):
     return int(result.strip()) > 0
 
 
+def active_network_change(env):
+    exists=run(['psql','-XAt','-v','ON_ERROR_STOP=1','-c',"SELECT to_regclass('public.network_changes') IS NOT NULL"],env=env)
+    if exists.strip()!='t':return False
+    result=run(['psql','-XAt','-v','ON_ERROR_STOP=1','-c',"SELECT count(*) FROM network_changes WHERE state IN ('saving','applying','awaiting_confirmation','rolling_back','rollback_failed')"],env=env)
+    return int(result.strip())>0
+
+
 def clear_pause(job):
     pause = Path(job['pause'])
     if pause.exists() and pause.read_text() == job['id']:
@@ -176,6 +183,8 @@ def healthy(port):
 
 def rollback(job):
     report(job, 'rolling_back', 90, 'Restoring the previous application after an interrupted or failed update.')
+    if subprocess.run(['systemctl','is-active','--quiet','vendo-network-monitor.service']).returncode == 0:
+        run(['systemctl','stop','vendo-network-monitor.service'])
     run(['systemctl', 'stop'] + SERVICES)
     if job.get('changed'):
         run(['rsync', '-a', '--delete', '--exclude=data', '--exclude=backups', '--exclude=firmware', str(Path(job['backup']) / 'source') + '/', str(APP) + '/'], timeout=180)
@@ -186,6 +195,8 @@ def rollback(job):
     run(['systemctl', 'daemon-reload'])
     run(['systemctl', 'start'] + SERVICES)
     healthy(job['port'])
+    if (APP/'tools/network-monitor.js').exists() and (UNITS/'vendo-network-monitor.service').exists():
+        run(['systemctl','start','vendo-network-monitor.service'])
     clear_pause(job)
     if job.get('recovery_timer'):
         run(['systemctl', 'start', 'vendo-recovery.timer'])
@@ -202,6 +213,8 @@ def perform(job):
             raise ValueError('GitHub main changed. Check for updates again.')
         config, env = configuration()
         job.update(pause=str(Path(config.get('DATA_DIR', '/var/lib/debian-vendoos')) / 'postgres-cutover.pause'), port=int(config.get('PORT', '3080')))
+        if active_network_change(env):
+            raise ValueError('Confirm or roll back the pending network change before updating.')
         if active_coins(env):
             raise ValueError('Coin insertion is active. Try updating after it finishes.')
         with tempfile.TemporaryDirectory(prefix='vendo-update-') as temporary:
@@ -215,7 +228,7 @@ def perform(job):
             if not re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][\w.-]+)?', package.get('version', '')):
                 raise ValueError('Release version is invalid.')
             report(job, 'validating', 25, 'Checking application syntax and preparing production dependencies.')
-            for source in list(stage.glob('*.js')) + list((stage / 'public').glob('*.js')):
+            for source in list(stage.glob('*.js')) + list((stage / 'public').glob('*.js')) + list((stage / 'tools').glob('*.js')):
                 run(['/usr/local/bin/node', '--check', str(source)])
             run(['npm', 'ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--cache=' + str(temp / 'npm-cache')], cwd=stage, timeout=300)
             for source in (stage / 'deploy').rglob('*.sh'):
@@ -235,6 +248,8 @@ def perform(job):
             for unit in UNIT_FILES:
                 if (UNITS / unit).exists():
                     shutil.copy2(UNITS / unit, backup / 'units' / unit)
+            if active_network_change(env):
+                raise ValueError('Network changes became active. Finish them before updating.')
             if active_coins(env):
                 raise ValueError('Coin insertion became active. No application files were changed.')
             if Path(job['pause']).exists():
@@ -245,6 +260,8 @@ def perform(job):
             run(['systemctl', 'stop', 'vendo-recovery.timer', 'vendo-recovery.service'])
             with open(job['pause'], 'x') as pause:
                 pause.write(job['id'])
+            if subprocess.run(['systemctl','is-active','--quiet','vendo-network-monitor.service']).returncode == 0:
+                run(['systemctl','stop','vendo-network-monitor.service'])
             run(['systemctl', 'stop'] + SERVICES)
             if active_coins(env):
                 raise ValueError('Coin insertion started before maintenance. Update cancelled.')
@@ -265,6 +282,7 @@ def perform(job):
             run(['systemctl', 'start'] + SERVICES)
             report(job, 'verifying', 85, 'Waiting for controller and network services to become healthy.')
             healthy(job['port'])
+            run(['systemctl','enable','--now','vendo-network-monitor.service'])
             clear_pause(job)
             if job.get('recovery_timer'):
                 run(['systemctl', 'start', 'vendo-recovery.timer'])

@@ -24,6 +24,7 @@ async function main() {
   const DRY_RUN = process.env.NFT_DRY_RUN === '1';
   const db = new PostgresDatabase();
   await db.initialize();
+  const netChanges=require('./tools/network-changes');await netChanges.initialize(db);
   let previousNft = '';
   let previousLimits = '';
   let previousInterfaces = new Set();
@@ -156,8 +157,9 @@ async function main() {
   }
   async function sync() {
     if (syncBusy) return;
-    syncBusy = true;
+    syncBusy = true;let release,revision,syncError=null;
     try {
+      release=await netChanges.lock(db);if(!release)return;revision=await netChanges.revision(db);
       try {
         const batch = await nftBatch();
         if (batch !== previousNft) {
@@ -172,12 +174,14 @@ async function main() {
         try {
           await syncAccounting();
         } catch (error) {
-          console.error(`Traffic accounting failed: ${error.message}`);
+          console.error(`Traffic accounting failed: ${error.message}`);syncError=error.message;
         }
       } catch (error) {
         console.error(`Access sync failed: ${error.message}`);
+        syncError=error.message;
       }
     } finally {
+      if(release){try{await netChanges.report(db,'access',revision,syncError);}finally{await release();}}
       syncBusy = false;
     }
   }

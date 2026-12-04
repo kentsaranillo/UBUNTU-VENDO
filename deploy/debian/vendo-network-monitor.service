@@ -1,0 +1,25 @@
+[Unit]
+StartLimitIntervalSec=0
+Description=VendoOS network recovery and cached diagnostics
+After=postgresql.service debian-vendoos.service
+Requires=postgresql.service
+[Service]
+Type=simple
+User=root
+Group=vendo
+WorkingDirectory=/opt/debian-vendoos
+EnvironmentFile=/etc/debian-vendoos/vendo.env
+ExecStart=/usr/local/bin/node /opt/debian-vendoos/tools/network-monitor.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+RuntimeDirectory=debian-vendoos
+RuntimeDirectoryPreserve=yes
+ReadWritePaths=/run/debian-vendoos
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+[Install]
+WantedBy=multi-user.target

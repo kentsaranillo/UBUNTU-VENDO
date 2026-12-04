@@ -1,0 +1,42 @@
+#networkTab .network-view-hidden{display:none!important}
+#networkTab #interfacePanel{display:none}
+#networkTab #interfacePanel:has(>.panel:not(.module-section-hidden):not(.network-view-hidden)){display:grid;grid-template-columns:1fr}
+#networkTab #interfacePanel>.panel{grid-column:1/-1}
+#networkTab .network-subviews{display:flex;gap:.375rem;overflow-x:auto;margin:0 0 .625rem;padding:.25rem;border-bottom:1px solid var(--line)}
+#networkTab .network-subviews button{flex:none;min-height:2.75rem;padding:.375rem .75rem;color:var(--muted);border:1px solid transparent;border-radius:.375rem;background:transparent;font:inherit;font-size:.8125rem;cursor:pointer}
+#networkTab .network-subviews button.active{color:var(--brand);background:#17382f;border-color:#2a5e4c}
+#networkTab .network-pending{display:flex;gap:.75rem;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:.75rem;margin-bottom:.75rem;border:1px solid #e6b653;border-radius:.5rem;background:#332c19;color:#ffe1a1}
+#networkTab .network-pending[hidden]{display:none}
+#networkTab .network-pending p{margin:.25rem 0 0;font-size:.8125rem}
+#networkTab .network-policy-strip{display:grid;grid-template-columns:1fr;gap:.5rem;margin:.625rem 0}
+#networkTab .network-policy-strip>span{display:grid;gap:.25rem;padding:.625rem;border:1px solid var(--line);border-radius:.375rem;color:var(--muted);font-size:.75rem;background:#142235}
+#networkTab .network-policy-strip strong{color:var(--ink);font-size:.8125rem}
+#networkTab .network-finding{padding:.625rem;border-left:3px solid #e6b653;background:#30291c;font-size:.8125rem;overflow-wrap:anywhere}
+#networkTab .network-finding.error{border-color:var(--danger);background:#33232e}
+#networkTab .network-muted{color:var(--muted);font-size:.8125rem;margin:.5rem 0}
+#networkTab :is(.network-quality-details,.network-connections){margin:.75rem 0}
+#networkTab :is(.network-quality-details,.network-connections)>summary{min-height:2.75rem;align-content:center;cursor:pointer;font-size:.875rem;font-weight:600}
+#networkTab #networkQualityHistory{display:grid;grid-template-columns:1fr;gap:.625rem;margin-top:.625rem}
+#networkTab .network-quality-card{min-width:0;border:1px solid var(--line);border-radius:.5rem;padding:.75rem;background:#142235}
+#networkTab .network-quality-heading{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+#networkTab .network-quality-numbers{display:flex;flex-wrap:wrap;gap:1rem;margin:.625rem 0;font-size:.75rem;color:var(--muted)}
+#networkTab .network-quality-numbers b{display:block;font-size:1rem;color:var(--ink);font-variant-numeric:tabular-nums}
+#networkTab .network-quality-timeline{display:flex;gap:2px;height:1.5rem;overflow:hidden;margin:.625rem 0}
+#networkTab .network-quality-timeline i{display:block;flex:1;min-width:1px;border-radius:2px;background:#586474}
+#networkTab .network-quality-timeline i.online{background:#49d5ad}#networkTab .network-quality-timeline i.offline{background:var(--danger)}
+#networkTab .network-quality-card>small{display:block;font-size:.6875rem;color:var(--muted);margin-bottom:.625rem;overflow-wrap:anywhere}
+#networkTab .network-diagnosis-result:empty{display:none}
+#networkTab .network-diagnosis-result{margin:.75rem 0;padding:.75rem;border:1px solid var(--line);border-radius:.5rem;background:#142235;font-size:.8125rem}
+#networkTab .network-diagnosis-result dl{display:grid;grid-template-columns:minmax(6rem,.6fr) minmax(0,1fr);gap:.5rem}
+#networkTab .network-diagnosis-result dt{color:var(--muted)}#networkTab .network-diagnosis-result dd{margin:0;overflow-wrap:anywhere}
+#networkTab .network-change-history{display:grid;gap:.625rem}
+#networkTab .network-change-card{min-width:0;padding:.625rem;border:1px solid var(--line);border-radius:.5rem;background:#142235}
+#networkTab .network-change-card>summary{display:flex;justify-content:space-between;align-items:center;gap:.75rem;cursor:pointer;min-height:2.75rem}
+#networkTab .network-change-card summary small{display:block;font-size:.6875rem;color:var(--muted);overflow-wrap:anywhere}
+#networkTab .network-change-card .table-wrap{margin:.625rem 0}#networkTab .network-change-card table{table-layout:fixed}
+#networkTab .network-change-card td{overflow-wrap:anywhere;white-space:normal}
+.network-apply-dialog{width:min(50rem,calc(100vw - 1.5rem));max-height:85dvh;overflow:auto;border:1px solid #48617c;border-radius:.625rem;padding:1rem;background:#121f2f;color:#e8f0fa;font:inherit}
+.network-apply-dialog::backdrop{background:#060b14bf}.network-apply-dialog h2{font-size:1.125rem;margin:0 0 .75rem}.network-apply-dialog p{font-size:.875rem;line-height:1.6}
+.network-apply-dialog .table-wrap{margin:1rem 0;max-height:45dvh;overflow:auto}.network-apply-dialog table{width:100%;table-layout:fixed;border-collapse:collapse}.network-apply-dialog th,.network-apply-dialog td{padding:.5rem;overflow-wrap:anywhere;font-size:.8125rem;text-align:left;border:1px solid #344961}
+.network-apply-dialog .table-actions{display:flex;gap:.625rem;justify-content:flex-end;flex-wrap:wrap}.network-apply-dialog .button{min-height:2.75rem}
+@media(min-width:768px){#networkTab .network-policy-strip{grid-template-columns:repeat(3,minmax(0,1fr))}#networkTab #networkQualityHistory{grid-template-columns:repeat(2,minmax(0,1fr))}#networkTab .network-subviews button{min-height:2.125rem}#networkTab .network-change-card>summary{min-height:2.125rem}}

@@ -1,13 +1,16 @@
 [Unit]
+After=postgresql.service
+Requires=postgresql.service
 Description=Load the isolated VendoOS nftables rules
 After=vendo-network.service
 Requires=vendo-network.service
 Before=debian-vendoos.service vendo-access-sync.service
 
 [Service]
+EnvironmentFile=/etc/debian-vendoos/vendo.env
 Type=oneshot
-ExecStart=/opt/debian-vendoos/deploy/debian/apply-firewall.sh
-ExecReload=/opt/debian-vendoos/deploy/debian/apply-firewall.sh
+ExecStart=/usr/local/bin/node /opt/debian-vendoos/tools/network-apply.js firewall
+ExecReload=/usr/local/bin/node /opt/debian-vendoos/tools/network-apply.js firewall
 RemainAfterExit=yes
 CapabilityBoundingSet=CAP_NET_ADMIN
 

@@ -43,6 +43,7 @@ async function main() {
   const ROUTE_PROTOCOL = '186';
   const db = new PostgresDatabase();
   await db.initialize();
+  const netChanges=require('./tools/network-changes');await netChanges.initialize(db);
   fs.mkdirSync(RUN_DIR, {
     recursive: true
   });
@@ -371,7 +372,7 @@ async function main() {
         return false;
       }
     }
-    const [httpsOk, dnsOk] = cable ? await Promise.all([await fetchProbe('one.one.one.one', '1.1.1.1', '/cdn-cgi/trace'), await fetchProbe('dns.google', '8.8.8.8', '/resolve?name=example.com&type=A', true)]) : [false, false];
+    const [httpsOk, dnsOk] = cable ? await Promise.all([fetchProbe('one.one.one.one', '1.1.1.1', '/cdn-cgi/trace'), fetchProbe('dns.google', '8.8.8.8', '/resolve?name=example.com&type=A', true)]) : [false, false];
     const ok = !item.unresolved && cable && httpsOk && dnsOk;
     const diagnosis = item.unresolved ? 'gateway_pending' : item.point_to_point && !cable ? 'pppoe_disconnected' : !cable ? 'cable_disconnected' : !httpsOk && !gatewayOk ? 'gateway_unreachable' : !httpsOk ? 'internet_unavailable' : !dnsOk ? 'dns_failed' : 'online';
     const errors = {
@@ -435,8 +436,9 @@ async function main() {
   let syncing = false;
   async function sync() {
     if (syncing) return;
-    syncing = true;
+    syncing = true;let release,revision,syncError=null,applied=false;
     try {
+      release=await netChanges.lock(db);if(!release)return;revision=await netChanges.revision(db);
       const values = await settings();
       let interfaceSyncError = '';
       try {
@@ -455,18 +457,22 @@ async function main() {
       const mode = require('./tools/sticky-wan').modeFor(values);
       const sticky = enabled && mode !== 'ecmp';
       const pbrEnabled = values.pbr_enabled === '1';
-      const configured = resolveWans(configuration(values), values, run);
-      const wans = enabled || pbrEnabled ? await Promise.all(configured.map(probe)) : configured.map(item => ({
-        ...item,
-        online: false,
-        state: 'disabled'
-      }));
+      const configuredRows=configuration(values);if(!configuredRows.length&&!enabled&&!pbrEnabled&&values.network_wan_if)configuredRows.push({interface:values.network_wan_if,gateway_auto:true,weight:1,health_target:'1.1.1.1',enabled:true});
+      const configured = resolveWans(configuredRows, values, run);
+      await release();release=null;
+      const wans = await Promise.all(configured.map(probe));
+      release=await netChanges.lock(db);if(!release)return;
+      if(revision!==await netChanges.revision(db)||JSON.stringify(values)!==JSON.stringify(await settings()))return;
+      applied=true;syncError=interfaceSyncError||null;
+      let draining=[];try{draining=JSON.parse(values.network_wan_draining||'[]');}catch{}
+      wans.forEach(w=>w.draining=draining.includes(w.source_interface||w.interface));
       await syncPbr(values, wans);
-      await stickyWan.sync({enabled: sticky, active: wans.filter(item => item.online), customers: await customerInterfaces(values), mode});
+      await stickyWan.sync({enabled: sticky, active: wans.filter(item => item.online&&!item.draining), draining:wans.filter(item=>item.online&&item.draining), customers: await customerInterfaces(values), mode});
       if (!enabled) {
         applyRoute([]);
         writeStatus({
           enabled: false,
+          monitoring: true,
           mode: 'weighted-ecmp',
           active_count: 0,
           route_metric: Number(ROUTE_METRIC),
@@ -476,10 +482,11 @@ async function main() {
         });
         return;
       }
-      const active = wans.filter(item => item.online);
+      const active = wans.filter(item => item.online&&!item.draining);
       applyRoute(mode === 'failover' ? active.slice(0, 1) : active);
       writeStatus({
         enabled: true,
+        monitoring: true,
         mode: mode === 'ecmp' ? 'weighted-ecmp' : mode,
         sticky_connections: sticky,
         active_count: active.length,
@@ -490,6 +497,7 @@ async function main() {
         updated_at: new Date().toISOString()
       });
     } catch (error) {
+      syncError=error.message;applied=true;
       writeStatus({
         enabled: true,
         mode: 'weighted-ecmp',
@@ -501,6 +509,7 @@ async function main() {
       });
       console.error(`Multi-WAN sync failed: ${error.message}`);
     } finally {
+      if(release){try{if(applied){let pbr={};try{pbr=JSON.parse(fs.readFileSync(PBR_STATUS_FILE,'utf8'));}catch{}await netChanges.report(db,'wan',revision,syncError||(pbr.state==='failed'?pbr.error:null));}}finally{await release();}}
       syncing = false;
     }
   }
