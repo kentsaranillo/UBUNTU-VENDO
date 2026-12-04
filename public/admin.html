@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.10.72" defer>
+<script src="/assets/admin.js?v=0.10.73" defer>
 </script>
 <script src="/assets/remote-access.js?v=2" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
@@ -25,8 +25,9 @@
 <script src="/assets/modern-ui.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/overview-compact.css?v=1">
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=4">
-<script src="/assets/admin-workspace.js?v=4" defer></script>
-<link rel="stylesheet" href="/assets/network-ops.css?v=4"><script src="/assets/network-ops.js?v=2" defer></script><script src="/assets/network-customers.js?v=1" defer></script>
+<script src="/assets/admin-workspace.js?v=5" defer></script>
+<link rel="stylesheet" href="/assets/network-ops.css?v=4"><script src="/assets/network-ops.js?v=3" defer></script><script src="/assets/network-customers.js?v=1" defer></script>
+<link rel="stylesheet" href="/assets/network-control-center.css?v=1"><script src="/assets/network-control-center.js?v=1" defer></script>
 </head>
 <body class="admin-page">
 <section id="loginView" class="login-view"><div class="login-intro"><div class="brand-mark" aria-hidden="true">V</div><p class="eyebrow">KINGSLINK OPERATIONS</p><h2>Your network.<br>One clear view.</h2><p>Manage stations, track your network and keep daily operations moving from one place.</p><div class="login-features"><span>Live network</span><span>Vendo stations</span><span>Sales &amp; vouchers</span></div></div>
@@ -231,6 +232,7 @@
 <input id="stationSearch" class="search-input" placeholder="Search stations" aria-label="Search vendo stations">
 <button id="openCustomerVlans" type="button" class="mini-button station-icon-button" title="Manage customer VLANs" aria-label="Manage customer VLANs"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="3" width="8" height="5" rx="1"/><rect x="2" y="16" width="7" height="5" rx="1"/><rect x="15" y="16" width="7" height="5" rx="1"/><path d="M12 8v4M5.5 16v-4h13v4"/></svg></button>
 </div>
+<div id="stationHealthStrip" class="ncc-station-strip" aria-label="Station health filters"></div>
 <p id="stationSalesNotice" class="muted" role="status" aria-live="polite"></p>
 <div class="table-wrap station-table-wrap">
 <table class="station-table">
@@ -584,20 +586,27 @@
 <section id="networkPending" class="network-pending" aria-live="polite" hidden><div><strong id="networkPendingTitle">Network changes</strong><p id="networkPendingDetail"></p></div><div class="table-actions"><button type="button" id="networkConfirm" class="button primary">Confirm connection works</button><button type="button" id="networkRollback" class="button danger">Roll back now</button></div></section>
 <nav id="networkWanNav" class="network-subviews" aria-label="WAN tools"><button type="button" data-network-view="interfaces">Interfaces</button><button type="button" data-network-view="multiwan">Uplinks</button><button type="button" data-network-view="routing">Routing</button><button type="button" data-network-view="bandwidth">QoS</button><button type="button" data-network-view="setup">Advanced</button></nav>
 <nav id="networkCustomersNav" class="network-subviews" aria-label="Customer network tools"><button type="button" data-network-view="dhcp">DHCP leases</button><button type="button" data-network-view="bypass">Internet bypass</button><button type="button" data-network-view="vlans">VLANs</button><button type="button" data-network-view="speed">Speed</button></nav>
-<article id="networkInsightsHealthPanel" class="panel section-gap"><div class="panel-head"><div><h2>Reliability &amp; access policy</h2><p id="networkInsightsAge" class="muted" role="status">Waiting for background monitor…</p></div><button type="button" id="networkInsightsRefresh" class="mini-button" aria-label="Refresh cached network diagnostics">↻ Refresh</button></div><div id="networkPolicyStatus" class="network-policy-strip"></div><div id="networkConflictList"></div><details class="network-quality-details"><summary>WAN quality history &amp; outages</summary><p class="muted">Last hour of observations; loss and jitter use recent ICMP samples. A blocked ping does not by itself take an ISP offline.</p><div id="networkQualityHistory"></div></details></article>
 <article id="networkDiagnosticsPanel" class="panel"><div class="panel-head"><div><p class="eyebrow">DIAGNOSTICS</p><h2>Find a customer connection problem</h2></div></div><form id="networkDiagnosisForm" class="filter-bar"><label>Customer MAC address<input name="mac" id="networkDiagnosisMac" type="text" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off" spellcheck="false" required></label><button type="submit" class="button primary">Diagnose</button></form><div id="networkDiagnosisResult" class="network-diagnosis-result" aria-live="polite"></div><h3>Customer DNS resolvers</h3><p class="muted">Standard UDP/TCP port 53 probes to the resolvers advertised to customers. Probes originate on the server and bind to each WAN interface; they do not simulate a customer VLAN path.</p><div class="table-wrap"><table><thead><tr><th>WAN</th><th>Resolver</th><th>Transport</th><th>Result</th><th>Latency</th></tr></thead><tbody id="networkDnsResults"></tbody></table></div><details class="network-connections" open><summary>Connection tracking</summary><p id="networkConnectionCapacity" class="muted"></p><div class="filter-bar"><label>Source IP or WAN<input id="networkConnectionFilter" type="search" placeholder="Filter cached connections"></label></div><div class="table-wrap"><table><thead><tr><th>Customer IP</th><th>Destination</th><th>Protocol</th><th>State</th><th>WAN</th></tr></thead><tbody id="networkConnectionsBody"></tbody></table></div><p id="networkConnectionNote" class="muted"></p></details></article>
 <article id="networkChangesPanel" class="panel"><div class="panel-head"><div><p class="eyebrow">CONFIGURATION</p><h2>Change history</h2></div></div><p class="muted">WAN, balancing, routing, QoS and VLAN edits are serialized. Apply temporarily, wait for worker results, then confirm connectivity within 120 seconds. Unconfirmed changes restore the saved configuration. Restore actions also require confirmation.</p><div id="networkWorkerStatus" class="network-policy-strip"></div><div id="networkChangeHistory" class="network-change-history"></div></article>
 
-<article id="networkOverviewPanel" class="panel network-command-center">
+<section id="networkWanStatus" class="ncc-wan-grid" aria-label="WAN status overview"></section>
+<article id="networkOverviewPanel" class="panel network-command-center ncc-command-center">
   <div class="panel-head network-command-head">
     <div>
-      <p class="eyebrow">NETWORK COMMAND CENTER</p>
-      <h2>Internet, customers and traffic at a glance</h2>
-      <p class="muted">Check network health first, then open the task you need. Changes remain in their focused sections.</p>
+      <p class="eyebrow">NETWORK CONTROL CENTER</p>
+      <h2>Network health</h2>
+      <p class="muted">Live uplinks, customer access and infrastructure health.</p>
     </div>
     <span id="networkOverviewStatus" class="badge offline" role="status" aria-live="polite">Checking</span>
   </div>
   <div id="networkOverviewStats" class="network-overview-stats" aria-label="Network status summary"></div>
+  <section class="ncc-uplinks" aria-labelledby="nccUplinksTitle"><div class="ncc-section-head"><h3 id="nccUplinksTitle">WAN uplinks</h3><small id="nccSampleTime">Waiting for measured traffic</small></div><div id="nccWanCards" class="ncc-wan-grid"></div></section>
+  <section class="section-gap" aria-labelledby="networkVlanHealthHeading">
+    <div class="network-block-head"><h3 id="networkVlanHealthHeading">VLAN &amp; DHCP health</h3><button id="checkVlans" type="button" class="mini-button" title="Check VLAN interfaces and DHCP" aria-label="Check VLAN interfaces and DHCP">Check VLANs</button></div>
+    <div id="vlanHealthSummary" class="vlan-health-summary" aria-live="polite"><p class="muted">Checking VLAN interfaces, gateways and DHCP…</p></div>
+  </section>
+  <section class="ncc-attention" aria-labelledby="nccAttentionTitle"><div class="ncc-section-head"><h3 id="nccAttentionTitle">Needs attention <span id="nccAlertCount" class="badge neutral">0</span></h3><small>Exceptions from available samples</small></div><div id="nccAlerts" aria-live="polite"></div></section>
+  <details class="ncc-details"><summary>Network path &amp; configured checks</summary>
   <div class="network-overview-layout">
     <section class="network-overview-block" aria-labelledby="networkPathHeading">
       <div class="network-block-head"><h3 id="networkPathHeading">Network path</h3><span class="muted">Current configuration</span></div>
@@ -608,16 +617,14 @@
       <div id="networkHealthList" class="network-health-list" role="list"></div>
     </section>
   </div>
-  <section class="section-gap" aria-labelledby="networkVlanHealthHeading">
-    <div class="network-block-head"><h3 id="networkVlanHealthHeading">VLAN &amp; DHCP health</h3><button id="checkVlans" type="button" class="mini-button" title="Check VLAN interfaces and DHCP" aria-label="Check VLAN interfaces and DHCP">Check VLANs</button></div>
-    <div id="vlanHealthSummary" class="vlan-health-summary" aria-live="polite"><p class="muted">Checking VLAN interfaces, gateways and DHCP…</p></div>
-  </section>
+  </details>
   <nav class="network-quick-actions" aria-label="Common network tasks">
     <button type="button" class="network-task-button" data-network-section="interfaces"><span class="network-task-icon" aria-hidden="true">↔</span><span><strong>Interfaces</strong><small>IP, gateway, DNS &amp; PPPoE</small></span></button>
     <button type="button" class="network-task-button" data-network-section="multiwan"><span class="network-task-icon" aria-hidden="true">⇄</span><span><strong>WAN &amp; failover</strong><small>Balance and monitor uplinks</small></span></button>
     <button type="button" class="network-task-button" data-network-section="bandwidth"><span class="network-task-icon" aria-hidden="true">⌁</span><span><strong>QoS &amp; speed</strong><small>CAKE, FQ-CoDel and limits</small></span></button>
     <button type="button" class="network-task-button" data-network-section="vlans"><span class="network-task-icon" aria-hidden="true">▦</span><span><strong>Customer VLANs</strong><small>Create and manage networks</small></span></button>
   </nav>
+<details class="ncc-details" id="nccAdvanced"><summary>Advanced health, policy &amp; WAN history</summary><article id="networkInsightsHealthPanel" class="panel section-gap"><div class="panel-head"><div><h2>Reliability &amp; access policy</h2><p id="networkInsightsAge" class="muted" role="status">Waiting for background monitor…</p></div><button type="button" id="networkInsightsRefresh" class="mini-button" aria-label="Refresh cached network diagnostics">↻ Refresh</button></div><div id="networkPolicyStatus" class="network-policy-strip"></div><div id="networkConflictList"></div><details class="network-quality-details"><summary>WAN quality history &amp; outages</summary><p class="muted">Last hour of observations; loss and jitter use recent ICMP samples. A blocked ping does not by itself take an ISP offline.</p><div id="networkQualityHistory"></div></details></article></details>
 </article>
 <article id="multiWanPanel" class="panel">
   <div class="panel-head">
@@ -868,6 +875,7 @@
 </div>
 <div class="table-actions"><button id="openCustomerVlanCreate" type="button" class="mini-button" title="Create customer VLAN" aria-label="Create customer VLAN">＋</button></div>
 </div>
+<div id="vlanHealthTotals" class="ncc-table-summary"></div>
 <div class="filter-bar"><label>Find VLAN<input id="vlanTableSearch" type="search" placeholder="VLAN, interface, network or name"></label><label>Rows<select id="vlanTablePageSize"><option value="25">25</option><option value="50">50</option><option value="100">100</option><option value="500">500</option></select></label></div>
 <p class="muted" id="vlanClientCountHint">Active = valid paid or bypass authorization. Inactive = known clients without current authorization, including paused, expired and blocked clients. These counts do not prove a device is online.</p>
 <div class="table-wrap vlan-table-wrap"><table><thead><tr><th>VLAN / name</th><th>Interface</th><th>Network</th><th>Gateway</th><th>Active clients</th><th>Inactive clients</th><th>State</th><th>Manage</th></tr></thead><tbody id="zoneList"></tbody></table></div>
