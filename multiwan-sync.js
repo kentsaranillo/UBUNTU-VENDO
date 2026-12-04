@@ -234,26 +234,7 @@ async function main() {
     } catch {}
     return [...names];
   }
-  function nftPortSet(value) {
-    return String(value || '').split(',').map(item => item.trim()).filter(Boolean).join(', ');
-  }
-  function pbrNft(policies, customers) {
-    const lines = ['table inet ' + PBR_TABLE + ' {', '  set customer_interfaces {', '    type ifname', `    elements = { ${customers.map(name => '"' + name + '"').join(', ')} }`, '  }'];
-    policies.forEach((item, index) => {
-      if (item.class === 'streaming') lines.push(`  set destinations_${index + 1} {`, '    type ipv4_addr', '    flags interval', `    elements = { ${item.match.split(',').map(value => value.trim()).filter(Boolean).join(', ')} }`, '  }');
-    });
-    lines.push('  chain classify {', '    type filter hook prerouting priority mangle - 5; policy accept;', '    iifname @customer_interfaces ct mark != 0 meta mark set ct mark');
-    policies.forEach((item, index) => {
-      const mark = 0x100 + index + 1;
-      const start = `    iifname @customer_interfaces ct mark 0`;
-      if (item.class === 'streaming') lines.push(`${start} ip daddr @destinations_${index + 1} meta mark set ${mark} ct mark set meta mark`);else if (item.class === 'gaming') lines.push(`${start} meta l4proto { tcp, udp } th dport { ${nftPortSet(item.match)} } meta mark set ${mark} ct mark set meta mark`);else {
-        lines.push(`${start} meta l4proto tcp tcp dport { 80, 443 } meta mark set ${mark} ct mark set meta mark`);
-        lines.push(`${start} meta l4proto udp udp dport 443 meta mark set ${mark} ct mark set meta mark`);
-      }
-    });
-    lines.push('  }', '}');
-    return lines.join('\n') + '\n';
-  }
+  const pbrNft=require('./tools/policy-routing').buildRules;
   function clearPbr() {
     run('/usr/sbin/nft', ['delete', 'table', 'inet', PBR_TABLE], true);
     for (let index = 1; index <= 32; index++) {

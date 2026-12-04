@@ -69,6 +69,17 @@ def main():
         assert before==after
         assert '02:11:22:33:44:55' in run('nft','list','set','inet','vendo','allowed_macs')
         assert probe(443)=='WAN'
+        policy_script="const p=require('./tools/policy-routing');process.stdout.write(p.buildRules([{class:'custom',protocol:'tcp',match:'443'},{class:'custom',protocol:'tcp',match:'80'},{class:'custom',protocol:'udp',match:'5555'},{class:'custom',protocol:'icmp'},{class:'custom',protocol:'gre'},{class:'custom',protocol:'esp'},{class:'custom',protocol:'any'}],['c0']));"
+        policy=run('/usr/local/bin/node','-e',policy_script)
+        run('nft','-c','-f','-',input=policy)
+        run('nft','-f','-',input=policy)
+        assert probe(443)=='WAN'
+        assert 'mark=257' in run('conntrack','-L','-f','ipv4','-p','tcp','--dport','443')
+        assert probe()=='WAN'
+        assert 'mark=258' in run('conntrack','-L','-f','ipv4','-p','tcp','--dport','80')
+        run('nsenter','-t',str(client),'-n','python3','-c',"import socket;s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.sendto(b'policy-test',('192.0.2.2',5555))")
+        assert 'mark=259' in run('conntrack','-L','-f','ipv4','-p','udp','--dport','5555')
+        print('PASS: custom TCP ports select separate marks; UDP port and protocol-only nft rules compile and classify')
         print('PASS: captive redirect, MAC/IP/pair bypass, unmatched clients blocked, local portal, revocation, paid access and accounting preservation')
     finally:
         for process in reversed(processes):

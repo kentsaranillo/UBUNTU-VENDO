@@ -3959,7 +3959,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           if (!name) return json(res, 400, {
             error: `Policy ${index + 1} requires a name`
           });
-          if (!['browsing', 'gaming', 'streaming'].includes(trafficClass)) return json(res, 400, {
+          if (!['browsing', 'gaming', 'streaming', 'custom'].includes(trafficClass)) return json(res, 400, {
             error: `Policy ${name} has an invalid traffic class`
           });
           if (!available.has(interfaceName)) return json(res, 400, {
@@ -3976,20 +3976,14 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
               error: `Streaming policy ${name} requires valid destination CIDRs`
             });
             match = [...new Set(values)].join(',');
-          } else if (trafficClass === 'gaming') {
-            const values = String(item.match || '').split(',').map(value => value.trim()).filter(Boolean);
-            if (!values.length || values.some(value => {
-              const parts = value.split('-').map(Number);
-              return parts.some(port => !Number.isInteger(port) || port < 1 || port > 65535) || parts.length > 2 || parts.length === 2 && parts[1] < parts[0];
-            })) return json(res, 400, {
-              error: `Gaming policy ${name} requires valid ports or port ranges`
-            });
-            match = [...new Set(values)].join(',');
+          } else if (trafficClass === 'gaming'||trafficClass === 'custom') {
+            try{match=trafficClass==='gaming'?require('./tools/policy-routing').ports(item.match,true):require('./tools/policy-routing').custom(item).match;}catch(error){return json(res,400,{error:'Policy '+name+': '+error.message});}
           }
           policies.push({
             id: cleanText(item.id, 40) || `pbr-${Date.now()}-${index}`,
             name,
             class: trafficClass,
+            ...(trafficClass==='custom'?{protocol:require('./tools/policy-routing').custom(item).protocol}:{}),
             interface: interfaceName,
             priority,
             match,

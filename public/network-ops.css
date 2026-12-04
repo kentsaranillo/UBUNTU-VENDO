@@ -2,7 +2,7 @@
 #networkTab #interfacePanel{display:none}
 #networkTab #interfacePanel:has(>.panel:not(.module-section-hidden):not(.network-view-hidden)){display:grid;grid-template-columns:1fr}
 #networkTab #interfacePanel>.panel{grid-column:1/-1}
-#networkTab .network-subviews{display:flex;gap:.375rem;overflow-x:auto;margin:0 0 .625rem;padding:.25rem;border-bottom:1px solid var(--line)}
+#networkTab .network-subviews{display:flex;flex-wrap:wrap;gap:.375rem;overflow:visible;margin:0 0 .625rem;padding:.25rem;border-bottom:1px solid var(--line)}
 #networkTab .network-subviews button{flex:none;min-height:2.75rem;padding:.375rem .75rem;color:var(--muted);border:1px solid transparent;border-radius:.375rem;background:transparent;font:inherit;font-size:.8125rem;cursor:pointer}
 #networkTab .network-subviews button.active{color:var(--brand);background:#17382f;border-color:#2a5e4c}
 #networkTab .network-pending{display:flex;gap:.75rem;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:.75rem;margin-bottom:.75rem;border:1px solid #e6b653;border-radius:.5rem;background:#332c19;color:#ffe1a1}
