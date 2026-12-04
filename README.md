@@ -33,7 +33,7 @@ sudo bash install-vendo.sh --check \
   --management-cidr 192.168.1.0/24
 ```
 
-Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.5.19` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
+Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.5.20` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
 
 An existing VendoOS installation is refused **before any package, application or network changes**. For an installed system, use the release deployment workflow below; do not rerun the fresh installer.
 
@@ -226,3 +226,5 @@ Voucher batch reprints: in **Vouchers > Manage vouchers**, enter the original ba
 Each **Vendo stations** row includes **Reset sales** for Owner/Admin. Confirmation identifies the selected station. The controller creates a PostgreSQL backup, then clears that station's sales history and cash-waiting total in one transaction. Active coin insertion blocks the reset. Other stations and existing customer access time are retained.
 
 The station inventory uses compact desktop rows and responsive mobile cards. Icon actions provide View, Restart, Edit, Reset sales and Delete with accessible names and tooltips. View opens a read-only details dialog containing firmware, GPIO assignments, network and heartbeat telemetry. Existing write permissions and reset confirmations apply.
+
+Admin module presentation is enhanced by `public/admin-workspace.css` and `public/admin-workspace.js`. It provides compact tables, labeled filters, scoped summary metrics, action icons and responsive forms across the operational modules. Network is explicitly excluded from DOM enhancement and styling; changes must preserve its computed layout and controls. The customer portal and its editor preview are excluded from action enhancement.
