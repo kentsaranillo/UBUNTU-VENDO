@@ -9,3 +9,8 @@ Attention includes failed/degraded WANs (including mean ICMP latency at or above
 WAN task views use the same status cards. VLANs show compact totals and last snapshot time. Stations have All/Online/Offline/High ping/RTO filters, which clear the text search when selected. Existing edit actions, safe apply previews, confirmation/rollback and access permissions retain their behavior. Traffic updates do not replace configuration form elements or focused fields.
 
 The browser harness test/network-control-center.browser.cjs uses Playwright via PLAYWRIGHT_MODULE and optionally BROWSER_EXECUTABLE. It verifies five widths, measured utilization, exception links, station filtering, stale data, read-only access, focused-input preservation and document overflow.
+# WAN freshness and browser clock differences
+
+Usage and insights responses include `server_time`. WAN cards anchor that server time at receipt and advance it using browser monotonic elapsed time. A wrong phone/PC wall clock therefore cannot make current server observations appear future-dated or stale. Actual old samples, stale worker observations and interrupted refreshes remain unverified. Server-side recovery and maintenance checks continue using the server clock.
+
+Ethernet utilization uses a native meter value instead of an inline CSS width, so it renders under the admin Content Security Policy. Missing readings show an empty meter and an unavailable label. Browser regressions exercise clocks five minutes ahead/behind, actual expired samples, meter values and responsive widths from 320 to 1440 px.

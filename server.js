@@ -1143,7 +1143,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     const selected=currentInterfaceUsage.some(i=>i.interface===requested)?requested:currentInterfaceUsage.find(i=>i.physical)?.interface||currentInterfaceUsage[0]?.interface||'';
     const status=multiWanStatus();
     if(!status.wans?.length)status.wans=currentUsage.interface.split(' + ').filter(i=>i!=='WAN').map(name=>({interface:name}));
-    return {sample_interval_ms:2000,sampled_at:currentUsage.timestamp,sample_age_ms:Math.max(0,Date.now()-Date.parse(currentUsage.timestamp)),wan_telemetry:wanTelemetry(status,currentInterfaceUsage),interface_usage:currentInterfaceUsage,interface_history_for:selected,interface_usage_history:interfaceUsageHistory.slice(-60).map(sample=>({timestamp:sample.timestamp,interfaces:sample.interfaces.filter(i=>i.interface===selected)}))};
+    return {server_time:new Date().toISOString(),sample_interval_ms:2000,sampled_at:currentUsage.timestamp,sample_age_ms:Math.max(0,Date.now()-Date.parse(currentUsage.timestamp)),wan_telemetry:wanTelemetry(status,currentInterfaceUsage),interface_usage:currentInterfaceUsage,interface_history_for:selected,interface_usage_history:interfaceUsageHistory.slice(-60).map(sample=>({timestamp:sample.timestamp,interfaces:sample.interfaces.filter(i=>i.interface===selected)}))};
   }
   async function settingsMap() {
     return Object.fromEntries((await db.prepare('SELECT key,value FROM settings ORDER BY key').all()).map(item => [item.key, item.value]));
