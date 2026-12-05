@@ -2,6 +2,43 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {conflicts,quality,parseConnections,customerDiagnosis}=require('../tools/network-insights'),{plan}=require('../tools/network-plan'),{buildRules,markFor}=require('../tools/sticky-wan'),{difference,redact}=require('../tools/network-changes');
 const zone={id:1,name:'Market',subnet:'10.20.0.0/24',gateway:'10.20.0.1',dhcp_start:'10.20.0.20',dhcp_end:'10.20.0.200',enabled:1,managed:1,parent_if:'lan0',vlan_id:200};
+
+test('role preflight rejects secondary WANs and WAN VLAN parents assigned as customer ports',()=>{
+ const before={settings:{network_wan_if:'wan0',network_customer_if:'lan0',multi_wan_enabled:'1',multi_wan_config:JSON.stringify([{interface:'wan0',enabled:true},{interface:'wan1',enabled:true}])},zones:[]};
+ assert.equal(plan(before,'/api/admin/network/settings',{network_customer_if:'wan1'}).valid,false);
+ assert.equal(plan({...before,settings:{...before.settings,multi_wan_enabled:'0'}},'/api/admin/network/settings',{network_customer_if:'wan1'}).valid,true);
+ const tagged={...before,settings:{...before.settings,multi_wan_config:JSON.stringify([{interface:'wan1.100',enabled:true}]),'network_interface_config:wan1.100':JSON.stringify({mode:'dhcp',parent_interface:'wan1',vlan_id:100})}};
+ assert.equal(plan(tagged,'/api/admin/network/settings',{network_customer_if:'wan1'}).valid,false);
+ assert.equal(plan({...before,settings:{...before.settings,multi_wan_config:JSON.stringify([{interface:'wan1',enabled:false}])}},'/api/admin/network/settings',{network_customer_if:'wan1'}).valid,true);
+});
+
+test('telemetry timestamps must be present, valid, recent and not significantly in the future',()=>{
+ const {fresh}=require('../tools/network-freshness'),now=Date.now();
+ for(const value of [null,undefined,'','invalid',new Date(now-45001),new Date(now+60000)])assert.equal(fresh(value,45000,now),false,String(value));
+ for(const value of [new Date(now),new Date(now-45000).toISOString(),new Date(now+5000)])assert.equal(fresh(value,45000,now),true,String(value));
+});
+
+test('telemetry fallback uses observation time rather than the recovery heartbeat',async()=>{
+ const {createNetworkApi}=require('../tools/network-api'),previous=process.env.NETWORK_TELEMETRY_FILE;process.env.NETWORK_TELEMETRY_FILE='-';
+ let row;try{
+  const api=createNetworkApi({db:{query:async()=>({rows:row?[row]:[]})}}),now=new Date().toISOString();
+  for(const sampled_at of [undefined,'invalid',new Date(Date.now()-90000).toISOString(),new Date(Date.now()+60000).toISOString()]){
+   row={sampled_at:now,payload:JSON.stringify({sampled_at,wans:[]})};assert.equal((await api.telemetry()).stale,true);
+  }
+  row={sampled_at:now,payload:JSON.stringify({sampled_at:now,wans:[]})};assert.equal((await api.telemetry()).stale,false);
+  row={sampled_at:now,payload:'broken'};assert.equal((await api.telemetry()).stale,true);
+ }finally{if(previous===undefined)delete process.env.NETWORK_TELEMETRY_FILE;else process.env.NETWORK_TELEMETRY_FILE=previous;}
+});
+
+test('maintenance rejects a stale alternate WAN even when the monitor heartbeat is fresh',async()=>{
+ const {createNetworkApi}=require('../tools/network-api'),previous=process.env.NETWORK_TELEMETRY_FILE;process.env.NETWORK_TELEMETRY_FILE='-';
+ let stale=true,writes=0,response;try{
+  const values={multi_wan_enabled:'1',multi_wan_mode:'sticky',multi_wan_config:JSON.stringify([{interface:'wan0',enabled:true},{interface:'wan1',enabled:true}])};
+  const api=createNetworkApi({db:{query:async()=>({rows:[{sampled_at:new Date(),payload:JSON.stringify({sampled_at:new Date().toISOString(),wans:[{interface:'wan1',online:true,stale}]})}]}),prepare:()=>({run:async()=>{writes++;}})},settingsMap:async()=>values,readBody:async()=>({interface:'wan0',drain:true}),json:(_r,status,body)=>{response={status,body};}});
+  await api.handle({}, {},'POST','/api/admin/network/maintenance',null,{username:'qa'});assert.equal(response.status,409);assert.equal(writes,0);
+  stale=false;await api.handle({}, {},'POST','/api/admin/network/maintenance',null,{username:'qa'});assert.equal(response.status,200);assert.equal(writes,1);
+ }finally{if(previous===undefined)delete process.env.NETWORK_TELEMETRY_FILE;else process.env.NETWORK_TELEMETRY_FILE=previous;}
+});
 test('conflicts detect WAN/VLAN overlap, duplicate VLAN and gateway inside DHCP pool',()=>{const findings=conflicts({settings:{network_customer_if:'lan0','network_interface_config:wan0':JSON.stringify({mode:'static',address:'10.20.0.2/24',gateway:'10.20.0.254'})},zones:[zone,{...zone,id:2,name:'Duplicate',gateway:'10.20.0.25'}]});for(const code of ['subnet_overlap','duplicate_vlan','dhcp_pool'])assert.ok(findings.some(f=>f.code===code),code);});
 test('preflight distinguishes existing warnings from new overlapping subnets',()=>{const before={settings:{network_customer_if:'lan0'},zones:[zone]},result=plan(before,'/api/admin/network/interfaces/wan0/config',{mode:'static',address:'10.20.0.2/24',gateway:'10.20.0.254'});assert.equal(result.valid,false);assert.ok(result.introduced.some(f=>f.code==='subnet_overlap'));});
 test('drain preserves existing WAN marks and routes but excludes it from new-flow buckets',()=>{const active={interface:'wan1',gateway:'192.168.1.1',weight:1},drain={interface:'wan2',gateway:'192.168.2.1',weight:2},rules=buildRules([active],['lan0'],[],'sticky',[drain]);assert.ok(rules.includes('ct mark != { '+markFor('wan1')+', '+markFor('wan2')+' }'));const assignment=rules.split('\n').find(s=>s.includes('ct mark 0 ct mark set'));assert.ok(assignment.includes(String(markFor('wan1'))));assert.ok(!assignment.includes(String(markFor('wan2'))));});

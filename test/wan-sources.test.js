@@ -22,3 +22,13 @@ test('PPPoE on VLAN uses stable logical PPP interface and device-only routes',()
 test('managed ECMP gateway is not mistaken for a DHCP lease gateway',()=>{
  const wan=resolveWans([{interface:'wan0',gateway_auto:true}],{},()=>JSON.stringify([{gateway:'192.0.2.9',protocol:186},{gateway:'192.0.2.1',protocol:'dhcp'}]))[0];assert.equal(wan.gateway,'192.0.2.1');
 });
+
+test('automatic gateway discovery ignores named and numeric owned routes after lease loss',()=>{
+ for(const protocol of [186,'186','bgp']){
+  const rows=[{gateway:'192.0.2.9',protocol}];
+  const wan=resolveWans([{interface:'wan0',gateway_auto:true}],{},()=>JSON.stringify(rows))[0];
+  assert.equal(wan.gateway,'');assert.equal(wan.unresolved,true);
+  rows.push({gateway:'192.0.2.254',protocol:'dhcp'});
+  assert.equal(resolveWans([{interface:'wan0',gateway_auto:true}],{},()=>JSON.stringify(rows))[0].gateway,'192.0.2.254');
+ }
+});

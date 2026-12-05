@@ -23,7 +23,7 @@ function resolveWans(rows,values,run){
  return rows.map(row=>{
   const config=definitions[row.interface],name=runtimeName(row.interface,config),ppp=config?.mode==='pppoe',automatic=ppp||config?.mode==='dhcp'||(!config?.gateway&&(row.gateway_auto===true||!row.gateway));
   let gateway=config?.mode==='static'&&config.gateway?config.gateway:row.gateway||'';
-  if(automatic){const routes=JSON.parse(run('/usr/sbin/ip',['-j','-4','route','show','default','dev',name],true)||'[]');gateway=routes.filter(route=>route.gateway&&String(route.protocol)!=='186').sort((a,b)=>(a.protocol==='dhcp'?0:1)-(b.protocol==='dhcp'?0:1)||Number(a.metric||0)-Number(b.metric||0))[0]?.gateway||'';}
+  if(automatic){const routes=JSON.parse(run('/usr/sbin/ip',['-j','-4','route','show','default','dev',name],true)||'[]');gateway=routes.filter(route=>route.gateway&&!['186','bgp'].includes(String(route.protocol))).sort((a,b)=>(a.protocol==='dhcp'?0:1)-(b.protocol==='dhcp'?0:1)||Number(a.metric||0)-Number(b.metric||0))[0]?.gateway||'';}
   return {...row,source_interface:row.interface,source_mode:config?.mode||'existing',interface:name,gateway,point_to_point:ppp,gateway_auto:automatic,unresolved:!ppp&&!net.isIPv4(gateway)};
  });
 }
