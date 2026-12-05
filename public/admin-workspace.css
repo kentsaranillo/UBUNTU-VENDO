@@ -1,4 +1,12 @@
 /* Admin module styles, including Network. Customer portal previews are excluded. */
+.admin-page .bar-column .sales-bar{display:block;width:70%;height:100%;min-height:0;flex:1}
+.admin-page .bar-column .sales-bar rect{fill:#28b9aa}
+.admin-page meter.sqm-meter{display:block;width:100%;height:7px;border:0;padding:0;appearance:none}
+.admin-page meter.sqm-meter::-webkit-meter-bar{height:7px;border:0;background:#353c41;border-radius:999px}
+.admin-page meter.sqm-meter::-webkit-meter-optimum-value{background:#4db7e5}
+.admin-page meter.sqm-meter.upload::-webkit-meter-optimum-value{background:#9a7cff}
+.admin-page meter.sqm-meter::-moz-meter-bar{background:#4db7e5}
+.admin-page meter.sqm-meter.upload::-moz-meter-bar{background:#9a7cff}
 .workspace-module{--workspace-edge:#304055;--workspace-fill:#111d2b;--workspace-soft:#162537}
 .workspace-module .workspace-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 12px;border:1px solid var(--workspace-edge);border-radius:10px;background:var(--workspace-fill);overflow:hidden}
 .workspace-module .workspace-summary>div{min-width:0;padding:12px 16px;border-right:1px solid var(--workspace-edge)}

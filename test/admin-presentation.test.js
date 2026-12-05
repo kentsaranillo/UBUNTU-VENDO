@@ -1,0 +1,5 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const source=fs.readFileSync(path.join(__dirname,'../public/admin.js'),'utf8'),context={Date,Number};vm.createContext(context);vm.runInContext(source.slice(source.indexOf('function timestamp('),source.indexOf('function relative(')),context);
+test('admin dates accept ISO, explicit offsets and legacy UTC without adding a second timezone',()=>{const expected=Date.parse('2026-12-05T12:34:56Z');for(const value of ['2026-12-05T12:34:56Z','2026-12-05T20:34:56+08:00','2026-12-05 12:34:56','2026-12-05T12:34:56',expected]){assert.equal(context.timestamp(value),expected,String(value));assert.ok(!context.displayDate(value).includes('Invalid Date'));}});
+test('missing or invalid admin dates show an unavailable value',()=>{for(const value of [null,undefined,'','invalid']){assert.ok(Number.isNaN(context.timestamp(value)));assert.equal(context.displayDate(value),'—');}});

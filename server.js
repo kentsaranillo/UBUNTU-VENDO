@@ -1937,7 +1937,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   function adminCan(row, method, pathname) {
     const role = normalizedAdminRole(row.role);
     const group = adminEndpointGroup(pathname);
-    if(pathname==='/api/admin/system/remote-access')return FULL_ACCESS_ROLES.has(role);
+    if(pathname==='/api/admin/system/remote-access'||group==='backups')return FULL_ACCESS_ROLES.has(role);
+    if(/^\/api\/admin\/firmware\/\d+\/download$/.test(pathname))return FULL_ACCESS_ROLES.has(role)||role==='technician';
     if(/^\/api\/admin\/machines\/\d+\/rates$/.test(pathname)&&method!=='GET')return FULL_ACCESS_ROLES.has(role);
     if (pathname === '/api/admin/me') return method === 'GET';
     if (role === 'seller' || role === 'collector') return false;
