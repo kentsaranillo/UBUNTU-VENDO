@@ -1,5 +1,9 @@
 # Debian VendoOS
 
+## Planned feature update
+
+Independent gateways with optional central management and RADIUS are accepted for development. Each gateway will retain local authentication, PostgreSQL, coin credit, vouchers and paid-session enforcement during central/VPN outages. Shared roaming credit will use site reservations to prevent double spending. This multi-gateway capability is planned, not yet deployed. See the [feature roadmap and acceptance checks](docs/FEATURE-ROADMAP.md).
+
 ## Compact admin console
 
 All eleven admin modules, including Network, use compact headers, tables and consistent action icons. Hover or focus an icon for its hint. Help buttons open explanations without leaving the form; Escape closes help. Mobile controls retain 44px touch targets, and lengthy tables scroll within their panels. Customer portal designs remain independent of these admin styles.
