@@ -70,10 +70,10 @@ for unit in vendo-subscriber-worker.service vendo-subscriber-engine.service vend
   [ ! -f "$APP/deploy/debian/$unit" ] || install -m 0644 "$APP/deploy/debian/$unit" "/etc/systemd/system/$unit"
 done
 systemctl daemon-reload
-[ ! -f "$APP/tools/subscriber-worker.js" ] || systemctl enable --now vendo-subscriber-worker.service
 (cd "$APP" && npm ci --omit=dev --ignore-scripts)
 chown -R root:root "$APP/public" "$APP/deploy"
 systemctl restart debian-vendoos vendo-access-sync vendo-multiwan vendo-vlan-sync
+[ ! -f "$APP/tools/subscriber-worker.js" ] || systemctl enable --now vendo-subscriber-worker.service
 attempt=0
 healthy() {
   for service in debian-vendoos vendo-access-sync vendo-multiwan vendo-vlan-sync; do
