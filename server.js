@@ -7,7 +7,7 @@ const {
   asyncFind,
   asyncForEach
 } = require('./tools/async-collections');
-const {accessView,ratesForMachines,MACHINE_ROWS_SQL}=require('./postgres-reads');
+const {accessView,ratesForMachines,MACHINE_ROWS_SQL,STATION_CLIENTS_SQL}=require('./postgres-reads');
 async function main() {
   'use strict';
 
@@ -3186,6 +3186,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           id: row.id
         });
       }
+      if(method==='GET'&&pathname==='/api/admin/stations/clients')return json(res,200,{sampled_at:nowIso(),stations:(await db.query(STATION_CLIENTS_SQL,[nowIso()])).rows});
       if (method === 'GET' && pathname === '/api/admin/machines') return json(res, 200, await machineRows());
       if (method === 'GET' && pathname === '/api/admin/zones') {const zones=await db.prepare(`SELECT z.*,(SELECT COUNT(*) FROM machines m WHERE m.zone_id=z.id AND m.enabled=1) machine_count,(SELECT COUNT(*) FROM access_entitlements a WHERE a.zone_id=z.id AND a.status IN ('active','paused')) active_access_count FROM zones z ORDER BY z.enabled DESC,z.managed,z.vlan_id,z.id`).all(),values=await settingsMap();return json(res,200,await require('./tools/vlan-clients').counts(db,zones,readDhcpLeases(),require('./tools/customer-bypass').readRules(values.network_bypass_rules)));}
       const zoneItem = pathname.match(/^\/api\/admin\/zones\/(\d+)$/);

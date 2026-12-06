@@ -12,6 +12,8 @@ All eleven admin modules, including Network, use compact headers, tables and con
 
 Network is organized as **Health · WAN · Customers · Diagnostics · Changes**. It adds timed confirmation and configuration rollback, serialized network applies, cached WAN quality and DNS checks, customer diagnostics, conflict preflight, sampled connections, WAN drain mode and redacted configuration history. Customer IPv6 is explicitly blocked while paid access remains IPv4-only. See [network operations, limits and recovery](docs/NETWORK-OPERATIONS.md).
 
+Stations show a sortable **Active clients** count and the same count in station details. The visible Stations page refreshes counts every five seconds using one grouped read query. Counts include active, unexpired paid access attributed to the last credited station; paused, expired, blocked and unassigned access is excluded. This is paid-session attribution, rather than a physical AP association count.
+
 ## WAN sources
 
 Use **Network → WAN & Failover → Add WAN source** for DHCP, static IPv4 or PPPoE, with an optional VLAN tag. See [WAN source setup](docs/WAN-SOURCES.md).
@@ -45,7 +47,7 @@ sudo bash install-vendo.sh --check \
   --management-cidr 192.168.1.0/24
 ```
 
-Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.9.6` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
+Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.9.7` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
 
 An existing VendoOS installation is refused **before any package, application or network changes**. For an installed system, use the release deployment workflow below; do not rerun the fresh installer.
 

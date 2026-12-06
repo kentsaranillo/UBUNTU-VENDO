@@ -28,4 +28,9 @@ const MACHINE_ROWS_SQL=`WITH live AS (
 SELECT m.*,z.name zone_name,z.code zone_code,CASE WHEN m.last_seen_at>$1 THEN 1 ELSE 0 END online,
  COALESCE(live.total,0) active_users,COALESCE(daily.total,0) sales_today_centavos
  FROM machines m JOIN zones z ON z.id=m.zone_id LEFT JOIN live ON live.last_machine_id=m.id LEFT JOIN daily ON daily.machine_id=m.id WHERE m.enabled=1 ORDER BY m.name`;
-module.exports={accessView,ratesForMachines,MACHINE_ROWS_SQL};
+const STATION_CLIENTS_SQL=`WITH live AS (
+ SELECT last_machine_id,count(*) AS total FROM access_entitlements
+ WHERE status='active' AND expires_at>$1 GROUP BY last_machine_id
+) SELECT m.id,COALESCE(live.total,0) active_users FROM machines m
+ LEFT JOIN live ON live.last_machine_id=m.id WHERE m.enabled=1 ORDER BY m.id`;
+module.exports={accessView,ratesForMachines,MACHINE_ROWS_SQL,STATION_CLIENTS_SQL};
