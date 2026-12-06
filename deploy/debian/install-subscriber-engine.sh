@@ -19,5 +19,7 @@ status building 'Building pinned Accel-PPP with IPoE and traffic shaping'
 cmake -S "$SRC" -B "$SRC/build-vendo" -DCMAKE_INSTALL_PREFIX=/opt/vendo-accel -DCMAKE_INSTALL_SYSCONFDIR=/opt/vendo-accel/etc -DCMAKE_INSTALL_LOCALSTATEDIR=/var/lib/debian-vendoos/subscribers -DLUA=TRUE -DSHAPER=TRUE -DBUILD_IPOE_DRIVER=FALSE -DBUILD_VLAN_MON_DRIVER=FALSE
 cmake --build "$SRC/build-vendo" --parallel 2
 cmake --install "$SRC/build-vendo"
+# Binaries are public executable assets; generated credentials stay in the private data directory.
+find /opt/vendo-accel -type d -exec chmod 755 {} +
 status complete 'PPPoE engine installed; configure the dedicated subscriber VLAN'
 trap - EXIT
