@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.10.75" defer>
+<script src="/assets/admin.js?v=0.10.76" defer>
 </script>
 <script src="/assets/remote-access.js?v=2" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
@@ -25,8 +25,8 @@
 <link rel="stylesheet" href="/assets/modern-ui.css?v=5">
 <script src="/assets/modern-ui.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/overview-compact.css?v=1">
-<link rel="stylesheet" href="/assets/admin-workspace.css?v=5">
-<script src="/assets/admin-workspace.js?v=5" defer></script>
+<link rel="stylesheet" href="/assets/admin-workspace.css?v=6">
+<script src="/assets/admin-workspace.js?v=6" defer></script>
 <link rel="stylesheet" href="/assets/network-ops.css?v=4"><script src="/assets/network-ops.js?v=4" defer></script><script src="/assets/network-customers.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/network-control-center.css?v=3"><script src="/assets/network-control-center.js?v=2" defer></script>
 <script src="/assets/admin-loyalty.js?v=1" defer></script>
@@ -256,7 +256,7 @@
 
 </section>
 <section id="ratesTab" class="tab-panel">
-<article class="panel rate-management">
+<article class="panel rate-management"><div class="panel-head"><h2>WiFi rates &amp; points</h2><small class="muted">Edit cash price, WiFi time and points earned in one row.</small></div>
 <p id="stationRateScope" class="muted" role="status"></p>
 <div class="rate-toolbar">
 <label>Station<select id="rateMachineSelect">
@@ -280,6 +280,7 @@
 <option>10</option>
 <option>25</option>
 <option>50</option>
+<option value="100000" selected>All</option>
 </select> entries</label>
 <label>Search<input id="rateSearch" type="search" placeholder="Search rates">
 </label>
@@ -294,8 +295,8 @@
 <th>Time</th>
 <th>Expiry</th>
 <th>Pause limit</th>
-<th>Points</th>
-<th>Mode</th>
+<th>Points earned</th>
+<th>Speed / state</th>
 <th>Action</th>
 </tr>
 </thead>
@@ -306,37 +307,7 @@
 <small id="rateCount" class="muted">
 </small>
 </article>
-<article class="panel section-gap">
-<div class="panel-head">
-<div>
-<p class="eyebrow">LOYALTY</p>
-<h2>Points earned from cash rates</h2>
-</div>
-<button id="addPointsRate" class="button primary compact">＋ Points</button>
-</div>
-<div class="table-tools">
-<span class="muted">Rates that award customer points</span>
-<label>Search<input id="pointsSearch" type="search" placeholder="Search points">
-</label>
-</div>
-<div class="table-wrap">
-<table class="rate-table">
-<thead>
-<tr>
-<th>No.</th>
-<th>Points</th>
-<th>Time</th>
-<th>Expiry</th>
-<th>Pause limit</th>
-<th>Action</th>
-</tr>
-</thead>
-<tbody id="pointsRates">
-</tbody>
-</table>
-</div>
-<section id="loyaltyRewardsPanel"><div class="panel-head"><h3>Redeem points for WiFi time</h3><button id="reloadRewards" type="button" class="mini-button">Refresh</button></div><p class="muted">Cash rates above award points. These rewards define the points customers spend for time. Customers tap REWARDS in any portal.</p><form id="rewardForm" class="form-panel"><input name="id" type="hidden"><div class="form-row"><label>Reward name<input name="name" maxlength="80" required placeholder="30-minute reward"></label><label>Points required<input name="points" type="number" min="1" max="1000000" value="100" required></label></div><div class="form-row"><label>Days<input name="days" type="number" min="0" value="0" required></label><label>Hours<input name="hours" type="number" min="0" max="23" value="0" required></label><label>Minutes<input name="minutes" type="number" min="0" max="59" value="30" required></label><label>Seconds<input name="seconds" type="number" min="0" max="59" value="0" required></label></div><div class="form-row"><label>Speed<input name="rate_limit" value="5M/5M" required></label><label class="check-row"><input name="enabled" type="checkbox" checked>Enabled</label></div><div class="table-actions"><button type="submit" class="button primary">Save reward</button><button id="resetReward" type="button" class="mini-button">New reward</button></div></form><p id="rewardsAdminMessage" role="status"></p><div class="table-wrap"><table><thead><tr><th>Reward</th><th>Points</th><th>WiFi time</th><th>State</th><th>Actions</th></tr></thead><tbody id="rewardsAdminList"></tbody></table></div></section>
-</article>
+<details id="loyaltyRewardsPanel" class="panel section-gap"><summary><strong>Points redemption rewards</strong><span class="muted">Manage points → WiFi time</span></summary><div class="panel-head"><h3>Redeem points for WiFi time</h3><button id="reloadRewards" type="button" class="mini-button">Refresh</button></div><p class="muted">Cash rates above award points. These rewards define the points customers spend for time. Customers tap REWARDS in any portal.</p><form id="rewardForm" class="form-panel"><input name="id" type="hidden"><div class="form-row"><label>Reward name<input name="name" maxlength="80" required placeholder="30-minute reward"></label><label>Points required<input name="points" type="number" min="1" max="1000000" value="100" required></label></div><div class="form-row"><label>Days<input name="days" type="number" min="0" value="0" required></label><label>Hours<input name="hours" type="number" min="0" max="23" value="0" required></label><label>Minutes<input name="minutes" type="number" min="0" max="59" value="30" required></label><label>Seconds<input name="seconds" type="number" min="0" max="59" value="0" required></label></div><div class="form-row"><label>Speed<input name="rate_limit" value="5M/5M" required></label><label class="check-row"><input name="enabled" type="checkbox" checked>Enabled</label></div><div class="table-actions"><button type="submit" class="button primary">Save reward</button><button id="resetReward" type="button" class="mini-button">New reward</button></div></form><p id="rewardsAdminMessage" role="status"></p><div class="table-wrap"><table><thead><tr><th>Reward</th><th>Points</th><th>WiFi time</th><th>State</th><th>Actions</th></tr></thead><tbody id="rewardsAdminList"></tbody></table></div></details>
 <div id="rateModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="rateModalTitle">
 <form id="rateForm" class="modal-card form-panel">
 <button type="button" class="icon-button modal-close" data-rate-close aria-label="Close">×</button>

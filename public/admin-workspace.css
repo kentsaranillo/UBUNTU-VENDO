@@ -1,4 +1,15 @@
 /* Admin module styles, including Network. Customer portal previews are excluded. */
+#ratesTab .rate-management{padding:.625rem}
+#ratesTab .rate-management>.panel-head{align-items:center;gap:.5rem;margin-bottom:.4rem}
+#ratesTab .rate-management .rate-toolbar{padding:.5rem;gap:.5rem;margin-bottom:.4rem}
+#ratesTab .rate-management .table-tools{margin:.4rem 0;gap:.5rem}
+#ratesTab .rate-management .table-wrap{max-height:62dvh}
+#ratesTab .rate-management .rate-table :is(th,td){padding:.35rem .5rem}
+#ratesTab .rate-management .rate-table .badge{width:fit-content;font-size:.625rem;padding:.15rem .3rem;margin-top:.1rem}
+#loyaltyRewardsPanel>summary{display:flex;align-items:center;justify-content:space-between;gap:.5rem;cursor:pointer;min-height:2.75rem;font-size:.8125rem}
+#loyaltyRewardsPanel>summary .muted{font-size:.6875rem}
+#loyaltyRewardsPanel[open]>summary{margin-bottom:.75rem;border-bottom:1px solid var(--workspace-edge);padding-bottom:.5rem}
+@media(min-width:768px){#ratesTab .rate-management .rate-table .mini-button{min-height:2rem}#loyaltyRewardsPanel>summary{min-height:2rem}}
 .admin-page .bar-column .sales-bar{display:block;width:70%;height:100%;min-height:0;flex:1}
 .admin-page .bar-column .sales-bar rect{fill:#28b9aa}
 .admin-page meter.sqm-meter{display:block;width:100%;height:7px;border:0;padding:0;appearance:none}
