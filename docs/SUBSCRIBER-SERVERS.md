@@ -32,7 +32,7 @@ The screen separates saved configuration, applying, applied, failed, and delayed
 
 Editing or disabling an account terminates its existing PPPoE session. **Disconnect** permits a valid PPPoE account to reconnect. IPoE **Disconnect** revokes forwarding for 30 seconds and clears tracked connections; an enabled account may resume afterward. Disable the account for a lasting block. DHCP leases can remain visible until expiry after an account is disabled; forwarding authorization is removed independently.
 
-PPPoE live rows describe authenticated engine sessions. IPoE live rows explicitly describe active DHCP leases, which are not proof that a device is physically connected. PPPoE uptime and session counters come from the engine; IPoE usage is cumulative account traffic. Usage is also accumulated locally in PostgreSQL for both protocols. A worker restart establishes a fresh counter baseline; it does not replay already counted bytes.
+PPPoE live rows describe authenticated engine sessions. IPoE live rows explicitly describe active DHCP leases, which are not proof that a device is physically connected. PPPoE uptime and session counters come from the engine; IPoE usage is cumulative account traffic. Usage is also accumulated locally in PostgreSQL for both protocols. Counter samples and usage increments are committed together, so retrying a sample does not duplicate usage and a failed write cannot advance its checkpoint. A worker restart establishes a fresh counter baseline; it does not replay already counted bytes. Address changes cannot charge bytes left on another address counter.
 
 ## Implementation and operation
 
@@ -44,7 +44,7 @@ PPPoE live rows describe authenticated engine sessions. IPoE live rows explicitl
 - `multiwan-sync.js`: classifies subscriber VLAN/PPP interfaces using the existing routing policies.
 - `vendo-subscriber-worker.service`: always-on reconciler. `vendo-subscriber-engine.service` runs only when PPPoE is enabled. `vendo-subscriber-install.service` builds a pinned upstream revision under `/opt/vendo-accel`.
 
-Credentials are encrypted with AES-256-GCM. Back up `subscriber-encryption.key` in the configured data directory together with the PostgreSQL database. The engine's generated credential file is private to root. Losing the encryption key requires resetting PPPoE passwords. Never move or expose generated credential files to the public assets directory.
+Credentials are encrypted with AES-256-GCM. Back up `subscriber-encryption.key` in the configured data directory together with the PostgreSQL database. The engine's generated credential file is private to root. Restore verification checks PPPoE credentials against the server key before accepting a backup or replacing the database. A database-only backup still requires the original key when moving to another server. Losing the encryption key requires resetting PPPoE passwords. Never move or expose generated credential files to the public assets directory.
 
 IPv6 is denied on the subscriber VLAN and subscriber PPP interfaces. Routed access from subscribers to private, shared-address and link-local networks is blocked; the gateway accepts DHCP and authorized ICMP locally. IPoE authorization binds the configured MAC and IPv4 address; use switch port security/DHCP snooping where available, since MAC addresses alone are not cryptographic identities. Do not enable flow acceleration that skips the authorization, counters, or speed limits.
 

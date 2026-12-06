@@ -63,6 +63,8 @@ app pg_restore --clean --if-exists --exit-on-error --no-owner --no-privileges -d
 COUNT=$(app psql -d "$STAGE" -v ON_ERROR_STOP=1 -qAtc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('settings','zones','machines','rates','access_entitlements')")
 [[ $COUNT == 5 ]] || { echo 'Backup is missing VendoOS tables' >&2; exit 1; }
 app psql -d "$STAGE" -v ON_ERROR_STOP=1 -qAtc 'SELECT count(*) FROM zones; SELECT count(*) FROM machines; SELECT count(*) FROM access_entitlements;' >/dev/null
+# Validate encrypted subscriber credentials before allowing either verification or cutover.
+app /usr/local/bin/node /opt/debian-vendoos/tools/subscriber-restore-check.js "$STAGE"
 if [[ $MODE == --test ]]; then echo 'PostgreSQL temporary restore passed'; exit 0; fi
 read -r confirmation
 [[ $confirmation == RESTORE ]] || { echo 'Type RESTORE to apply' >&2; exit 1; }
