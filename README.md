@@ -14,6 +14,10 @@ Network is organized as **Health · WAN · Customers · Diagnostics · Changes**
 
 Stations show a sortable **Active clients** count and the same count in station details. The visible Stations page refreshes counts every five seconds using one grouped read query. Counts include active, unexpired paid access attributed to the last credited station; paused, expired, blocked and unassigned access is excluded. This is paid-session attribution, rather than a physical AP association count.
 
+Connected customers defaults to **Active paid only**. Click a station’s active-client count to open that station’s active paid sessions; station matching uses IDs, so identically named stations remain separate. Choose **All sessions** to manage paused or blocked records. Counts compare expiration timestamps as timestamps, including legacy UTC values and explicit timezone offsets.
+
+Select customer checkboxes or the header checkbox, then **Delete selected** to remove up to 500 explicit records in one confirmed batch. Selection survives live polling and is cleared when filters change; records leaving the current view are deselected. Deletion removes paid access and remaining time while retaining sales, points, device identities and bypass configuration. Any selected customer with open or recoverable coin insertion blocks the entire batch. Single-record deletion uses the same protection. Owner/Admin and Technician session-management permissions apply; Viewer cannot delete.
+
 ## WAN sources
 
 Use **Network → WAN & Failover → Add WAN source** for DHCP, static IPv4 or PPPoE, with an optional VLAN tag. See [WAN source setup](docs/WAN-SOURCES.md).
@@ -47,7 +51,7 @@ sudo bash install-vendo.sh --check \
   --management-cidr 192.168.1.0/24
 ```
 
-Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.9.7` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
+Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.9.8` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
 
 An existing VendoOS installation is refused **before any package, application or network changes**. For an installed system, use the release deployment workflow below; do not rerun the fresh installer.
 

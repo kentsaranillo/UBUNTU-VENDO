@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.10.77" defer>
+<script src="/assets/admin.js?v=0.10.78" defer>
 </script>
 <script src="/assets/remote-access.js?v=2" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
@@ -26,7 +26,7 @@
 <script src="/assets/modern-ui.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/overview-compact.css?v=1">
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=6">
-<script src="/assets/admin-workspace.js?v=6" defer></script>
+<script src="/assets/admin-workspace.js?v=7" defer></script>
 <link rel="stylesheet" href="/assets/network-ops.css?v=4"><script src="/assets/network-ops.js?v=4" defer></script><script src="/assets/network-customers.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/network-control-center.css?v=3"><script src="/assets/network-control-center.js?v=2" defer></script>
 <script src="/assets/admin-loyalty.js?v=1" defer></script>
@@ -170,12 +170,15 @@
 <p class="eyebrow">REAL TIME</p>
 <h2>Connected customers</h2>
 </div>
-<input id="sessionSearch" class="search-input" placeholder="Search MAC, IP or station">
+<div class="table-actions"><label>Status<select id="sessionStatusFilter"><option value="active">Active paid only</option><option value="all">All sessions</option></select></label><input id="sessionSearch" class="search-input" placeholder="Search MAC, IP or station"></div>
 </div>
+<div id="sessionStationFilter" class="table-actions hidden"><span id="sessionStationLabel"></span><button id="clearSessionStation" type="button" class="mini-button">All stations</button></div>
+<div id="sessionBatchControls" class="table-actions"><button id="deleteSelectedSessions" type="button" class="mini-button danger" disabled>Delete selected (0)</button><button id="clearSelectedSessions" type="button" class="mini-button">Clear selection</button><span id="sessionSelectionCount" class="muted"></span></div><p id="sessionBatchMessage" class="muted" role="status"></p>
 <div class="table-wrap">
 <table>
 <thead>
 <tr>
+<th class="selection-column"><input id="selectAllSessions" type="checkbox" aria-label="Select matching customers"></th>
 <th>Customer</th>
 <th>Station</th>
 <th>Status</th>

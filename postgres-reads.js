@@ -21,7 +21,7 @@ async function ratesForMachines(db,machines,includeDisabled=false){
   return Object.fromEntries(machines.map(m=>[m.id,assigned.has(String(m.id))?assigned.get(String(m.id)):byZone.get(String(m.zone_id))]));
 }
 const MACHINE_ROWS_SQL=`WITH live AS (
- SELECT last_machine_id,count(*) AS total FROM access_entitlements WHERE status='active' AND expires_at>$2 GROUP BY last_machine_id
+ SELECT last_machine_id,count(*) AS total FROM access_entitlements WHERE status='active' AND NULLIF(expires_at,'')::timestamptz>$2::timestamptz GROUP BY last_machine_id
 ), daily AS (
  SELECT machine_id,sum(amount_centavos) AS total FROM sales WHERE created_at>=vendo_datetime('now','start of day') GROUP BY machine_id
 )
@@ -30,7 +30,7 @@ SELECT m.*,z.name zone_name,z.code zone_code,CASE WHEN m.last_seen_at>$1 THEN 1 
  FROM machines m JOIN zones z ON z.id=m.zone_id LEFT JOIN live ON live.last_machine_id=m.id LEFT JOIN daily ON daily.machine_id=m.id WHERE m.enabled=1 ORDER BY m.name`;
 const STATION_CLIENTS_SQL=`WITH live AS (
  SELECT last_machine_id,count(*) AS total FROM access_entitlements
- WHERE status='active' AND expires_at>$1 GROUP BY last_machine_id
+ WHERE status='active' AND NULLIF(expires_at,'')::timestamptz>$1::timestamptz GROUP BY last_machine_id
 ) SELECT m.id,COALESCE(live.total,0) active_users FROM machines m
  LEFT JOIN live ON live.last_machine_id=m.id WHERE m.enabled=1 ORDER BY m.id`;
 module.exports={accessView,ratesForMachines,MACHINE_ROWS_SQL,STATION_CLIENTS_SQL};

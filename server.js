@@ -845,6 +845,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         hostname: lease.hostname || '',
         zone_name: row.zone_name,
         machine_name: row.machine_name || '',
+        machine_id: row.last_machine_id == null ? null : Number(row.last_machine_id),
         status: state.status,
         auto_reconnect: state.auto_reconnect,
         remaining_seconds: state.remaining_seconds,
@@ -3115,6 +3116,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         return json(res, 200, summary);
       }
       if (method === 'GET' && pathname === '/api/admin/sessions') return json(res, 200, await activeUsers());
+      if(method==='POST'&&pathname==='/api/admin/sessions/delete-batch'){const body=await readBody(req);return json(res,200,await require('./tools/customer-delete').deleteCustomers(db,body?.ids,{event,actor:currentAdmin.username}));}
       const sessionAction = pathname.match(/^\/api\/admin\/sessions\/(\d+)\/actions$/);
       if (method === 'POST' && sessionAction) {
         const body = await readBody(req);
@@ -3168,24 +3170,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         return json(res, 200, payload);
       }
       const sessionItem = pathname.match(/^\/api\/admin\/sessions\/(\d+)$/);
-      if (method === 'DELETE' && sessionItem) {
-        const row = await db.prepare('SELECT * FROM access_entitlements WHERE id=?').get(Number(sessionItem[1]));
-        if (!row) return json(res, 404, {
-          error: 'Customer record not found'
-        });
-        const openSessions = await db.prepare(`SELECT id FROM coin_sessions WHERE zone_id=? AND client_mac=? AND status='open'`).all(row.zone_id, row.client_mac);
-        await db.prepare(`UPDATE coin_sessions SET status='cancelled' WHERE zone_id=? AND client_mac=? AND status='open'`).run(row.zone_id, row.client_mac);
-        for (const session of openSessions) await publishCoinSession(session.id);
-        await db.prepare('DELETE FROM access_entitlements WHERE id=?').run(row.id);
-        await event('info', 'access.deleted', `Customer ${row.client_mac} deleted`, {
-          access_id: row.id,
-          zone_id: row.zone_id
-        });
-        return json(res, 200, {
-          deleted: true,
-          id: row.id
-        });
-      }
+      if (method === 'DELETE' && sessionItem) {const id=Number(sessionItem[1]);await require('./tools/customer-delete').deleteCustomers(db,[id],{event,actor:currentAdmin.username});return json(res,200,{deleted:true,id});}
       if(method==='GET'&&pathname==='/api/admin/stations/clients')return json(res,200,{sampled_at:nowIso(),stations:(await db.query(STATION_CLIENTS_SQL,[nowIso()])).rows});
       if (method === 'GET' && pathname === '/api/admin/machines') return json(res, 200, await machineRows());
       if (method === 'GET' && pathname === '/api/admin/zones') {const zones=await db.prepare(`SELECT z.*,(SELECT COUNT(*) FROM machines m WHERE m.zone_id=z.id AND m.enabled=1) machine_count,(SELECT COUNT(*) FROM access_entitlements a WHERE a.zone_id=z.id AND a.status IN ('active','paused')) active_access_count FROM zones z ORDER BY z.enabled DESC,z.managed,z.vlan_id,z.id`).all(),values=await settingsMap();return json(res,200,await require('./tools/vlan-clients').counts(db,zones,readDhcpLeases(),require('./tools/customer-bypass').readRules(values.network_bypass_rules)));}
