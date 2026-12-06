@@ -33,4 +33,12 @@ const STATION_CLIENTS_SQL=`WITH live AS (
  WHERE status='active' AND NULLIF(expires_at,'')::timestamptz>$1::timestamptz GROUP BY last_machine_id
 ) SELECT m.id,COALESCE(live.total,0) active_users FROM machines m
  LEFT JOIN live ON live.last_machine_id=m.id WHERE m.enabled=1 ORDER BY m.id`;
-module.exports={accessView,ratesForMachines,MACHINE_ROWS_SQL,STATION_CLIENTS_SQL};
+const LATEST_PURCHASE_JOIN_SQL=`LEFT JOIN LATERAL (
+ SELECT s.method,s.amount_centavos,s.credited_seconds,s.created_at,s.session_id
+ FROM sales s WHERE s.zone_id=a.zone_id AND s.client_mac=a.client_mac
+ AND s.method IN ('coin','voucher') AND s.credited_seconds>0 ORDER BY s.id DESC LIMIT 1
+) purchase ON true
+LEFT JOIN LATERAL (
+ SELECT count(*) AS total FROM coin_pulses p WHERE p.session_id=purchase.session_id AND purchase.method='coin'
+) purchase_pulses ON true`;
+module.exports={accessView,ratesForMachines,MACHINE_ROWS_SQL,STATION_CLIENTS_SQL,LATEST_PURCHASE_JOIN_SQL};

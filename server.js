@@ -7,7 +7,7 @@ const {
   asyncFind,
   asyncForEach
 } = require('./tools/async-collections');
-const {accessView,ratesForMachines,MACHINE_ROWS_SQL,STATION_CLIENTS_SQL}=require('./postgres-reads');
+const {accessView,ratesForMachines,MACHINE_ROWS_SQL,STATION_CLIENTS_SQL,LATEST_PURCHASE_JOIN_SQL}=require('./postgres-reads');
 async function main() {
   'use strict';
 
@@ -425,6 +425,7 @@ CREATE INDEX IF NOT EXISTS hardware_commands_machine_status ON hardware_commands
 CREATE INDEX IF NOT EXISTS firmware_rollouts_status ON firmware_rollouts(status,release_id,id);
 CREATE INDEX IF NOT EXISTS admin_sessions_expiry ON admin_sessions(expires_at);
 CREATE INDEX IF NOT EXISTS sales_machine_created ON sales(machine_id,created_at);
+CREATE INDEX IF NOT EXISTS sales_client_latest_purchase ON sales(zone_id,client_mac,id DESC) WHERE method IN ('coin','voucher') AND credited_seconds>0;
 CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at);
 `);
   await db.prepare(`UPDATE access_entitlements SET identity_id=(SELECT d.id FROM device_identities d WHERE d.zone_id=access_entitlements.zone_id AND d.last_mac=access_entitlements.client_mac ORDER BY d.updated_at DESC LIMIT 1) WHERE identity_id IS NULL`).run();
@@ -830,9 +831,10 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   async function activeUsers() {
     const leases = new Map(readDhcpLeases().map(lease => [lease.mac, lease]));
     return (await db.prepare(`SELECT a.*,z.name zone_name,m.name machine_name,
+    purchase.method purchase_method,purchase.amount_centavos purchase_amount,purchase.credited_seconds purchase_seconds,purchase.created_at purchase_at,purchase_pulses.total purchase_pulses,
     (SELECT COUNT(*) FROM device_mac_history h WHERE h.identity_id=a.identity_id) mac_history_count,
     (SELECT h.mac FROM device_mac_history h WHERE h.identity_id=a.identity_id AND h.mac<>a.client_mac ORDER BY h.last_seen_at DESC LIMIT 1) previous_mac
-    FROM access_entitlements a JOIN zones z ON z.id=a.zone_id LEFT JOIN machines m ON m.id=a.last_machine_id WHERE a.status IN ('active','paused','blocked') ORDER BY a.updated_at DESC`).all()).map(row => {
+    FROM access_entitlements a JOIN zones z ON z.id=a.zone_id LEFT JOIN machines m ON m.id=a.last_machine_id ${LATEST_PURCHASE_JOIN_SQL} WHERE a.status IN ('active','paused','blocked') ORDER BY a.updated_at DESC`).all()).map(row => {
       const state = accessView(row);
       const lease = leases.get(row.client_mac) || {};
       return {
@@ -850,6 +852,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         auto_reconnect: state.auto_reconnect,
         remaining_seconds: state.remaining_seconds,
         expires_at: state.expires_at,
+        last_purchase: row.purchase_method ? {method:row.purchase_method,amount_centavos:Number(row.purchase_amount),credited_seconds:Number(row.purchase_seconds),purchased_at:row.purchase_at,pulse_count:row.purchase_method==='coin'?Number(row.purchase_pulses):null} : null,
         rate_limit: row.rate_limit,
         bytes_in: Number(row.bytes_in || 0),
         bytes_out: Number(row.bytes_out || 0),
