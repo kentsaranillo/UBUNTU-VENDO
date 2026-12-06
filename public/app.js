@@ -126,7 +126,12 @@ function renderCampaigns() {
   container.innerHTML=campaigns.map(c=>`<article class="campaign-card" data-campaign-id="${Number(c.id)}">${c.image_url?`<img src="${escapeHtml(c.image_url)}" alt="${escapeHtml(c.sponsor||c.name)}" loading="lazy">`:''}<div><small>SPONSORED${c.sponsor?` · ${escapeHtml(c.sponsor)}`:''}</small><strong>${escapeHtml(c.headline)}</strong>${c.body?`<p>${escapeHtml(c.body)}</p>`:''}${/^https:\/\//i.test(c.target_url||'')?`<a href="${escapeHtml(c.target_url)}" target="_blank" rel="noopener noreferrer" data-campaign-click="${Number(c.id)}">Learn more</a>`:''}</div></article>`).join('');
   campaigns.forEach(c=>api('/api/public/ads/impression',{method:'POST',body:JSON.stringify({campaign_id:c.id})}).catch(()=>{}));
 }
-function renderLoyalty(){const loyalty=state.context?.loyalty||{points:0,reward_threshold:100};$('loyaltyBalance').hidden=Number(loyalty.points)<=0;$('loyaltyBalance').innerHTML=`<span>${Number(loyalty.points)||0} WiFi reward points</span>${Number(loyalty.points)>=Number(loyalty.reward_threshold||100)?'<button type="button" class="loyalty-redeem">CLAIM 30 MIN</button>':''}`;}
+let rewardBusy=false;
+function pendingReward(){try{const p=JSON.parse(sessionStore.getItem('vendo_reward_request')||'null');if(p&&p.identity_id!==state.context?.identity_id){sessionStore.removeItem('vendo_reward_request');return null;}return p;}catch{return null;}}
+function rewardOptions(){const rows=[...(state.context?.loyalty?.rewards||[])],pending=pendingReward();if(pending&&!rows.some(r=>r.id===pending.reward_id))rows.unshift({id:pending.reward_id,name:'Pending reward',points:pending.expected_points,duration_seconds:pending.expected_seconds});return rows;}
+function renderLoyalty(){const loyalty=state.context?.loyalty,pending=pendingReward();if(!loyalty)return;$('loyaltyBalance').hidden=false;$('loyaltyBalance').innerHTML='<button type="button" class="loyalty-redeem">REWARDS · '+(Number(loyalty.points)||0)+' PTS</button>';$('rewardsBalance').textContent=(Number(loyalty.points)||0)+' points available';$('rewardsList').innerHTML=rewardOptions().map(r=>'<div class="reward-option"><div><strong>'+escapeHtml(r.name)+'</strong><span>'+r.points+' points → '+duration(r.duration_seconds)+'</span></div><button type="button" class="button primary" data-reward-id="'+escapeHtml(r.id)+'" '+(rewardBusy||pending&&pending.reward_id!==r.id||!pending&&loyalty.points<r.points?'disabled':'')+'>'+ (pending?.reward_id===r.id?'CHECK REDEMPTION':loyalty.points<r.points?'Need '+(r.points-loyalty.points)+' pts':'REDEEM')+'</button></div>').join('')||'<p>No rewards are available. Ask the operator to configure points rewards.</p>';}
+async function refreshLoyalty(){const loyalty=await api('/api/public/loyalty');state.context.loyalty=loyalty;renderAccess();renderLoyalty();return loyalty;}
+async function claimReward(id){if(rewardBusy)return;const reward=rewardOptions().find(r=>r.id===id);if(!reward)return;rewardBusy=true;renderLoyalty();$('rewardsMessage').textContent='Redeeming…';try{let pending;try{pending=JSON.parse(sessionStore.getItem('vendo_reward_request')||'null');}catch{}if(pending&&pending.reward_id!==id)throw Error('Retry your pending reward before selecting another one.');if(!pending){const request_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');pending={request_id,reward_id:id,identity_id:state.context.identity_id,expected_points:reward.points,expected_seconds:reward.duration_seconds};sessionStore.setItem('vendo_reward_request',JSON.stringify(pending));}const result=await api('/api/public/loyalty/redeem',{method:'POST',body:JSON.stringify(pending)});sessionStore.removeItem('vendo_reward_request');state.access=result.access;state.context.loyalty={...state.context.loyalty,...result};renderAccess();$('rewardsMessage').textContent=duration(result.credited_seconds)+' added for '+result.points_spent+' points.';notice('Reward time added.');}catch(error){if(error.status===400||error.status===409){sessionStore.removeItem('vendo_reward_request');await refreshLoyalty().catch(()=>{});}$('rewardsMessage').textContent=error.message;}finally{rewardBusy=false;renderLoyalty();}}
 async function startCheckout(rateId) {
   const button=document.querySelector(`[data-checkout-rate="${Number(rateId)}"]`);if(button)button.disabled=true;
   try { const result=await api('/api/public/payments/checkout',{method:'POST',body:JSON.stringify({rate_id:Number(rateId),machine_id:selectedMachine()})});sessionStore.setItem('vendo_pending_payment',JSON.stringify({orderId:result.order_id,token:result.token}));window.location.assign(result.checkout_url); }
@@ -186,7 +191,7 @@ function configureStations() {
   if (!machines.length) { setPortalState('offline'); notice('The coin station is offline. Voucher access is still available.', true); }
 }
 async function refreshAccess() {
-  try { state.access = await api('/api/public/access'); renderAccess(); }
+  try { state.access = await api('/api/public/access'); renderAccess();refreshLoyalty().catch(()=>{}); }
   catch (error) { notice(error.message, true); }
 }
 async function startCoin() {
@@ -275,7 +280,7 @@ async function completeCoin() {
   $('doneButton').disabled = true;
   try {
     const result = await api(`/api/public/sessions/${state.session.id}/complete`, { method: 'POST', headers: { authorization: `Bearer ${state.session.token}` }, body: '{}' });
-    state.access = result.access; state.session = null; clearTimeout(state.timer); stopCoinCountdown(); stopCoinStream(); stopInsertAudio(); closeModal('coinModal'); renderAccess(); notice('Time added. Internet access is active.');
+    state.access = result.access; state.session = null; clearTimeout(state.timer); stopCoinCountdown(); stopCoinStream(); stopInsertAudio(); closeModal('coinModal'); renderAccess();refreshLoyalty().catch(()=>{}); notice('Time added. Internet access is active.');
   } catch (error) { $('doneButton').disabled = false; notice(error.message, true); }
 }
 async function cancelCoin() {
@@ -300,7 +305,7 @@ async function redeem(event) {
   input.setAttribute('aria-invalid','false');$('voucherError').hidden=true;button.disabled = true; button.textContent = 'CHECKING…'; notice(''); closeVoucherToast();
   try {
     const result = await api('/api/public/vouchers/redeem', { method: 'POST', body: JSON.stringify({ code }) });
-    state.access = result.access; input.value = ''; renderAccess(); const added = duration(result.access?.remaining_seconds || 0); voucherFeedback(`${added} of internet time is now available.`, 'success'); notice('Voucher accepted. Time has been added.');
+    state.access = result.access; input.value = ''; renderAccess();refreshLoyalty().catch(()=>{}); const added = duration(result.access?.remaining_seconds || 0); voucherFeedback(`${added} of internet time is now available.`, 'success'); notice('Voucher accepted. Time has been added.');
   } catch (error) { voucherFeedback(error.message || 'Check the code and try again.'); notice(error.message, true); input.select(); }
   finally { button.disabled = false; button.textContent = themeCopy().redeem; }
 }
@@ -330,7 +335,8 @@ $('ratesButton').addEventListener('click', () => {
 });
 $('ratesList').addEventListener('click',event=>{const button=event.target.closest('[data-checkout-rate]');if(button)startCheckout(button.dataset.checkoutRate)});
 $('campaignShowcase').addEventListener('click',event=>{const link=event.target.closest('[data-campaign-click]');if(link)api('/api/public/ads/click',{method:'POST',body:JSON.stringify({campaign_id:Number(link.dataset.campaignClick)})}).catch(()=>{});});
-$('loyaltyBalance').addEventListener('click',async event=>{const button=event.target.closest('.loyalty-redeem');if(!button)return;button.disabled=true;try{const result=await api('/api/public/loyalty/redeem',{method:'POST',body:'{}'});state.access=result.access;state.context.loyalty.points=result.points;renderLoyalty();renderAccess();notice('30 minutes of WiFi added using your reward points.')}catch(error){notice(error.message,true);button.disabled=false;}});
+$('loyaltyBalance').addEventListener('click',async()=>{openModal('rewardsModal');$('rewardsMessage').textContent='';try{await refreshLoyalty();}catch(error){$('rewardsMessage').textContent=error.message;}});
+$('rewardsList').addEventListener('click',event=>{const b=event.target.closest('[data-reward-id]');if(b)claimReward(b.dataset.rewardId);});
 $('voucherForm').addEventListener('submit', redeem);
 $('voucherToastClose').addEventListener('click', closeVoucherToast);
 $('machineSelect').addEventListener('change', event => { state.machineId = Number(event.target.value); renderRates(); });

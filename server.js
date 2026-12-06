@@ -1909,7 +1909,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     if (pathname.startsWith('/api/admin/sessions')) return 'sessions';
     if (pathname.startsWith('/api/admin/machines') || pathname.startsWith('/api/admin/stations')) return 'machines';
     if (pathname.startsWith('/api/admin/zones')) return 'zones';
-    if (pathname.startsWith('/api/admin/rates')) return 'rates';
+    if (pathname.startsWith('/api/admin/rates')||pathname.startsWith('/api/admin/loyalty')) return 'rates';
     if (pathname.startsWith('/api/admin/vouchers') || pathname.includes('/export/vouchers')) return 'vouchers';
     if (pathname.startsWith('/api/admin/sellers')) return 'sellers';
     if (pathname.startsWith('/api/admin/sales') || pathname.includes('/export/sales') || pathname.startsWith('/api/admin/reports')) return 'sales';
@@ -2273,7 +2273,6 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         const settings = await publicBranding();
         const selectedMachine = machines.find(machine => machine.id === Number(currentZone.default_machine_id)) || (machines.length === 1 ? machines[0] : null);
         const campaigns = settings.portal_theme === 'lite' ? [] : await db.prepare(`SELECT id,name,headline,body,image_url,target_url,sponsor FROM ad_campaigns WHERE enabled=1 AND (zone_id IS NULL OR zone_id=?) AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>?) ORDER BY id DESC LIMIT 3`).all(currentZone.id, nowIso(), nowIso());
-        const loyaltyPoints = (await db.prepare('SELECT COALESCE(SUM(points),0) AS points FROM loyalty_ledger WHERE identity_id=?').get(identity.identity_id))?.points || 0;
         return json(res, 200, {
           portal_url: PORTAL_URL,
           client_mac: mac,
@@ -2296,11 +2295,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
             enabled: (await paymentConfig()).enabled
           },
           campaigns,
-          loyalty: {
-            points: Number(loyaltyPoints),
-            reward_threshold: 100,
-            reward_seconds: 1800
-          }
+          loyalty: await require('./tools/loyalty').summary(db,identity.identity_id)
         });
       }
       if (method === 'POST' && pathname === '/api/public/payments/checkout') {
@@ -2442,11 +2437,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         });
         const ledger = await db.prepare('SELECT points,reason,created_at FROM loyalty_ledger WHERE identity_id=? ORDER BY id DESC LIMIT 25').all(identity.id),
           points = (await db.prepare('SELECT COALESCE(SUM(points),0) points FROM loyalty_ledger WHERE identity_id=?').get(identity.id)).points;
-        return json(res, 200, {
-          points,
-          ledger,
-          reward_threshold: 100
-        });
+        return json(res,200,{...(await require('./tools/loyalty').summary(db,identity.id)),ledger});
       }
       if (method === 'POST' && pathname === '/api/public/loyalty/redeem') {
         const mac = await requireMac(req, res);
@@ -2457,30 +2448,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         if (!identity) return json(res, 401, {
           error: 'Refresh the portal before redeeming rewards'
         });
-        const points = Number((await db.prepare('SELECT COALESCE(SUM(points),0) points FROM loyalty_ledger WHERE identity_id=?').get(identity.id)).points);
-        if (points < 100) return json(res, 409, {
-          error: 'You need 100 points to claim 30 minutes of WiFi'
-        });
-        const reference = `REWARD-${crypto.randomBytes(12).toString('hex')}`;
-        await db.exec('BEGIN IMMEDIATE');
-        await db.query('SELECT id FROM device_identities WHERE id=$1 FOR UPDATE', [identity.id]);
-        try {
-          const current = Number((await db.prepare('SELECT COALESCE(SUM(points),0) points FROM loyalty_ledger WHERE identity_id=?').get(identity.id)).points);
-          if (current < 100) throw Object.assign(new Error('You need 100 points to claim 30 minutes of WiFi'), {
-            status: 409
-          });
-          await db.prepare('INSERT INTO loyalty_ledger(identity_id,points,reason,reference) VALUES(?,-100,?,?)').run(identity.id, '30-minute WiFi reward', reference);
-          const access = await grantAccess(zone.id, mac, 1800, '5M/5M', clientIp(req));
-          await db.prepare(`INSERT INTO sales(zone_id,client_mac,method,amount_centavos,credited_seconds,reference) VALUES(?,?,'manual',0,?,?)`).run(zone.id, mac, 1800, reference);
-          await db.exec('COMMIT');
-          return json(res, 200, {
-            access,
-            points: current - 100
-          });
-        } catch (error) {
-          await db.exec('ROLLBACK');
-          throw error;
-        }
+        const body=await readBody(req);return json(res,200,await require('./tools/loyalty').redeem(db,{identityId:identity.id,zoneId:zone.id,mac,ip:clientIp(req),body,grantAccess,accessState}));
       }
       if (pathname.startsWith('/api/admin/payments') || pathname.startsWith('/api/admin/campaigns')) {
         const admin = await adminAuth(req, res);
@@ -2928,6 +2896,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         req.networkChange=await networkCoordinator.begin(currentAdmin.username,pathname);res.setHeader('x-network-change-id',req.networkChange.id);
       }
       if(currentAdmin&&await networkOps.handle(req,res,method,pathname,url,currentAdmin))return;
+      if(pathname==='/api/admin/loyalty/rewards'){const loyalty=require('./tools/loyalty');if(method==='GET')return json(res,200,{rewards:await loyalty.rewards(db)});if(method==='PUT'){const body=await readBody(req),rows=loyalty.validate(body.rewards);await db.transaction(async()=>{await db.prepare('INSERT INTO settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at').run('loyalty_rewards',JSON.stringify(rows),nowIso());await event('info','loyalty.rewards_updated','Points rewards updated',{actor:currentAdmin.username,count:rows.length});});return json(res,200,{rewards:rows});}}
+
       if (method === 'GET' && pathname === '/api/admin/me') return json(res, 200, {
         user: adminRoleProfile(currentAdmin)
       });

@@ -1,10 +1,10 @@
 {
-  "script": "portal-app.e203be495d82.js",
+  "script": "portal-app.2d23a7d45ea2.js",
   "styles": {
-    "lite": "portal-lite.177ec8003a54.css",
-    "battle-royale": "portal-battle-royale.84303f0d9700.css",
-    "neon": "portal-neon.88c60862c693.css",
-    "ad-showcase": "portal-ad-showcase.e5e56fa6f38f.css"
+    "lite": "portal-lite.59420360efc0.css",
+    "battle-royale": "portal-battle-royale.3ae0dea9b104.css",
+    "neon": "portal-neon.00bd8af4a69a.css",
+    "ad-showcase": "portal-ad-showcase.8ed29a8f6b90.css"
   },
-  "id": "d4a7fa817efe"
+  "id": "df0773dc108e"
 }

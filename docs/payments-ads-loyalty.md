@@ -40,37 +40,12 @@ Admin → System → Sponsored WiFi campaigns creates, edits, pauses, schedules,
 
 ## Loyalty
 
-The device identity cookie keeps points with a customer across private MAC changes handled by VendoOS. Coin purchases and redeemed non-PayMongo vouchers earn one point per PHP 10; PayMongo purchases use the WiFi rate's configured point award when present, otherwise the same PHP 10 rule. Each 100 points can be exchanged for 30 minutes at the default 5 Mbps rate (or the gateway's configured global speed). Payment and coin ledger references are unique, so retries cannot award duplicate points. The portal shows the balance and enables the reward button when eligible.
+The device identity cookie keeps points with a customer across private MAC changes handled by VendoOS. Coin purchases now use the points configured on the cash packages selected by the existing best-time pricing algorithm. Package points add together when several packages are purchased. When the selected packages award zero points, the legacy fallback remains one point per PHP 10 of the purchase. Redeemed non-PayMongo vouchers retain the same PHP 10 fallback. PayMongo purchases use the rate's configured award when present, otherwise that fallback; their voucher redemption does not award again.
 
-## Backups and offsite copies
+In **WiFi rates → Points earned from cash rates**, configure cash-package awards. Under **Redeem points for WiFi time**, create up to 20 reward tiers, each with a name, points cost, day/hour/minute/second duration, speed and enabled state. The existing 100-point / 30-minute reward remains the default until rewards are saved. Removing or disabling a tier stops new claims without deleting customer points.
 
-The existing daily backup timer creates SQLite online backups, runs `PRAGMA integrity_check`, and retains 30 days locally. Admin → System → Backups supports download, verify, restore, and batch delete. Restore creates a safety backup first and validates the candidate before replacement.
+Customers tap **REWARDS · N PTS** on any portal, see the available points-to-time offers and tap **REDEEM**. Unaffordable tiers show the additional points needed. Successful redemption deducts the configured points and adds its time to existing access; paused access stays paused. The global speed policy still takes precedence. The reward claim itself does not earn purchase points.
 
-An optional encrypted offsite copy can be enabled in `/etc/debian-vendoos/vendo.env`:
+Points debit, time grant and the zero-cash sale are one PostgreSQL transaction. A per-identity advisory lock serializes claims; unique request references make retries safe. An insufficient balance, blocked customer, disabled tier or changed displayed cost/time cannot partially consume points. The portal retains a pending request across connection failures and offers **CHECK REDEMPTION**, including when the tier was subsequently removed. Clearing portal storage loses the local pending receipt, but the server's recorded transaction remains intact.
 
-```ini
-OFFSITE_BACKUP_SSH_TARGET=backup-user@backup.example.com
-OFFSITE_BACKUP_PATH=/srv/vendoos-backups
-OFFSITE_BACKUP_SSH_KEY=/etc/debian-vendoos/offsite-backup-key
-OFFSITE_BACKUP_ENCRYPTION_KEY_FILE=/etc/debian-vendoos/offsite-backup-passphrase
-```
-
-Install the SSH private key and passphrase file as root-readable mode `0600`. Pin the backup server's host key in root's `known_hosts` before enabling strict SSH verification. The daily backup job encrypts its already-verified SQLite copy with OpenSSL AES-256-CBC/PBKDF2 before transfer; VendoOS does not copy the passphrase to the remote server. Keep an independent protected copy of the passphrase. Enabling any one `OFFSITE_BACKUP_*` value requires all four. The remote destination must exist and remote retention must be managed on the backup host.
-
-Decrypt an offsite file on a trusted machine with the matching key file:
-
-```sh
-openssl enc -d -aes-256-cbc -pbkdf2 -iter 310000 \
-  -pass file:/secure/path/offsite-backup-passphrase \
-  -in vendo-YYYYMMDDTHHMMSSZ.db.enc -out vendo-restore.dump
-```
-
-Then run `pg_restore --list vendo-restore.dump` before importing through Admin restore.
-
-## Admin and network security
-
-- Keep Admin on a management VLAN or VPN. Do not expose port 3080 directly to the public Internet.
-- Use HTTPS for the public portal when online checkout is enabled; only expose the webhook path through the reverse proxy.
-- Give operators least-privilege roles and rotate unique passwords. Restrict `/etc/debian-vendoos/vendo.env` to root.
-- Keep PayMongo test/live keys paired with their respective webhook signing secret.
-- The capacity card reports active stations, event-loop delay, WAL/database size, active requests, errors, memory, and uptime. Use it with the WAN/VLAN health panels to spot degradation before increasing station density.
+Regression coverage includes simultaneous identical retries, concurrent distinct claims against one balance, blocked-grant rollback, changed costs, reward removal, role restrictions, configured coin awards and all four portal themes. Tests use an isolated database and do not add production points.

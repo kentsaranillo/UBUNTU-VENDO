@@ -45,8 +45,8 @@ function createPostgresFinance(db,{leaseSeconds=20,clock=()=>Date.now()}={}) {
       [zone,mac,paused?'paused':'active',paused?null:future(total),paused?total:0,rate,ip,machine,iso()]);
     return state(zone,mac);
   }
-  async function loyalty(zone,mac,amount,reference,reason) {
-    const points=Math.floor(number(amount)/1000);
+  async function loyalty(zone,mac,amount,reference,reason,configured=0) {
+    const points=number(configured)||Math.floor(number(amount)/1000);
     if(points<=0)return;
     await db.query(`INSERT INTO loyalty_ledger(identity_id,points,reason,reference)
       SELECT id,$3,$4,$5 FROM device_identities WHERE zone_id=$1 AND last_mac=$2
@@ -68,12 +68,12 @@ function createPostgresFinance(db,{leaseSeconds=20,clock=()=>Date.now()}={}) {
     const divisor=available.reduce((g,r)=>gcd(g,number(r.price_centavos)),0);
     const units=Math.floor(amount/divisor);
     if(units>1000000)fail('Coin amount requires administrator review');
-    const dp=Array(units+1).fill(null);dp[0]={seconds:0,rate_limit:available[0].rate_limit};
+    const dp=Array(units+1).fill(null);dp[0]={seconds:0,rate_limit:available[0].rate_limit,points:0};
     let best=dp[0];
     for(let i=1;i<=units;i++)for(const r of available){
       const cost=number(r.price_centavos)/divisor;
       if(cost<=i&&dp[i-cost]){
-        const candidate={seconds:dp[i-cost].seconds+number(r.duration_seconds),rate_limit:r.rate_limit};
+        const candidate={seconds:dp[i-cost].seconds+number(r.duration_seconds),rate_limit:r.rate_limit,points:(dp[i-cost].points||0)+number(r.points||0)};
         if(!dp[i]||candidate.seconds>dp[i].seconds)dp[i]=candidate;
         if(dp[i].seconds>best.seconds)best=dp[i];
       }
@@ -97,7 +97,7 @@ function createPostgresFinance(db,{leaseSeconds=20,clock=()=>Date.now()}={}) {
     const access=await grant(session.zone_id,session.client_mac,result.seconds,result.rate_limit,session.client_ip,session.machine_id);
     await db.query(`INSERT INTO sales(machine_id,zone_id,client_mac,method,amount_centavos,credited_seconds,session_id,reference)
       VALUES($1,$2,$3,'coin',$4,$5,$6,$7)`,[session.machine_id,session.zone_id,session.client_mac,session.amount_centavos,result.seconds,sessionId,`COIN-${sessionId}`]);
-    await loyalty(session.zone_id,session.client_mac,session.amount_centavos,`COIN-${sessionId}`,'Coin session');
+    await loyalty(session.zone_id,session.client_mac,session.amount_centavos,`COIN-${sessionId}`,'Coin session',result.points||0);
     await db.query("INSERT INTO events(level,type,message,details_json) VALUES('info','coin.completed',$1,$2)",[`Coin session ${sessionId} credited`,JSON.stringify({machine_id:session.machine_id,seconds:result.seconds})]);
     const updated=await db.get("UPDATE coin_sessions SET status='completed',recovery_pending=0,credited_seconds=$1,completed_at=$2 WHERE id=$3 RETURNING *",[result.seconds,iso(),sessionId]);
     return {session:updated,access,duplicate:false};
