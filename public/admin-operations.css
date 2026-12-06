@@ -1,0 +1,124 @@
+/* Live customers and station operations: shared structure, scoped presentation. */
+.operations-action-label{display:none}
+.operations-view{--ops-edge:#30445c;--ops-muted:#a6b8cd;--ops-accent:#66ddc3;--ops-surface:#142235}
+.operations-view .operations-subtitle{color:var(--ops-muted);font-size:.8125rem;line-height:1.5;margin:.375rem 0 0}
+.operations-view.workspace-module .panel-head h2{font-size:1.25rem;letter-spacing:-.025em}
+.operations-view.workspace-module .panel-head{align-items:end;gap:1rem;margin-bottom:1rem;flex-wrap:wrap}
+.operations-view .operations-search,.operations-view .operations-filters>label{display:grid;gap:.375rem;color:var(--ops-muted);font-size:.75rem;font-weight:600;min-width:0}
+.operations-view .operations-search{flex:1;min-width:10rem;max-width:26rem}
+.operations-view .operations-search input{width:100%;min-width:0!important}
+.operations-view .operations-filters{display:flex;flex:1;align-items:end;flex-wrap:wrap;min-width:0}
+.operations-view.workspace-module :is(input[type="search"],select){border-color:var(--ops-edge);background:#0e1928;box-shadow:none}
+.operations-view .workspace-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.operations-view.workspace-module .workspace-summary>div{display:flex;flex-direction:column;align-items:start;justify-content:center;gap:.375rem;background:var(--ops-surface);border:1px solid var(--ops-edge);border-radius:.625rem;padding:.875rem}
+.operations-view.workspace-module .workspace-summary small{color:var(--ops-muted);font-size:.75rem}
+.operations-view.workspace-module .workspace-summary strong{color:#eef6ff;font-size:1.625rem;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.operations-view.workspace-module .workspace-summary>div:nth-child(2) strong{color:var(--ops-accent)}
+.operations-view #sessionStationFilter{padding:.625rem .75rem;margin-bottom:.75rem;border:1px solid #387263;background:#16372f;border-radius:.5rem;color:#b1f5e3;justify-content:space-between;font-size:.8125rem}
+.operations-view .operations-selection{padding:.625rem;margin:.75rem 0;border:1px solid var(--ops-edge);border-radius:.5rem;background:#101b2a;flex-wrap:wrap}
+.operations-view #sessionSelectionCount{font-size:.75rem;color:var(--ops-muted)}
+.operations-view .operations-select-all{display:inline-flex;align-items:center;gap:.375rem;min-height:2.75rem;color:#d8e8f8;font-size:.8125rem;cursor:pointer}
+.operations-view #sessionBatchMessage:empty,.operations-view #stationSalesNotice:empty{display:none}
+.operations-view #sessionBatchMessage{padding:.5rem .75rem;margin:.5rem 0;border-left:3px solid var(--ops-accent);color:#d4e3f4;font-size:.8125rem}
+.operations-view.workspace-module #deleteSelectedSessions:disabled{opacity:.5}
+.operations-view.workspace-module #clearSelectedSessions{background:transparent;border-color:transparent}
+.operations-view.workspace-module .table-wrap{max-height:none;border:0;overflow:visible;background:transparent;border-radius:0}
+.operations-view.workspace-module table{width:100%;min-width:0;border-collapse:separate;border-spacing:0 .625rem;table-layout:fixed}
+.operations-view.workspace-module table thead{display:none}
+.operations-view.workspace-module table tbody{display:grid;gap:.75rem}
+.operations-view.workspace-module table tr{display:grid;position:relative;grid-template-columns:repeat(2,minmax(0,1fr));padding:.875rem;border:1px solid var(--ops-edge);border-radius:.625rem;background:#142235;gap:.75rem;align-items:start}
+.operations-view.workspace-module .table-wrap td{display:flex;flex-direction:column;align-items:start;gap:.25rem;border:0!important;background:transparent!important;padding:0!important;white-space:normal;overflow-wrap:anywhere;min-width:0;font-size:.875rem;line-height:1.45}
+.operations-view.workspace-module td[data-label]::before{content:attr(data-label);color:var(--ops-muted);font-size:.6875rem;font-weight:600;letter-spacing:.025em}
+.operations-view.workspace-module td[colspan]{grid-column:1/-1;padding:1.5rem .5rem!important;align-items:center;text-align:center}
+.operations-view.workspace-module td:is(.station-identity,.session-identity){grid-column:1/-1;padding-right:2rem!important}
+.operations-view.workspace-module td:is(.station-identity,.session-identity)>strong{font-size:1rem;color:#f2f7ff;line-height:1.35}
+.operations-view td.session-identity::before,.operations-view td.session-actions-cell::before,.operations-view td.station-actions-cell::before{display:none}
+.operations-view .session-identity br{display:none}
+.operations-view td small{font-size:.75rem!important;color:var(--ops-muted)}
+.operations-view .station-identity small{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem}
+.operations-view .station-dot{width:.4375rem;height:.4375rem;border-radius:50%;background:#f1838d;display:inline-block;flex-shrink:0}
+.operations-view .station-dot.online{background:var(--ops-accent)}
+.operations-view.workspace-module td.selection-column{position:absolute;right:.625rem;top:.625rem;display:block}
+.operations-view input[type="checkbox"]{width:1.25rem;height:1.25rem;accent-color:var(--ops-accent);cursor:pointer;margin:.375rem}
+.operations-view.workspace-module tr.is-selected{border-color:var(--ops-accent);box-shadow:inset 3px 0 var(--ops-accent)}
+.operations-view.workspace-module td.session-remaining{color:#eff8ff;font-weight:700;font-size:.9375rem;font-variant-numeric:tabular-nums}
+.operations-view td.session-usage span{display:block;font-variant-numeric:tabular-nums;font-size:.8125rem}
+.operations-view .badge{display:inline-flex;align-items:center;gap:.375rem;border-radius:.375rem;padding:.25rem .5rem;font-size:.6875rem;line-height:1.4;text-transform:capitalize;letter-spacing:0}
+.operations-view .badge.online{background:#173b33;color:#84edcb}
+.operations-view .badge.offline{background:#3d2b36;color:#f4a5ad}
+.operations-view .badge.status-paused{background:#41351f;color:#f6cc85}
+.operations-view .badge.status-expired{background:#2c3747;color:#b8c8db}
+.operations-view .badge::before{content:'';width:.375rem;height:.375rem;border-radius:50%;background:currentColor}
+.operations-view.workspace-module td:is(.session-actions-cell,.station-actions-cell){grid-column:1/-1;border-top:1px solid var(--ops-edge)!important;padding-top:.75rem!important;align-self:end}
+.operations-view.workspace-module :is(.session-actions,.station-actions){display:flex;flex-wrap:wrap;gap:.375rem;width:100%}
+.operations-view.workspace-module :is(.session-icon-button,.station-icon-button){display:inline-flex;align-items:center;justify-content:center;gap:.375rem;width:auto;min-width:2.75rem;min-height:2.75rem;height:auto;padding:.5rem .625rem;border:1px solid #38506a;border-radius:.4375rem;background:#1c3047;color:#dceafa;font-size:.75rem}
+.operations-view .operations-action-label{display:inline;font-weight:600;white-space:nowrap}
+.operations-view :is(.session-icon-button,.station-icon-button) svg{width:1rem;height:1rem;flex:none}
+.operations-view.workspace-module :is(.session-icon-button,.station-icon-button).danger{color:#f5a3ac;background:#322633;border-color:#5a3945}
+.operations-view.workspace-module :is(.session-icon-button,.station-icon-button):hover:not(:disabled){background:#29445e;border-color:#77b6c7;color:#fff}
+.operations-view.workspace-module :is(.session-icon-button,.station-icon-button):focus-visible{outline:2px solid var(--ops-accent);outline-offset:3px}
+.operations-view.workspace-module [data-station-clients]{display:inline-flex;align-items:center;justify-content:center;min-width:3.25rem;min-height:2.5rem;border:1px solid #387969;border-radius:.4375rem;background:#193b34;color:#a6f1dc;padding:.375rem .75rem}
+.operations-view [data-station-clients] strong{font-size:1.125rem;font-variant-numeric:tabular-nums}
+.operations-view #stationClientsUpdated{display:block;font-size:.6875rem;margin-top:.25rem;color:var(--ops-muted)}
+.operations-view #stationCount{display:block;margin-top:.625rem;color:#d7e6f7;font-size:.75rem}
+.operations-view .operations-enrollment{padding:.75rem!important;border-style:dashed;background:transparent}
+.operations-view .operations-enrollment summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none;min-height:2.75rem;gap:1rem}
+.operations-view .operations-enrollment summary::-webkit-details-marker{display:none}
+.operations-view .operations-enrollment summary strong{font-size:.8125rem;color:#d5e5f6}
+.operations-view .operations-enrollment summary small{display:block;color:var(--ops-muted);font-size:.75rem;margin-top:.25rem}
+.operations-view .operations-enrollment summary>span:last-child{font-size:1.25rem;color:var(--ops-accent)}
+.operations-view .operations-enrollment[open] summary>span:last-child{transform:rotate(45deg)}
+.operations-view .operations-enrollment p{font-size:.8125rem;line-height:1.6;max-width:65ch}
+.operations-view #stationHealthStrip{display:flex;gap:.375rem;flex-wrap:wrap;margin:.75rem 0}
+.operations-view #stationHealthStrip .ncc-filter{display:inline-flex;align-items:center;gap:.5rem;min-height:2.75rem;padding:.5rem .75rem;border-radius:.4375rem;font-size:.75rem;border:1px solid var(--ops-edge);background:#101c2b;color:#c1d0e2}
+.operations-view #stationHealthStrip .ncc-filter.selected{border-color:var(--ops-accent);background:#1a3c36;color:#b3f5e3}
+.operations-view #stationHealthStrip .ncc-filter b{font-size:.8125rem}
+.operations-view #stationHealthStrip .ncc-filter.failed b{color:#f8a0ab}.operations-view #stationHealthStrip .ncc-filter.warning b{color:#f6cc85}
+#sessionsTab.operations-view .panel-head,#stationsTab.operations-view .panel-head{display:flex;flex-direction:column;align-items:stretch}
+#sessionsTab.operations-view .panel-head>div,#stationsTab.operations-view .panel-head>div{width:100%;min-width:0}
+#sessionsTab.operations-view .operations-filters{display:grid;grid-template-columns:1fr;gap:.75rem;width:100%}
+#sessionsTab.operations-view .operations-filters>label{width:100%;max-width:none}
+#sessionsTab.operations-view .operations-filters select{width:100%}
+#stationsTab.operations-view .operations-search{width:100%;max-width:none}
+#sessionsTab.operations-view .session-table-wrap{max-height:none;overflow:visible}
+#stationsTab.operations-view .station-actions{padding-top:0;border:0;justify-content:flex-start}
+#stationsTab.operations-view .station-actions-cell::before{display:none}
+#stationsTab.operations-view #openCustomerVlans{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;width:auto;min-width:2.75rem;min-height:2.75rem;padding:.5rem .75rem}
+#sessionsTab.operations-view .session-actions .session-icon-button,#stationsTab.operations-view .station-actions .station-icon-button{display:inline-flex;width:auto;height:auto;min-height:2.75rem;min-width:2.75rem;padding:.5rem .625rem;flex:0 0 auto}
+.operations-view .workspace-summary{border:0!important;background:transparent!important;padding:0!important}
+@media(min-width:768px){
+ .operations-view.workspace-module table tbody{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .operations-view.workspace-module table tr{height:100%;align-content:start}
+ .operations-view.workspace-module .workspace-summary>div{flex-direction:row;align-items:center;justify-content:space-between}
+ .operations-view .operations-filters{flex:0 1 auto}
+ #sessionsTab.operations-view .panel-head,#stationsTab.operations-view .panel-head{flex-direction:row;align-items:end}
+ #sessionsTab.operations-view .panel-head>div:first-child,#stationsTab.operations-view .panel-head>div:first-child{flex:1;width:auto;min-width:13rem}
+ #sessionsTab.operations-view .operations-filters{display:flex;width:auto;flex:1;min-width:20rem}
+ #sessionsTab.operations-view .operations-filters>label{width:auto}
+ #stationsTab.operations-view .operations-search{max-width:22rem;width:auto}
+}
+@media(min-width:1280px){
+ #sessionsTab.operations-view .session-table-wrap{max-height:67dvh;overflow:auto}
+ .operations-view.workspace-module .table-wrap{overflow:auto;max-height:67dvh;border:1px solid var(--ops-edge);border-radius:.5rem;scrollbar-width:thin}
+ .operations-view.workspace-module table{display:table;table-layout:auto;min-width:62rem;border-spacing:0}
+ .operations-view.workspace-module table thead{display:table-header-group}
+ .operations-view.workspace-module table tbody{display:table-row-group}
+ .operations-view.workspace-module table tr{display:table-row;padding:0;border:0;background:transparent}
+ .operations-view.workspace-module .table-wrap td{display:table-cell!important;padding:.75rem .625rem!important;border-bottom:1px solid #2a3b50!important;vertical-align:middle;white-space:nowrap;font-size:.8125rem}
+ .operations-view.workspace-module .table-wrap th{position:sticky;top:0;z-index:1;background:#101c2b;padding:.75rem .625rem;color:var(--ops-muted);font-size:.6875rem;letter-spacing:.025em}
+ .operations-view.workspace-module td[data-label]::before{display:none}
+ .operations-view.workspace-module td.selection-column{position:static;width:2.75rem}
+ .operations-view.workspace-module td:is(.session-identity,.station-identity){padding-right:.75rem!important;white-space:normal;min-width:10rem;max-width:18rem}
+ .operations-view.workspace-module td:is(.session-identity,.station-identity)>strong{font-size:.875rem}
+ .operations-view td:is(.session-identity,.station-identity) small{display:block;margin-top:.25rem}
+ .operations-view.workspace-module tr.is-selected td{background:#193a34!important}
+ .operations-view.workspace-module tr:hover td{background:#1b2d43!important}
+ .operations-view.workspace-module :is(.session-actions,.station-actions){display:grid;grid-template-columns:repeat(4,2rem);gap:.25rem;min-width:8.75rem}
+ .operations-view.workspace-module :is(.session-icon-button,.station-icon-button){min-width:2rem;min-height:2rem;width:2rem;padding:.375rem}
+ .operations-view :is(.session-actions,.station-actions) .operations-action-label{display:none}
+ .operations-view.workspace-module td:is(.session-actions-cell,.station-actions-cell){border-top:0!important;padding-top:.625rem!important}
+ .operations-view.workspace-module td[colspan]{display:table-cell;text-align:center;padding:2rem!important}
+ .operations-view.workspace-module .station-network>span:first-child{display:block;margin-bottom:.25rem}
+ #sessionsTab.operations-view .session-actions .session-icon-button,#stationsTab.operations-view .station-actions .station-icon-button{width:2rem;min-width:2rem;min-height:2rem;padding:.375rem}
+}
+@media(pointer:coarse){.operations-view.workspace-module :is(.session-icon-button,.station-icon-button){min-width:2.75rem;min-height:2.75rem}.operations-view.workspace-module :is(.session-actions,.station-actions){display:flex}}
