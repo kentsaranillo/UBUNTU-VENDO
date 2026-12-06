@@ -26,6 +26,7 @@ PAUSE_FILE=${VENDO_RESTORE_PAUSE_FILE:-${DATA_DIR:-/var/lib/debian-vendoos}/post
 pg() { runuser -u postgres -- env PGHOST=/var/run/postgresql "$@"; }
 app() { runuser -u vendo -- env PGHOST=/var/run/postgresql "$@"; }
 services=(debian-vendoos.service vendo-access-sync.service vendo-vlan-sync.service vendo-multiwan.service)
+[ ! -f /etc/systemd/system/vendo-subscriber-worker.service ] || services+=(vendo-subscriber-worker.service)
 start_services() {
   systemctl start "${services[@]}"
   for attempt in {1..20}; do

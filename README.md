@@ -51,7 +51,7 @@ sudo bash install-vendo.sh --check \
   --management-cidr 192.168.1.0/24
 ```
 
-Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.9.11` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
+Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.10.0` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
 
 An existing VendoOS installation is refused **before any package, application or network changes**. For an installed system, use the release deployment workflow below; do not rerun the fresh installer.
 
@@ -252,3 +252,5 @@ Each **Vendo stations** row includes **Reset sales** for Owner/Admin. Confirmati
 The station inventory uses compact desktop rows and responsive mobile cards. Icon actions provide View, Restart, Edit, Reset sales and Delete with accessible names and tooltips. View opens a read-only details dialog containing firmware, GPIO assignments, network and heartbeat telemetry. Existing write permissions and reset confirmations apply.
 
 Admin module presentation is enhanced by `public/admin-workspace.css` and `public/admin-workspace.js`. It provides compact tables, labeled filters, scoped summary metrics, action icons and responsive forms across the operational modules. Network is explicitly excluded from DOM enhancement and styling; changes must preserve its computed layout and controls. The customer portal and its editor preview are excluded from action enhancement.
+
+IPoE and PPPoE subscriber servers are managed in **Network → Customers → IPoE / PPPoE**. See [subscriber setup, architecture and verification](docs/SUBSCRIBER-SERVERS.md).

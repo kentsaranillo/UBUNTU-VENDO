@@ -1,0 +1,22 @@
+[Unit]
+Description=VendoOS IPoE and PPPoE subscriber engine
+After=network-online.target vendo-firewall.service
+Wants=network-online.target
+[Service]
+Type=simple
+User=root
+Group=vendo
+Environment=DATA_DIR=/var/lib/debian-vendoos
+EnvironmentFile=/etc/debian-vendoos/vendo.env
+ExecStart=/opt/vendo-accel/sbin/accel-pppd -c ${DATA_DIR}/subscribers/engine.conf -p /run/debian-vendoos/subscriber-engine.pid
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/debian-vendoos /run/debian-vendoos
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE
+[Install]
+WantedBy=multi-user.target

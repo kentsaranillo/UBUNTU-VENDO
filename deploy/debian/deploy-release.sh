@@ -63,8 +63,14 @@ mkdir -p "$BACKUPS"
 tar -czf "$backup" -C "$APP" --exclude=./data --exclude=./.git --exclude='*/.pio' --exclude=./backups .
 sh "$APP/deploy/debian/backup.sh"
 systemctl stop vendo-recovery.timer
+[ ! -f /etc/systemd/system/vendo-subscriber-worker.service ] || systemctl stop vendo-subscriber-worker.service
 changed=1
 cp -a "$stage/." "$APP/"
+for unit in vendo-subscriber-worker.service vendo-subscriber-engine.service vendo-subscriber-install.service; do
+  [ ! -f "$APP/deploy/debian/$unit" ] || install -m 0644 "$APP/deploy/debian/$unit" "/etc/systemd/system/$unit"
+done
+systemctl daemon-reload
+[ ! -f "$APP/tools/subscriber-worker.js" ] || systemctl enable --now vendo-subscriber-worker.service
 (cd "$APP" && npm ci --omit=dev --ignore-scripts)
 chown -R root:root "$APP/public" "$APP/deploy"
 systemctl restart debian-vendoos vendo-access-sync vendo-multiwan vendo-vlan-sync

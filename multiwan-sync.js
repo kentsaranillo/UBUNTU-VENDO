@@ -233,6 +233,7 @@ async function main() {
         if (/^[A-Za-z0-9_.:-]+$/.test(name)) names.add(name);
       }
     } catch {}
+    try { const subscribers=JSON.parse(fs.readFileSync('/run/debian-vendoos/subscriber-interfaces.json','utf8'));if(Date.now()-Date.parse(subscribers.sampled_at)<15000)for(const name of subscribers.interfaces||[])if(/^[A-Za-z0-9_.:-]{1,15}$/.test(name))names.add(name); } catch {}
     return [...names];
   }
   const pbrNft=require('./tools/policy-routing').buildRules;

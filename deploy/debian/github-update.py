@@ -25,7 +25,7 @@ REQUESTS = Path('/run/debian-vendoos/update-requests')
 PROCESSING = Path('/run/debian-vendoos/update-processing')
 UNITS = Path('/etc/systemd/system')
 SERVICES = ['debian-vendoos', 'vendo-access-sync', 'vendo-vlan-sync', 'vendo-multiwan']
-UNIT_FILES = [name + '.service' for name in SERVICES] + ['vendo-update.service', 'vendo-update.path', 'vendo-remote.service', 'vendo-remote.path', 'vendo-remote.timer', 'vendo-network-monitor.service', 'vendo-streaming-dns.service', 'vendo-network.service', 'vendo-firewall.service']
+UNIT_FILES = [name + '.service' for name in SERVICES] + ['vendo-update.service', 'vendo-update.path', 'vendo-remote.service', 'vendo-remote.path', 'vendo-remote.timer', 'vendo-network-monitor.service', 'vendo-streaming-dns.service', 'vendo-network.service', 'vendo-firewall.service', 'vendo-subscriber-worker.service', 'vendo-subscriber-engine.service', 'vendo-subscriber-install.service']
 ALLOWED = {'install.sh', 'server.js', 'system-updates.js', 'postgres-db.js', 'postgres-network.js',
            'postgres-reads.js', 'postgres-schema.js', 'postgres-finance.js', 'postgres-store.js',
            'coin-updates.js', 'interface-telemetry.js', 'package.json', 'package-lock.json',
@@ -187,6 +187,8 @@ def rollback(job):
         run(['systemctl','stop','vendo-network-monitor.service'])
     if (UNITS/'vendo-streaming-dns.service').exists():
         run(['systemctl','stop','vendo-streaming-dns.service'])
+    if (UNITS/'vendo-subscriber-worker.service').exists():
+        run(['systemctl','stop','vendo-subscriber-worker.service'])
     run(['systemctl', 'stop'] + SERVICES)
     if job.get('changed'):
         run(['rsync', '-a', '--delete', '--exclude=data', '--exclude=backups', '--exclude=firmware', str(Path(job['backup']) / 'source') + '/', str(APP) + '/'], timeout=180)
@@ -197,6 +199,10 @@ def rollback(job):
     run(['systemctl', 'daemon-reload'])
     run(['systemctl', 'start'] + SERVICES)
     healthy(job['port'])
+    if (APP/'tools/subscriber-worker.js').exists() and (UNITS/'vendo-subscriber-worker.service').exists():
+        run(['systemctl','start','vendo-subscriber-worker.service'])
+    elif (UNITS/'vendo-subscriber-engine.service').exists():
+        run(['systemctl','stop','vendo-subscriber-engine.service'])
     if (APP/'tools/network-monitor.js').exists() and (UNITS/'vendo-network-monitor.service').exists():
         run(['systemctl','start','vendo-network-monitor.service'])
     clear_pause(job)
@@ -266,6 +272,8 @@ def perform(job):
                 run(['systemctl','stop','vendo-network-monitor.service'])
             if (UNITS/'vendo-streaming-dns.service').exists():
                 run(['systemctl','stop','vendo-streaming-dns.service'])
+            if (UNITS/'vendo-subscriber-worker.service').exists():
+                run(['systemctl','stop','vendo-subscriber-worker.service'])
             run(['systemctl', 'stop'] + SERVICES)
             if active_coins(env):
                 raise ValueError('Coin insertion started before maintenance. Update cancelled.')
@@ -287,6 +295,7 @@ def perform(job):
             report(job, 'verifying', 85, 'Waiting for controller and network services to become healthy.')
             healthy(job['port'])
             run(['systemctl','enable','--now','vendo-network-monitor.service'])
+            run(['systemctl','enable','--now','vendo-subscriber-worker.service'])
             clear_pause(job)
             if job.get('recovery_timer'):
                 run(['systemctl', 'start', 'vendo-recovery.timer'])

@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id),panel=$('networkTab');if(!panel)return;
- const views={wan:{interfaces:[$('interfaceLinksPanel')],multiwan:[$('multiWanPanel')],routing:[$('pbrPanel')],bandwidth:[$('interfaceSpeedForm')],setup:[$('networkRolesPanel')]},customers:{dhcp:[$('dhcpPanel')],bypass:[$('networkBypassPanel')],vlans:[$('stationEnrollForm')?.closest('.enroll-panel'),$('zoneList')?.closest('article')],speed:[$('userSpeedForm')]}};
+ const views={wan:{interfaces:[$('interfaceLinksPanel')],multiwan:[$('multiWanPanel')],routing:[$('pbrPanel')],bandwidth:[$('interfaceSpeedForm')],setup:[$('networkRolesPanel')]},customers:{servers:[$('subscriberPanel')],dhcp:[$('dhcpPanel')],bypass:[$('networkBypassPanel')],vlans:[$('stationEnrollForm')?.closest('.enroll-panel'),$('zoneList')?.closest('article')],speed:[$('userSpeedForm')]}};
  const selected={wan:'interfaces',customers:'dhcp'};let busy=false,timer,data={},history=[],pending=null,reviewResolve;
  const visible=()=>admin.token&&!$('adminApp').classList.contains('hidden')&&panel.classList.contains('active');
  const canEdit=()=>typeof canWrite==='function'&&canWrite('network');
@@ -13,7 +13,7 @@
  for(const nav of [$('networkWanNav'),$('networkCustomersNav')])nav.addEventListener('click',e=>{const button=e.target.closest('[data-network-view]');if(!button)return;selected[nav.id==='networkWanNav'?'wan':'customers']=button.dataset.networkView;subviews();});
  panel.addEventListener('click',e=>{const button=e.target.closest('[data-network-section]');if(!button)return;const key=button.dataset.networkSection;const group=Object.keys(views).find(g=>views[g][key]);if(group)window.openNetworkView(group,key);});
  const originalApi=api;
- const critical=(method,path)=>!['GET','HEAD'].includes(method)&&(/^\/api\/admin\/network\/(?:interfaces\/[^/]+\/config|wan-sources|multiwan|pbr|settings|maintenance)$/.test(path)||path==='/api/admin/stations/enroll'||/^\/api\/admin\/zones(?:\/\d+)?$/.test(path));
+ const critical=(method,path)=>!['GET','HEAD'].includes(method)&&(/^\/api\/admin\/network\/(?:interfaces\/[^/]+\/config|wan-sources|multiwan|pbr|settings|maintenance|subscriber-server)$/.test(path)||path==='/api/admin/stations/enroll'||/^\/api\/admin\/zones(?:\/\d+)?$/.test(path));
  function diffHtml(rows){return rows.length?'<div class="table-wrap"><table><thead><tr><th>Setting</th><th>Before</th><th>After</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.key)+'</td><td>'+esc(format(r.before))+'</td><td>'+esc(format(r.after))+'</td></tr>').join('')+'</tbody></table></div>':'<p>No settings differ.</p>';}
  async function review(path,method,body){const check=await originalApi('/api/admin/network/preflight',{method:'POST',body:JSON.stringify({route:path,method,body})});return showPreview(check);}
  function showPreview(check){if(!check.valid)throw Error((check.introduced||[]).map(f=>f.message).join('; ')||'Network configuration has conflicts');$('networkApplyPreview').innerHTML=diffHtml(check.changes||[])+((check.change_count||0)>200?'<p>Showing the first 200 of '+check.change_count+' field changes.</p>':'')+(check.conflicts?.length?'<p class="network-muted">'+esc(check.conflicts.map(f=>f.message).join(' · '))+'</p>':'');return new Promise(resolve=>{reviewResolve=resolve;$('networkApplyDialog').showModal();});}

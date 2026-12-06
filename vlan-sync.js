@@ -206,7 +206,9 @@ async function main() {
         const ipv6File=path.join(RUN_DIR,'customer-ipv6.nft');if(!fs.existsSync(ipv6File)||fs.readFileSync(ipv6File,'utf8')!==ipv6Rules||!run('/usr/sbin/nft',['list','table','inet','vendo_customer_ipv6'],true)){fs.writeFileSync(ipv6File,ipv6Rules,{mode:0o600});run('/usr/sbin/nft',['-c','-f',ipv6File]);run('/usr/sbin/nft',['-f',ipv6File]);}
         syncNftSet('customer_interfaces', customerInterfaces);
         syncNftSet('wan_interfaces', new Set(wans));
+        const subscriberConfig={...require('./tools/subscribers').defaults(),...JSON.parse(config.network_subscriber_server||'{}')},subscriberDhcp=require('./tools/subscribers').dhcpConfig(subscriberConfig,subscriberConfig.enabled&&subscriberConfig.ipoe?await db.all('SELECT * FROM subscriber_accounts ORDER BY id'):[]);
         const signature = JSON.stringify({
+          subscriberDhcp,
           active: active.map(zone => [zone.id, zone.updated_at]),
           customer,
           wans,
@@ -233,6 +235,7 @@ async function main() {
             const name = interfaceName(zone);
             lines.push(`interface=${name}`, `dhcp-range=${name},${zone.dhcp_start},${zone.dhcp_end},${zone.netmask},12h`, `dhcp-option=${name},option:router,${zone.gateway}`, `dhcp-option=${name},option:dns-server,${CLIENT_DNS}`);
           }
+          if(subscriberDhcp)lines.push(subscriberDhcp);
           fs.writeFileSync(CONFIG_FILE, `${lines.join('\n')}\n`, {
             mode: 0o644
           });

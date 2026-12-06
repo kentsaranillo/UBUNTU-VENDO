@@ -56,7 +56,8 @@ async function main() {
     return match ? `${match[1]}${match[2].toLowerCase()}bit` : '';
   }
   async function limitRows() {
-    return (await asyncMap(await db.prepare(LIMITED_ACCESS_SQL).all(), async row => {
+    const c={...require('./tools/subscribers').defaults(),...JSON.parse(await setting('network_subscriber_server')||'{}')},subscriberRows=c.enabled&&c.ipoe?(await db.all("SELECT * FROM subscriber_accounts WHERE kind='ipoe'")).filter(a=>require('./tools/subscribers').active(a)).map(a=>({id:'subscriber-'+a.id,ip_address:a.ip_address,rate_limit:a.download_kbps+'K/'+a.upload_kbps+'K',managed:1,parent_if:c.parent_interface,vlan_id:c.vlan_id})):[];
+    return (await asyncMap([...(await db.prepare(LIMITED_ACCESS_SQL).all()),...subscriberRows], async row => {
       const [download, upload] = String(row.rate_limit || '').split('/').map(tcRate);
       return {
         ...row,

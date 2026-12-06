@@ -69,8 +69,10 @@ async function main() {
   });
   const db = new PostgresDatabase();
   await db.initialize();
+  await require('./tools/subscribers').initialize(db);
   const networkChanges=require('./tools/network-changes');await networkChanges.initialize(db,{create:true});const networkCoordinator=networkChanges.createChanges(db);
   const networkOps=require('./tools/network-api').createNetworkApi({db,json,readBody,leases:readDhcpLeases,sessions:activeUsers,systemSnapshot,settingsMap,coordinator:networkCoordinator,event});
+  const subscriberApi=require('./tools/subscriber-api').createSubscriberApi({db,json,readBody,settingsMap,systemSnapshot,event,dataDir:DATA_DIR});
   const remoteAccess=require('./tools/remote-access').createRemoteAccess();
   const systemUpdates = require('./system-updates').createSystemUpdates({
     activeNetwork:async()=>Boolean(await networkChanges.current(db)),
@@ -2899,6 +2901,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         const check=await networkOps.preflight(pathname,body,method);if(!check.valid)return json(res,409,{error:'Network conflict detected. No configuration was changed.',conflicts:check.introduced});
         req.networkChange=await networkCoordinator.begin(currentAdmin.username,pathname);res.setHeader('x-network-change-id',req.networkChange.id);
       }
+      if(currentAdmin&&await subscriberApi(req,res,method,pathname,currentAdmin))return;
       if(currentAdmin&&await networkOps.handle(req,res,method,pathname,url,currentAdmin))return;
       if(pathname==='/api/admin/loyalty/rewards'){const loyalty=require('./tools/loyalty');if(method==='GET')return json(res,200,{rewards:await loyalty.rewards(db)});if(method==='PUT'){const body=await readBody(req),rows=loyalty.validate(body.rewards);await db.transaction(async()=>{await db.prepare('INSERT INTO settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at').run('loyalty_rewards',JSON.stringify(rows),nowIso());await event('info','loyalty.rewards_updated','Points rewards updated',{actor:currentAdmin.username,count:rows.length});});return json(res,200,{rewards:rows});}}
 
