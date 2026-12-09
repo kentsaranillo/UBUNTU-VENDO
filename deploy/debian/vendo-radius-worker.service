@@ -1,0 +1,22 @@
+[Unit]
+Description=VendoOS private RADIUS configuration worker
+After=postgresql.service debian-vendoos.service network-online.target
+Requires=postgresql.service debian-vendoos.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+[Service]
+Type=simple
+User=root
+Group=vendo
+WorkingDirectory=/opt/debian-vendoos
+EnvironmentFile=/etc/debian-vendoos/vendo.env
+ExecStart=/usr/local/bin/node /opt/debian-vendoos/tools/isp-radius-worker.js
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=full
+[Install]
+WantedBy=multi-user.target

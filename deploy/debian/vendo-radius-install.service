@@ -1,0 +1,10 @@
+[Unit]
+Description=Install VendoOS FreeRADIUS REST bridge dependencies
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+User=root
+ExecStart=/bin/sh /opt/debian-vendoos/deploy/debian/install-radius.sh
+TimeoutStartSec=20min
+UMask=0077

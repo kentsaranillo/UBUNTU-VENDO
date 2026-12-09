@@ -1,4 +1,4 @@
-# Central ISP workspace — first implementation
+# Central ISP workspace — v0.12.0
 
 Open **Admin → ISP platform**. The central workspace runs beside the existing
 gateway on the first server. Existing coin portals, paid sessions, DHCP, PPPoE,
@@ -19,7 +19,9 @@ IPoE, WAN workers and shaping retain their local operation.
 - Pole survey printing: pole code, municipality, barangay, cable type, total
   attachments, cooperative acknowledgement, remarks and coordinates.
 - Installation/repair work orders and branch audit history.
-- HSGQ and VSOL inventory profiles with an operator-supplied model field.
+- HSGQ/VSOL read-only SNMP system/interface monitoring, configurable model OIDs, optical/ONU metric alerts and cached freshness.
+- Monthly prepaid billing, explicit policy enrollment, partial-payment protection, versioned activation/suspension and gateway apply acknowledgements.
+- Private FreeRADIUS PAP/CHAP authentication, accounting and bounded PPPoE subscription roaming.
 
 The initial `MAIN` branch and this server's gateway are created once. No
 customers, invoices, payments, OLT readings or historical sales are invented.
@@ -47,10 +49,9 @@ GCash/Maya selections in this workspace are **manual verified receipts**. They
 do not start a PayMongo checkout or verify a webhook. Existing vendo voucher
 checkout remains separate. Do not record funds until actually confirmed.
 
-This build does not yet provide recurring invoice jobs, taxes, credit notes,
-refunds, consolidated cross-branch customer invoices or payment-triggered
-subscriber provisioning. Service inventory stays `planned`; paid invoice state
-does not assert that a gateway activated a subscriber.
+Monthly jobs create invoices only for explicitly enrolled service policies. A full payment advances the contiguous paid term and queues activation; partial payments do not activate. The gateway must apply its subscriber configuration before the service displays Active. A failed apply remains visible and retries. Grace requires a previously paid term and never gives the first unpaid term free access.
+
+See [automatic billing](ISP-BILLING.md), [OLT monitoring](ISP-MONITORING.md), and [RADIUS and roaming setup](ISP-RADIUS.md). Taxes, credit notes/refunds, cross-branch consolidated invoices and model-specific OLT write provisioning remain outside these workflows.
 
 ## Enroll another gateway
 
@@ -86,11 +87,7 @@ Gateway heartbeat, source measurement freshness and interface quality are
 different states. A reporting gateway can have stale subscriber/WAN samples.
 The GUI reads cached values and never runs network probes itself.
 
-HSGQ/VSOL labels accept any model as inventory. This does **not** establish that
-every model has the same SNMP OIDs or provisioning commands. Direct OLT polling,
-optical levels, ONU discovery and write provisioning are not implemented by
-these generic profiles. They require verified model/firmware adapters and a
-test device. No OLT write commands are issued by this release.
+HSGQ/VSOL profiles use standard read-only system and IF-MIB polling. Optical and ONU metrics use administrator-supplied numeric OIDs with scale/enum mappings. An unsupported OID is shown as unsupported; no vendor value is invented. SNMPv3 authPriv is supported; legacy v2c is optional. Direct OLT write provisioning is not performed.
 
 ## Data and recovery
 
@@ -106,6 +103,4 @@ totals are database aggregates over all records. This initial workspace needs
 pagination before larger inventories are managed from the GUI.
 
 See [the full architecture and remaining rollout](CENTRAL-ISP-PLATFORM.md) and
-[the independent-gateway acceptance rules](FEATURE-ROADMAP.md). Central RADIUS,
-shared roaming reservations, command reconciliation, remote provisioning,
-automated billing and full model-specific NMS remain future stages.
+[the independent-gateway acceptance rules](FEATURE-ROADMAP.md). Shared prepaid coin-wallet roaming and model-specific OLT write provisioning remain separate future stages. This release provides monthly PPPoE subscription roaming; IPoE and coin vouchers remain gateway-bound.

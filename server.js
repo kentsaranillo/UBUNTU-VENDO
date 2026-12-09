@@ -435,7 +435,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   const seedSetting = db.prepare(`INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING`);
   const ispPlatform=require('./tools/isp-platform');
   await ispPlatform.initialize(db);
-  const ispApi=ispPlatform.createApi({db,json,readBody});
+  const ispApi=ispPlatform.createApi({db,json,readBody,dataDir:DATA_DIR});
   await seedSetting.run('brand_name', 'VendoOS WiFi');
   await seedSetting.run('currency', 'PHP');
   await seedSetting.run('timezone', 'Asia/Manila');
@@ -2889,7 +2889,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         });
       }
       if (pathname.startsWith('/api/staff/')) return await staffRoute(req, res, method, pathname);
-      if(pathname==='/api/gateway/sync'&&await ispApi(req,res,method,pathname,url,null))return;
+      if((pathname.startsWith('/api/gateway/')||pathname.startsWith('/api/internal/radius/'))&&await ispApi(req,res,method,pathname,url,null))return;
       let currentAdmin = null;
       if (pathname.startsWith('/api/admin/')) {
         currentAdmin = await adminAuth(req, res);
@@ -4623,7 +4623,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   // Finalize unattended coin sessions promptly when the customer-facing countdown reaches zero.
   const maintenance = setInterval(async () => cleanup(true).catch(() => console.error('Database maintenance failed')), 1000);
   const usageSampler = setInterval(()=>sampleSystemUsage().catch(()=>console.error('Usage sampling failed')), 2000);
-  const stopIspCollector=ispPlatform.startLocalCollector(db);
+  const stopIspCollector=ispPlatform.startLocalCollector(db,DATA_DIR);
   server.listen(PORT, HOST, () => console.log(`Debian VendoOS listening on http://${HOST}:${PORT}`));
   function shutdown() {
     clearInterval(maintenance);

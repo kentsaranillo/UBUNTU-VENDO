@@ -82,3 +82,7 @@ Use scoped enrollment credentials, revocation, audit records and a private manag
 - Test queue/storage limits and reconnection bursts without starving local portal, coin processing or PostgreSQL connections.
 
 This is the agreed development scope, not a claim of deployed functionality. Implementation and release verification must be tracked against the milestones above.
+
+## v0.12.0 implementation update
+
+Recurring monthly prepaid billing, versioned gateway activation acknowledgements, read-only HSGQ/VSOL SNMP monitoring with model OID mapping, and private PAP/CHAP RADIUS subscription roaming are implemented. This is PPPoE monthly subscription roaming with bounded leases, not a shared prepaid coin wallet or seamless layer-2 handoff. Existing financial ownership rules above still apply. See [ISP operations](ISP-OPERATIONS.md), [billing](ISP-BILLING.md), [monitoring](ISP-MONITORING.md), and [RADIUS setup and limits](ISP-RADIUS.md).

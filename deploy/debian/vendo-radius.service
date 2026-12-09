@@ -1,0 +1,30 @@
+[Unit]
+Description=VendoOS private FreeRADIUS authentication and accounting
+After=network-online.target debian-vendoos.service
+Requires=debian-vendoos.service
+Wants=network-online.target
+ConditionPathExists=/var/lib/vendo-radius/live/radiusd.conf
+StartLimitIntervalSec=0
+[Service]
+Type=simple
+User=freerad
+Group=freerad
+ExecStart=/usr/sbin/freeradius -f -d /var/lib/vendo-radius/live
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+RuntimeDirectory=vendo-radius
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+UMask=0077
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/run/vendo-radius
+InaccessiblePaths=-/var/lib/debian-vendoos -/etc/debian-vendoos
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=

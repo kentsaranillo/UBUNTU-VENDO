@@ -2,9 +2,9 @@
 
 ## Central ISP workspace
 
-The first central multi-branch workspace is available under **Admin → ISP platform** on the existing server. It includes branch access assignments, customer/service inventory, invoices and partial manual payments, a financial journal, gateway enrollment and cached telemetry, durable sale receipt synchronization, FTTH inventory/port assignments, pole survey printing and work orders. See [setup, billing rules and current limits](docs/ISP-OPERATIONS.md).
+The central multi-branch workspace is available under **Admin → ISP platform** on the existing server. It includes branch access assignments, customer/service inventory, invoices and partial manual payments, a financial journal, gateway enrollment and cached telemetry, durable sale receipt synchronization, FTTH inventory/port assignments, pole survey printing and work orders. See [setup, billing rules and current limits](docs/ISP-OPERATIONS.md).
 
-HSGQ and VSOL models can be entered in inventory. Model-specific OLT polling/provisioning, automated subscriber activation, recurring billing and central RADIUS/roaming remain subsequent stages. Existing local paid access continues independently. See the [architecture](docs/CENTRAL-ISP-PLATFORM.md) and [feature roadmap](docs/FEATURE-ROADMAP.md).
+HSGQ and VSOL use read-only standard SNMP monitoring with configurable model OIDs. Enrolled monthly services receive recurring prepaid invoices and payment-triggered activation with gateway acknowledgements. Private FreeRADIUS provides PAP/CHAP and bounded PPPoE subscription roaming; the built-in gateway has an explicit RADIUS mode. Optical OIDs need the actual model MIB, and OLT write provisioning and shared coin-wallet roaming remain separate stages. Existing local paid access continues independently. See the [architecture](docs/CENTRAL-ISP-PLATFORM.md) and [feature roadmap](docs/FEATURE-ROADMAP.md).
 
 ## Compact admin console
 
