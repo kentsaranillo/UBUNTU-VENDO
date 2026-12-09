@@ -8,6 +8,8 @@ HSGQ and VSOL use read-only standard SNMP monitoring with configurable model OID
 
 The [research-led customer workflow](docs/ISP-CUSTOMER-WORKFLOW.md) adds a plan catalog, frozen sold-service terms, customer workspace and service-linked installation checklists. See the [platform comparison and delivery sequence](docs/ISP-RESEARCH-AND-BUILD.md).
 
+The [support and customer portal](docs/ISP-SUPPORT-AND-PORTAL.md) connects scoped tickets, SLA queues, correlated incidents and physical circuits. Customers can use [hosted invoice checkout](docs/ISP-INVOICE-CHECKOUT.md) when the gateway is configured. Provisioning readiness exposes missing hardware qualifications rather than guessing OLT write commands.
+
 ## Compact admin console
 
 All eleven admin modules, including Network, use compact headers, tables and consistent action icons. Hover or focus an icon for its hint. Help buttons open explanations without leaving the form; Escape closes help. Mobile controls retain 44px touch targets, and lengthy tables scroll within their panels. Customer portal designs remain independent of these admin styles.

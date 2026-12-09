@@ -435,7 +435,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   const seedSetting = db.prepare(`INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING`);
   const ispPlatform=require('./tools/isp-platform');
   await ispPlatform.initialize(db);
-  const ispApi=ispPlatform.createApi({db,json,readBody,dataDir:DATA_DIR});
+  const ispApi=ispPlatform.createApi({db,json,readBody,dataDir:DATA_DIR,paymentConfig});
+  const customerPortalApi=require('./tools/isp-customer-portal').createApi({db,json,readBody,dataDir:DATA_DIR,paymentConfig,store:require('./tools/subscribers').secretStore(DATA_DIR)});
   await seedSetting.run('brand_name', 'VendoOS WiFi');
   await seedSetting.run('currency', 'PHP');
   await seedSetting.run('timezone', 'Asia/Manila');
@@ -2157,6 +2158,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       if (!['GET', 'HEAD'].includes(method) && fs.existsSync(path.join(DATA_DIR, 'postgres-cutover.pause'))) return json(res, 503, {
         error: 'Portal is restarting. Please retry shortly.'
       });
+      if(pathname.startsWith('/api/customer/')&&await customerPortalApi(req,res,method,pathname,url))return;
       if (method === 'POST' && pathname === '/api/webhooks/paymongo') {
         const config = await paymentConfig();
         const raw = await readRawBody(req, 256 * 1024);
@@ -2172,17 +2174,21 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           });
         }
         const eventData = envelope?.data || {},
-          eventType = cleanText(eventData.attributes?.type, 100);
+          eventType = cleanText(eventData.attributes?.type || (envelope.event_type==='send.webhook'?eventData.type:''), 100);
         if (eventType !== 'checkout_session.payment.paid') return json(res, 200, {
           received: true,
           ignored: true
         });
-        const eventId = cleanText(eventData.id, 100),
-          session = eventData.attributes?.data;
+        let eventId = cleanText(eventData.id, 100),session = eventData.attributes?.data;
+        let ispPayment=false,normalizedPayment=null;
+        const candidate=session||(envelope.event_type==='send.webhook'?eventData.data:null);
+        ispPayment=String(candidate?.attributes?.reference_number||'').startsWith('ISP-');
+        if(ispPayment||envelope.event_type==='send.webhook'){try{normalizedPayment=require('./tools/isp-checkout').normalizeEvent(envelope);eventId=normalizedPayment.event_id;session=normalizedPayment.session;}catch(error){return json(res,400,{error:'Invalid checkout payment event'});}}
         if (!eventId || !session?.id || !session?.attributes) return json(res, 400, {
           error: 'Incomplete payment event'
         });
         try {
+          if(ispPayment){const result=await require('./tools/isp-checkout').fulfill(db,session,eventId,{mode:config.mode,livemode:normalizedPayment.livemode,store:require('./tools/subscribers').secretStore(DATA_DIR)});return json(res,200,{received:true,state:result.state||'received'});}
           await fulfillPaymongoSession(session, eventId);
         } catch (error) {
           console.error('PayMongo fulfillment error:', error.message);
@@ -2256,6 +2262,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           litePortal,portalTheme
         });
       }
+      if(method==='GET'&&['/customer','/customer/'].includes(pathname))return sendFile(req,res,path.join(PUBLIC_DIR,'customer.html'));
       if (method === 'GET' && pathname === '/admin') return sendFile(req, res, path.join(PUBLIC_DIR, 'admin.html'));
       if (method === 'GET' && ['/seller', '/collector'].includes(pathname)) return sendFile(req, res, path.join(PUBLIC_DIR, 'staff.html'));
       if (method === 'GET' && pathname.startsWith('/assets/')) {

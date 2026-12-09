@@ -1,4 +1,4 @@
-# Central ISP workspace — v0.14.0
+# Central ISP workspace — v0.15.0
 
 Open **Admin → ISP platform**. The central workspace runs beside the existing
 gateway on the first server. Existing coin portals, paid sessions, DHCP, PPPoE,
@@ -23,10 +23,20 @@ IPoE, WAN workers and shaping retain their local operation.
 - HSGQ/VSOL read-only SNMP system/interface monitoring, configurable model OIDs, optical/ONU metric alerts and cached freshness.
 - Monthly prepaid billing, explicit policy enrollment, partial-payment protection, versioned activation/suspension and gateway apply acknowledgements.
 - Private FreeRADIUS PAP/CHAP authentication, accounting and bounded PPPoE subscription roaming.
+- Scoped support tickets, public replies/private notes, assignments, SLA targets and deduplicated in-app escalations.
+- Background incident correlation with delayed/unknown source states, parent grouping and mapped customer/service impact.
+- Exclusive service/ONU/NAP reservations, circuit traces and explicit provisioning readiness.
+- Separate customer account portal with own invoices, payments, services, support and password/session controls.
+- Hosted GCash/Maya invoice checkout with signature verification, idempotent ledger allocation and financial-review reconciliation.
 
 The initial `MAIN` branch and this server's gateway are created once. No
 customers, invoices, payments, OLT readings or historical sales are invented.
 Customer billing records are branch-owned in this first implementation.
+
+See [support and customer portal](ISP-SUPPORT-AND-PORTAL.md),
+[invoice checkout](ISP-INVOICE-CHECKOUT.md), and
+[physical circuits and provisioning readiness](ISP-PROVISIONING.md). Live OLT
+write adapters remain blocked until exact hardware/firmware and access are verified.
 
 ## Staff access
 
@@ -49,9 +59,11 @@ details fails. Concurrent payment requests lock the invoice before allocation;
 the total cannot exceed its balance. Posted payments and journal records
 cannot be changed or deleted through ordinary database DML.
 
-GCash/Maya selections in this workspace are **manual verified receipts**. They
-do not start a PayMongo checkout or verify a webhook. Existing vendo voucher
-checkout remains separate. Do not record funds until actually confirmed.
+GCash/Maya selections in the manual receipt form are **manual verified receipts**.
+That form does not start a PayMongo checkout. Customer online
+invoice checkout verifies its own provider notification before posting a payment.
+Existing vendo voucher checkout remains separate. Do not record manual funds
+until actually confirmed.
 
 Monthly jobs create invoices only for explicitly enrolled service policies. A full payment advances the contiguous paid term and queues activation; partial payments do not activate. The gateway must apply its subscriber configuration before the service displays Active. A failed apply remains visible and retries. Grace requires a previously paid term and never gives the first unpaid term free access.
 

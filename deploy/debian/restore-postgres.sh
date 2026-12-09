@@ -68,6 +68,9 @@ app /usr/local/bin/node /opt/debian-vendoos/tools/subscriber-restore-check.js "$
 if [[ $MODE == --test ]]; then echo 'PostgreSQL temporary restore passed'; exit 0; fi
 read -r confirmation
 [[ $confirmation == RESTORE ]] || { echo 'Type RESTORE to apply' >&2; exit 1; }
+# A database restore must not revive an old customer login session.
+app psql -d "$STAGE" -v ON_ERROR_STOP=1 -qAtc "DO \$\$ BEGIN IF to_regclass('public.isp_portal_sessions') IS NOT NULL THEN DELETE FROM public.isp_portal_sessions; END IF; END \$\$;"
+
 STOPPED=1
 printf 'PostgreSQL restore validation\n' > "$PAUSE_FILE"
 systemctl stop "${services[@]}"

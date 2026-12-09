@@ -119,3 +119,25 @@ status is visible without scrolling to a distant table column.
 
 Real HSGQ/VSOL write provisioning was not tested or enabled. No external
 customer messages, payment charges or production example accounts were created.
+
+
+## v0.15 operating workflow extension
+
+Support threads, elapsed-time SLA queues, deduplicated in-app escalations,
+background correlated incidents, exclusive ONU/NAP reservations and physical
+traces are implemented. A separate customer account portal provides own-account
+services, invoices, payment history, public support and password/session controls.
+Hosted invoice checkout uses the configured PayMongo gateway and verified funds
+allocation, with an operator review queue for ambiguous/conflicting outcomes.
+
+The independent gateway/ledger rules remain in force. New CRM/support/portal
+writes are central-owned; no central outage enters the local coin-credit path.
+Provisioning plans and the adapter test contract are implemented, while real
+HSGQ/VSOL writes remain blocked until exact device/firmware access is qualified.
+External email/SMS reminder delivery and unrestricted shared-credit transfer are
+not enabled by these workflows.
+
+The v0.15 native suite completed 283 tests: 281 passed, zero failed, two root-only
+installer rehearsals skipped. Browser checks cover staff and customer flows at
+320/390/768/1440 pixels. All payment-provider calls in tests were mocked; the
+real HTTP integration test used signed fixture callbacks and no real charges.

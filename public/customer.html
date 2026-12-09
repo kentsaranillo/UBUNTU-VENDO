@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#163b42">
+<meta name="robots" content="noindex,nofollow">
+<title>Kingslink · My account</title>
+<link rel="icon" href="/assets/defaults/vendo-logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/customer.css?v=1">
+<script src="/assets/customer.js?v=1" defer></script>
+</head>
+<body>
+<header class="brand-bar"><a class="brand" href="/customer" aria-label="Kingslink customer account"><span class="brand-mark" aria-hidden="true">K</span><span>KINGSLINK<small>CUSTOMER ACCOUNT</small></span></a><span class="brand-caption">Your connection, clearly.</span></header>
+<main>
+<section id="customerLogin" class="login-layout" aria-labelledby="loginTitle">
+<div class="login-intro"><p class="eyebrow">A LITTLE LESS ADMIN</p><h1>Your account.<br>Your peace of mind.</h1><p>Check your connection, see your bills, and reach our support team in one place.</p><div class="intro-line"><span aria-hidden="true">01</span> Services &amp; plan details</div><div class="intro-line"><span aria-hidden="true">02</span> Invoices &amp; payment history</div><div class="intro-line"><span aria-hidden="true">03</span> Help when you need it</div></div>
+<div class="login-card"><p class="eyebrow">WELCOME BACK</p><h2 id="loginTitle">Sign in to your account</h2><p class="muted">Use the customer login supplied by your provider.</p><form id="customerLoginForm"><label>Customer login<input name="login" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required></label><label>Password<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label><button class="primary" type="submit">Sign in <span aria-hidden="true">→</span></button></form><p id="loginMessage" class="message" role="status" aria-live="polite"></p><p class="login-help">Need a login or password reset? Contact your provider’s support team.</p></div>
+</section>
+<section id="customerApp" hidden aria-labelledby="accountTitle">
+<div class="account-heading"><div><p class="eyebrow" id="accountBranch">MY ACCOUNT</p><h1 id="accountTitle">Welcome back</h1><p id="accountReference" class="muted"></p></div><div class="heading-actions"><button class="secondary" id="customerRefresh" type="button">↻ Refresh</button><button class="secondary" id="customerLogout" type="button">Log out</button></div></div>
+<nav class="account-nav" aria-label="Customer account"><button type="button" data-view="overview" aria-pressed="true">Overview</button><button type="button" data-view="services" aria-pressed="false">My services</button><button type="button" data-view="billing" aria-pressed="false">Billing</button><button type="button" data-view="support" aria-pressed="false">Support</button><button type="button" data-view="security" aria-pressed="false">Security</button></nav>
+<p id="accountMessage" class="message" role="status" aria-live="polite"></p><div id="accountContent"></div>
+</section>
+<dialog id="customerInvoice" aria-labelledby="invoiceTitle"><div class="dialog-heading"><h2 id="invoiceTitle">Invoice</h2><button id="closeInvoice" type="button" class="icon-button" aria-label="Close invoice">×</button></div><div id="invoiceContent"></div></dialog>
+</main>
+<footer><span>Kingslink customer care</span><span>Clear bills. Connected people.</span></footer>
+</body>
+</html>

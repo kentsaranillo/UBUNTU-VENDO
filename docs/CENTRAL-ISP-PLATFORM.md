@@ -148,6 +148,6 @@ Before building vendor adapters, inventory branch count, peak subscribers, gatew
 - [RADIUS Dynamic Authorization — RFC 5176](https://www.rfc-editor.org/info/rfc5176/)
 - [Broadband Forum USP / TR-369](https://usp.technology/specification/)
 
-## Implementation status — v0.14.0
+## Implementation status — v0.15.0
 
-Branch enrollment/synchronization, recurring billing/activation, read-only monitoring and private RADIUS are implemented. Research-led plan catalogs, customer workspaces and structured installation work orders extend the operational workflow. This document remains the full target architecture; its later stages are not all delivered. See [ISP operations](ISP-OPERATIONS.md) for the exact available functions, enrollment procedure and remaining work.
+Branch enrollment/synchronization, recurring billing/activation, read-only monitoring and private RADIUS are implemented. Research-led plan catalogs, customer workspaces, structured field jobs, support/SLA queues, correlated incidents, fiber reservations and the separate customer payment/support portal extend the operational workflow. Model-specific production OLT writes remain unqualified until real hardware/firmware access is verified. This document remains the full target architecture; its later stages are not all delivered. See [ISP operations](ISP-OPERATIONS.md) for the exact available functions, enrollment procedure and remaining work.
