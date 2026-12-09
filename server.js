@@ -433,6 +433,9 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   await db.prepare(`UPDATE access_entitlements SET identity_id=(SELECT d.id FROM device_identities d WHERE d.zone_id=access_entitlements.zone_id AND d.last_mac=access_entitlements.client_mac ORDER BY d.updated_at DESC LIMIT 1) WHERE identity_id IS NULL`).run();
   await db.prepare(`INSERT OR IGNORE INTO device_mac_history(identity_id,zone_id,mac,first_seen_at,last_seen_at) SELECT id,zone_id,last_mac,created_at,updated_at FROM device_identities`).run();
   const seedSetting = db.prepare(`INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING`);
+  const ispPlatform=require('./tools/isp-platform');
+  await ispPlatform.initialize(db);
+  const ispApi=ispPlatform.createApi({db,json,readBody});
   await seedSetting.run('brand_name', 'VendoOS WiFi');
   await seedSetting.run('currency', 'PHP');
   await seedSetting.run('timezone', 'Asia/Manila');
@@ -1885,12 +1888,12 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   const ADMIN_ROLES = new Set(['owner', 'admin', 'technician', 'collector', 'seller', 'viewer']);
   const FULL_ACCESS_ROLES = new Set(['owner', 'admin']);
   const ROLE_MODULES = {
-    owner: ['overview', 'sessions', 'stations', 'rates', 'vouchers', 'sellers', 'sales', 'collections', 'network', 'system', 'activity'],
-    admin: ['overview', 'sessions', 'stations', 'rates', 'vouchers', 'sellers', 'sales', 'collections', 'network', 'system', 'activity'],
-    technician: ['overview', 'sessions', 'stations', 'rates', 'network', 'system', 'activity'],
+    owner: ['isp', 'overview', 'sessions', 'stations', 'rates', 'vouchers', 'sellers', 'sales', 'collections', 'network', 'system', 'activity'],
+    admin: ['isp', 'overview', 'sessions', 'stations', 'rates', 'vouchers', 'sellers', 'sales', 'collections', 'network', 'system', 'activity'],
+    technician: ['isp', 'overview', 'sessions', 'stations', 'rates', 'network', 'system', 'activity'],
     collector: ['overview', 'sales', 'collections', 'activity'],
     seller: ['overview', 'rates', 'vouchers', 'sellers', 'sales', 'activity'],
-    viewer: ['overview', 'sessions', 'stations', 'rates', 'vouchers', 'sellers', 'sales', 'collections', 'network', 'system', 'activity']
+    viewer: ['isp', 'overview', 'sessions', 'stations', 'rates', 'vouchers', 'sellers', 'sales', 'collections', 'network', 'system', 'activity']
   };
   const ROLE_WRITE_SCOPES = {
     owner: ['*'],
@@ -1942,6 +1945,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   }
   function adminCan(row, method, pathname) {
     const role = normalizedAdminRole(row.role);
+    if(pathname.startsWith('/api/admin/isp/'))return ['owner','admin','technician','viewer'].includes(role);
     const group = adminEndpointGroup(pathname);
     if(pathname==='/api/admin/system/remote-access'||group==='backups')return FULL_ACCESS_ROLES.has(role);
     if(/^\/api\/admin\/firmware\/\d+\/download$/.test(pathname))return FULL_ACCESS_ROLES.has(role)||role==='technician';
@@ -2885,6 +2889,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         });
       }
       if (pathname.startsWith('/api/staff/')) return await staffRoute(req, res, method, pathname);
+      if(pathname==='/api/gateway/sync'&&await ispApi(req,res,method,pathname,url,null))return;
       let currentAdmin = null;
       if (pathname.startsWith('/api/admin/')) {
         currentAdmin = await adminAuth(req, res);
@@ -2902,6 +2907,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         req.networkChange=await networkCoordinator.begin(currentAdmin.username,pathname);res.setHeader('x-network-change-id',req.networkChange.id);
       }
       if(currentAdmin&&await subscriberApi(req,res,method,pathname,currentAdmin))return;
+      if(currentAdmin&&await ispApi(req,res,method,pathname,url,currentAdmin))return;
       if(currentAdmin&&await networkOps.handle(req,res,method,pathname,url,currentAdmin))return;
       if(pathname==='/api/admin/loyalty/rewards'){const loyalty=require('./tools/loyalty');if(method==='GET')return json(res,200,{rewards:await loyalty.rewards(db)});if(method==='PUT'){const body=await readBody(req),rows=loyalty.validate(body.rewards);await db.transaction(async()=>{await db.prepare('INSERT INTO settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at').run('loyalty_rewards',JSON.stringify(rows),nowIso());await event('info','loyalty.rewards_updated','Points rewards updated',{actor:currentAdmin.username,count:rows.length});});return json(res,200,{rewards:rows});}}
 
@@ -4617,10 +4623,12 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   // Finalize unattended coin sessions promptly when the customer-facing countdown reaches zero.
   const maintenance = setInterval(async () => cleanup(true).catch(() => console.error('Database maintenance failed')), 1000);
   const usageSampler = setInterval(()=>sampleSystemUsage().catch(()=>console.error('Usage sampling failed')), 2000);
+  const stopIspCollector=ispPlatform.startLocalCollector(db);
   server.listen(PORT, HOST, () => console.log(`Debian VendoOS listening on http://${HOST}:${PORT}`));
   function shutdown() {
     clearInterval(maintenance);
     clearInterval(usageSampler);
+    stopIspCollector();
     server.close(async () => {
       await db.close();
       process.exit(0);

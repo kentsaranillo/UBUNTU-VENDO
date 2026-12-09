@@ -1,8 +1,10 @@
 # Debian VendoOS
 
-## Planned feature update
+## Central ISP workspace
 
-Independent gateways with optional central management and RADIUS are accepted for development. Each gateway will retain local authentication, PostgreSQL, coin credit, vouchers and paid-session enforcement during central/VPN outages. Shared roaming credit will use site reservations to prevent double spending. This multi-gateway capability is planned, not yet deployed. See the [feature roadmap and acceptance checks](docs/FEATURE-ROADMAP.md).
+The first central multi-branch workspace is available under **Admin → ISP platform** on the existing server. It includes branch access assignments, customer/service inventory, invoices and partial manual payments, a financial journal, gateway enrollment and cached telemetry, durable sale receipt synchronization, FTTH inventory/port assignments, pole survey printing and work orders. See [setup, billing rules and current limits](docs/ISP-OPERATIONS.md).
+
+HSGQ and VSOL models can be entered in inventory. Model-specific OLT polling/provisioning, automated subscriber activation, recurring billing and central RADIUS/roaming remain subsequent stages. Existing local paid access continues independently. See the [architecture](docs/CENTRAL-ISP-PLATFORM.md) and [feature roadmap](docs/FEATURE-ROADMAP.md).
 
 ## Compact admin console
 
