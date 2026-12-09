@@ -8,9 +8,13 @@ BACKUPS=/var/backups/debian-vendoos
 exec 9>/run/vendoos-deployment.lock
 flock -n 9 || { echo "Another deployment is running" >&2; exit 1; }
 stage=$(mktemp -d)
+unit_backup=$(mktemp -d)
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 backup="$BACKUPS/release-$stamp.tar.gz"
 changed=0
+UNITS='debian-vendoos.service vendo-access-sync.service vendo-multiwan.service vendo-vlan-sync.service vendo-dnsmasq.service vendo-radius-worker.service vendo-radius.service vendo-radius-install.service vendo-subscriber-worker.service vendo-subscriber-engine.service vendo-subscriber-install.service vendo-restore.service vendo-restore.path'
+subscriber_active=0
+systemctl is-active --quiet vendo-subscriber-worker.service && subscriber_active=1
 timer_active=0
 systemctl is-active --quiet vendo-recovery.timer && timer_active=1
 cleanup() {
@@ -19,11 +23,21 @@ cleanup() {
   if [ "$result" != 0 ] && [ "$changed" = 1 ]; then
     echo "Deployment failed. Restoring $backup" >&2
     tar -xzf "$backup" -C "$APP"
+    for unit in $UNITS; do
+      rm -f "/etc/systemd/system/$unit"
+      if [ -e "$unit_backup/$unit" ] || [ -L "$unit_backup/$unit" ]; then
+        cp -a "$unit_backup/$unit" "/etc/systemd/system/$unit"
+      fi
+    done
+    systemctl daemon-reload
     systemctl restart debian-vendoos vendo-access-sync vendo-multiwan vendo-vlan-sync || true
     curl --fail --silent --max-time 5 http://127.0.0.1:3080/health || echo "Rollback needs attention" >&2
   fi
+  if [ "$result" != 0 ] && [ "$subscriber_active" = 1 ]; then
+    systemctl start vendo-subscriber-worker.service || true
+  fi
   [ "$timer_active" = 0 ] || systemctl start vendo-recovery.timer
-  rm -rf -- "$stage"
+  rm -rf -- "$stage" "$unit_backup"
   exit "$result"
 }
 trap cleanup EXIT
@@ -62,11 +76,17 @@ fi
 mkdir -p "$BACKUPS"
 tar -czf "$backup" -C "$APP" --exclude=./data --exclude=./.git --exclude='*/.pio' --exclude=./backups .
 sh "$APP/deploy/debian/backup.sh"
+mkdir -p "$unit_backup"
+for unit in $UNITS; do
+  if [ -e "/etc/systemd/system/$unit" ] || [ -L "/etc/systemd/system/$unit" ]; then
+    cp -a "/etc/systemd/system/$unit" "$unit_backup/$unit"
+  fi
+done
 systemctl stop vendo-recovery.timer
 [ ! -f /etc/systemd/system/vendo-subscriber-worker.service ] || systemctl stop vendo-subscriber-worker.service
 changed=1
 cp -a "$stage/." "$APP/"
-for unit in vendo-radius-worker.service vendo-radius.service vendo-radius-install.service vendo-subscriber-worker.service vendo-subscriber-engine.service vendo-subscriber-install.service vendo-restore.service vendo-restore.path; do
+for unit in $UNITS; do
   [ ! -f "$APP/deploy/debian/$unit" ] || install -m 0644 "$APP/deploy/debian/$unit" "/etc/systemd/system/$unit"
 done
 systemctl daemon-reload

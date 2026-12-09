@@ -1,4 +1,5 @@
 [Unit]
+StartLimitIntervalSec=0
 After=postgresql.service
 Requires=postgresql.service
 Description=Debian VendoOS controller
@@ -18,7 +19,6 @@ RuntimeDirectoryPreserve=yes
 ExecStart=/usr/local/bin/node /opt/debian-vendoos/server.js
 Restart=always
 RestartSec=3
-StartLimitIntervalSec=0
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict

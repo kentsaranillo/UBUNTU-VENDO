@@ -25,7 +25,7 @@ REQUESTS = Path('/run/debian-vendoos/update-requests')
 PROCESSING = Path('/run/debian-vendoos/update-processing')
 UNITS = Path('/etc/systemd/system')
 SERVICES = ['debian-vendoos', 'vendo-access-sync', 'vendo-vlan-sync', 'vendo-multiwan']
-UNIT_FILES = [name + '.service' for name in SERVICES] + ['vendo-update.service', 'vendo-update.path', 'vendo-remote.service', 'vendo-remote.path', 'vendo-remote.timer', 'vendo-network-monitor.service', 'vendo-streaming-dns.service', 'vendo-network.service', 'vendo-firewall.service', 'vendo-subscriber-worker.service', 'vendo-subscriber-engine.service', 'vendo-subscriber-install.service', 'vendo-restore.service', 'vendo-restore.path', 'vendo-radius-worker.service', 'vendo-radius.service', 'vendo-radius-install.service']
+UNIT_FILES = [name + '.service' for name in SERVICES] + ['vendo-dnsmasq.service', 'vendo-update.service', 'vendo-update.path', 'vendo-remote.service', 'vendo-remote.path', 'vendo-remote.timer', 'vendo-network-monitor.service', 'vendo-streaming-dns.service', 'vendo-network.service', 'vendo-firewall.service', 'vendo-subscriber-worker.service', 'vendo-subscriber-engine.service', 'vendo-subscriber-install.service', 'vendo-restore.service', 'vendo-restore.path', 'vendo-radius-worker.service', 'vendo-radius.service', 'vendo-radius-install.service']
 ALLOWED = {'install.sh', 'server.js', 'system-updates.js', 'postgres-db.js', 'postgres-network.js',
            'postgres-reads.js', 'postgres-schema.js', 'postgres-finance.js', 'postgres-store.js',
            'coin-updates.js', 'interface-telemetry.js', 'package.json', 'package-lock.json',

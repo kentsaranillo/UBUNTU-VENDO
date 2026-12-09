@@ -1,4 +1,5 @@
 [Unit]
+StartLimitIntervalSec=0
 After=postgresql.service
 Requires=postgresql.service
 Description=VendoOS Multi-WAN health, failover and weighted load balancing
@@ -15,7 +16,6 @@ EnvironmentFile=/etc/debian-vendoos/vendo.env
 ExecStart=/usr/local/bin/node /opt/debian-vendoos/multiwan-sync.js
 Restart=always
 RestartSec=3
-StartLimitIntervalSec=0
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

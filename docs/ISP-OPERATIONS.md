@@ -1,4 +1,4 @@
-# Central ISP workspace — v0.13.0
+# Central ISP workspace — v0.13.1
 
 Open **Admin → ISP platform**. The central workspace runs beside the existing
 gateway on the first server. Existing coin portals, paid sessions, DHCP, PPPoE,
@@ -72,6 +72,16 @@ is no automatic ownership reassignment or historical receipt backfill.
 Gateway heartbeat, source measurement freshness and interface quality are
 different states. A reporting gateway can have stale subscriber/WAN samples.
 The GUI reads cached values and never runs network probes itself.
+
+Overview and Reports show branch reporting coverage. A gateway heartbeat older
+than 45 seconds is delayed; never-connected gateways and older firmware without
+queue counts remain unknown. Reported receipt/accounting queues are reduced by
+unique IDs accepted in the same batch transaction. A fresh zero queue means no
+backlog was reported in that sample; it does not prove that historical sales
+were imported. Revoked gateways are excluded from current coverage while their
+imported history remains in totals. Delayed queue counts are historical, and
+quarantined accounting is listed separately under RADIUS. Posted subscription
+invoices/payments are separate from imported coin-sale receipts.
 
 HSGQ/VSOL profiles use standard read-only system and IF-MIB polling. Optical and ONU metrics use administrator-supplied numeric OIDs with scale/enum mappings. An unsupported OID is shown as unsupported; no vendor value is invented. SNMPv3 authPriv is supported; legacy v2c is optional. Direct OLT write provisioning is not performed.
 
