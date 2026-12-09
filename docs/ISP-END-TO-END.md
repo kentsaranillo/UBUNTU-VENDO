@@ -7,8 +7,8 @@ specific event; it does not by itself prove that a customer can reach the intern
 
 ## Daily navigation
 
-Use five task groups: **Overview**, **Customers**, **Billing**, **Network** and
-**Operations**. Start with Overview's **Next actions** or **New connection**.
+Use five task groups: **Today**, **Customers**, **Billing**, **Network** and
+**Operations**. Start with Today's **Next actions** or **New connection**.
 The new-connection wizard has Contact, Plan/gateway and Installation steps, with
 Back/Next controls and one final Create connection action. Branches & staff are
 available from the header settings icon.
@@ -47,7 +47,7 @@ request manually.
 
 ## 2. Create the customer and quote a plan
 
-Prepare a branch plan with the monthly fee, access method and download/upload
+Under **Setup → Service plans**, prepare a branch plan with the monthly fee, access method and download/upload
 limits. Check the price and speeds before submitting. Plan revisions are checked
 when creating a service: if another administrator changes the quote, reload it and
 confirm the new terms rather than resubmitting an obsolete quote.

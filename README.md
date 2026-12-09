@@ -278,3 +278,12 @@ Customer progress separates operator installation evidence, physical circuits,
 ONU verification, payment eligibility and gateway-confirmed application. Exact
 HSGQ/VSOL provisioning requires a qualified model/firmware adapter and live
 read-back; the dashboard cannot infer it from a connected circuit.
+
+
+### Clear business navigation (v0.17)
+
+Vendo and ISP use separate workspace menus in one sidebar. ISP daily work is
+organized as Today, Customers, Billing, Network and Operations; Setup is separate.
+Customers open on their own page with Summary, Services, Billing, Work and Support
+sections. Billing separates Invoices, Payments, Recurring billing and Reports.
+[Navigation and operating process guide](docs/ISP-NAVIGATION-AND-PROCESSES.md).

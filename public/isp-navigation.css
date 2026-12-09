@@ -1,0 +1,16 @@
+/* One sidebar, two authorized workspaces. Customer portal styling is untouched. */
+.admin-page #adminWorkspaceSelector[hidden],.admin-page #ispWorkspaceNav[hidden],.admin-page #vendoModuleNav[hidden]{display:none!important}
+.admin-page .admin-workspace-selector{display:flex;gap:3px;background:#0b1420;border:1px solid #2d4357;border-radius:7px;padding:3px;margin:0 4px 18px;min-width:0}
+.admin-page .admin-workspace-selector button{flex:1;min-width:0;min-height:44px;border:0;border-radius:4px;background:transparent;color:#adbed0;font:600 12px inherit;cursor:pointer}
+.admin-page .admin-workspace-selector button[aria-pressed=true]{background:#20483f;color:#94f3d9}
+.admin-page .admin-workspace-selector button:disabled{opacity:.45;cursor:default}
+.admin-page #ispWorkspaceNav{display:flex;flex-direction:column;gap:5px;flex:1;min-height:0;min-width:0}
+.admin-page .isp-workspace-primary{display:grid;gap:5px}
+.admin-page #ispWorkspaceNav .nav-button{min-height:44px;white-space:normal}
+.admin-page #ispWorkspaceNav .isp-workspace-setup{margin-top:auto;border-top:1px solid #2d4357;border-radius:0;padding-top:14px}
+.admin-page #ispWorkspaceNav .nav-button[aria-current=page]{background:#20483f;color:#94f3d9;border-color:#286653}
+.admin-page .admin-workspace-selector button:focus-visible,.admin-page #ispWorkspaceNav button:focus-visible{outline:2px solid #5de1bf;outline-offset:2px}
+body[data-admin-workspace=isp][data-isp-navigation-enhanced=true] #ispWorkspace .isp-navigation{display:none!important}
+body[data-admin-workspace=isp][data-isp-navigation-enhanced=true] #ispWorkspace .isp-top h2,body[data-admin-workspace=isp][data-isp-navigation-enhanced=true] #ispWorkspace .isp-tools [data-isp-view=configuration]{display:none!important}
+body[data-admin-workspace=isp][data-isp-navigation-enhanced=true] #ispWorkspace .isp-shell{border:0;border-radius:0;background:transparent;overflow:visible}
+@media(max-width:1024px){.admin-page .admin-workspace-selector{max-width:220px;margin:0 0 8px}.admin-page #ispWorkspaceNav{display:flex;flex-direction:row;align-items:center;overflow-x:auto;max-width:100%;width:100%;gap:4px;padding:2px 0 5px;scrollbar-width:thin;overscroll-behavior-inline:contain}.admin-page .isp-workspace-primary{display:contents}.admin-page #ispWorkspaceNav .nav-button{flex:0 0 auto;white-space:nowrap;min-height:44px;min-width:74px;padding:9px 11px}.admin-page #ispWorkspaceNav .isp-workspace-setup{margin:0;border-top:0;border-left:1px solid #2d4357;border-radius:0;min-width:74px;padding:9px 11px}.admin-page .sidebar{min-width:0;max-width:100%}}

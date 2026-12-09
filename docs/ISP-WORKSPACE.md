@@ -1,26 +1,23 @@
-# Unified ISP workspace (v0.16)
+# ISP workspace navigation (v0.17)
 
-Open Admin > ISP platform. Choose a branch in the header.
+Open Admin, select the ISP workspace, and choose a branch in the header. The sidebar is shared with Vendo: switch workspaces to change its contents.
 
 | Main task | Sections |
 | --- | --- |
-| Overview | Branch totals, overdue balance, tickets, outages and gateways |
-| Customers | Customer workspaces and service plans |
-| Billing | Invoices and payments, reports |
-| Network | Gateways and OLTs, fiber plant, RADIUS and roaming, gateway setup |
-| Operations | Tickets, work orders, outages, inventory |
+| Today | Branch totals, overdue balance, tickets, outages and gateways |
+| Customers | Customer list; Summary, Services, Billing, Work and Support for each customer |
+| Billing | Invoices, Payments, Recurring billing, Reports |
+| Network | Network health, Fiber plant, Outages |
+| Operations | Work orders, Support tickets, Inventory |
 
-The header settings icon opens Branches & staff. Each task remembers its last
+The sidebar Setup link opens Service plans, Branches & staff, Gateway enrollment and RADIUS & roaming. Each task remembers its last
 section during the current page visit. Changing sections clears the search so
 filters cannot silently hide records in the next task.
 
-Billing starts with invoices and payment actions. Expand Billing policies &
-activation, Payment history, or Online payment review when needed. Failed
-activation opens its section automatically on entry. A financial review queue
-opens automatically when orders or funds need review. Open/closed sections
+Billing starts with invoices. Record receipts in Payments, configure service policies in Recurring billing, and inspect Reports separately. Online payment review remains expandable and opens when orders or funds need review. Open/closed sections
 remain in place during refreshes and form saves within the same branch/view.
 
-The overview synchronization explanation is expandable; reporting exceptions
+The Today synchronization explanation is expandable; reporting exceptions
 remain available in Reports. The gateway table retains actual subscriber state
 and telemetry freshness.
 
