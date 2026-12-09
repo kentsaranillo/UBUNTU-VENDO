@@ -39,6 +39,26 @@ transitions and reason requirements are described in the
 [work-order contract](ISP-WORK-ORDER-CONTRACT.md). Completing work does not post
 payments, issue stock or grant access.
 
+## Guided operation in v0.19
+
+Today's next actions carry the customer, service and known job, circuit, invoice
+and gateway identifiers. The GUI displays the active context and lets operators
+return to that customer or show the entire branch. Ordinary main navigation clears
+that context. Read-only navigation never creates jobs, policies or financial records.
+
+For services sold from a saved plan, billing enrollment is a separate explicit
+action. The server checks the quoted plan revision and price, copies the frozen
+speeds and protocol, then commits the policy, request receipt and reconciliation
+together. Today's start date creates the first unpaid invoice; a future start
+schedules it. Start dates before today use the existing advanced configuration
+workflow. Retrying the same request returns the original enrollment. Saved payment
+and gateway application remain distinct from enrollment.
+
+An isolated server rehearsal exercises the real HTTP application and PostgreSQL
+through onboarding, stock issue, circuit assignment, checklist completion, guided
+billing, partial receipt, signed provider fixture, gateway report and customer
+support. Provider traffic and equipment reports in that rehearsal are fixtures.
+
 ## Delivery process
 
 1. Write the operator outcome, failure cases and acceptance criteria.

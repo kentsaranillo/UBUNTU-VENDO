@@ -77,6 +77,7 @@ async function initialize(db){
  CREATE INDEX IF NOT EXISTS isp_billing_run_branch ON isp_billing_runs(branch_id,started_at DESC);
  CREATE INDEX IF NOT EXISTS isp_policy_reconcile ON isp_service_policies(last_reconciled_at);
  `);
+ await require('./isp-billing-enrollment').initialize(db);
  });
 }
 function validatePolicy(input,prior,service){
@@ -192,10 +193,11 @@ async function status(db,branch){
  return {policies:policies.map(publicPolicy),commands,runs,timezone:'Asia/Manila',cadence:'monthly_prepaid',worker_interval_seconds:60};
 }
 async function handle({db,json,readBody,store},req,res,method,route,branch,user){
- if(!['billing-status','service-policy','billing-run'].includes(route))return false;
+ if(!['billing-status','service-policy','billing-run','billing-enroll'].includes(route))return false;
  if(method==='GET'&&route==='billing-status'){json(res,200,await status(db,branch));return true;}
  if(!['owner','admin'].includes(user.role))fail('Only administrators can change automatic billing',403);
  if(method!=='POST')fail('Use POST for this billing action',405);if(await require('./isp-connection').isEdge(db))fail('Manage automatic billing on the central controller',409);
+ if(route==='billing-enroll'){json(res,200,await require('./isp-billing-enrollment').enroll(db,store,branch,await readBody(req),user));return true;}
  if(route==='service-policy'){
   let result;try{result=await savePolicy(db,store,branch,await readBody(req),user.username);}
   catch(e){if(e.code==='23505')fail('That subscriber username is already enrolled',409);throw e;}

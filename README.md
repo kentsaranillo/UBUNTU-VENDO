@@ -10,6 +10,12 @@ The [research-led customer workflow](docs/ISP-CUSTOMER-WORKFLOW.md) adds a plan 
 
 The [support and customer portal](docs/ISP-SUPPORT-AND-PORTAL.md) connects scoped tickets, SLA queues, correlated incidents and physical circuits. Customers can use [hosted invoice checkout](docs/ISP-INVOICE-CHECKOUT.md) when the gateway is configured. Provisioning readiness exposes missing hardware qualifications rather than guessing OLT write commands.
 
+The guided workflow (v0.19) keeps the selected customer and service as operators
+continue through installation, fiber, billing, payment and gateway checks. Starting
+billing copies the service's saved plan terms, previews the first invoice and
+requires an explicit submission. Retried requests do not create duplicate policies
+or invoices. Use [the daily operating guide](docs/ISP-END-TO-END.md) for the full flow.
+
 ## Compact admin console
 
 All eleven admin modules, including Network, use compact headers, tables and consistent action icons. Hover or focus an icon for its hint. Help buttons open explanations without leaving the form; Escape closes help. Mobile controls retain 44px touch targets, and lengthy tables scroll within their panels. Customer portal designs remain independent of these admin styles.

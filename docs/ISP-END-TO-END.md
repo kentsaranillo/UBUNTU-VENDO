@@ -117,11 +117,22 @@ does not convert a blocked automated plan into an `applied` automated job.
 
 ## 6. Configure the subscriber billing policy
 
-Open the service's billing configuration separately. Choose PPPoE or IPoE and
-provide the required identity, access settings, speeds, billing start/day and
-applicable grace/offline limits. For PPPoE protect the subscriber password; for
-IPoE ensure the required network identity is correct. Confirm the assigned gateway
-has the intended dedicated subscriber network and the required access engine.
+Use the service's guided billing enrollment separately from onboarding. Confirm
+the saved agreement's fee and revision, then enter the billing start and subscriber
+identity. The server takes access method and speeds from that immutable agreement,
+rather than accepting a new price or speed from this short form. Enrollment saves
+the policy and reconciles its first term atomically; identical request retries do
+not create another enrollment or invoice. A changed payload under the same request
+ID is rejected. The form cannot backdate enrollment to silently generate historical
+charges. For PPPoE protect the subscriber password; for IPoE ensure the required
+MAC/network identity is correct. Confirm the assigned gateway has the intended
+dedicated subscriber network and the required access engine.
+
+Use expert policy settings only when needed for existing enrollment options such
+as grace, roaming or offline limits. These edits require the current configuration
+revision. Guided defaults do not automatically grant grace or roaming. A custom
+service without a saved plan agreement requires explicit expert review rather than
+an invented agreement snapshot.
 
 Enabling automatic billing allows the billing worker to generate dated periods
 and invoices. It does not make an unpaid period paid. Monthly billing uses
@@ -190,3 +201,19 @@ or unknown. The operations dashboard is a guide to the next task, not a replacem
 for subscriber access enforcement or device verification.
 
 The operations API's `ready` flag describes eligible, gateway-confirmed subscriber configuration with fresh gateway reports. It does not mean every physical, installation, material or ONU-provisioning step is complete. Inspect those separate steps and the actual customer connection before treating an installation as delivered.
+
+Next-action links carry the specific service/customer, assigned gateway, latest
+installation, current attachment and first due unpaid service invoice IDs where
+those records exist. They open that record or a prefilled draft; opening a link
+does not post a payment, save a policy, change work status or alter a circuit.
+Missing IDs remain explicit rather than falling back to a different customer's
+invoice. The first invoice link is scoped through the service's billing periods;
+manual unrelated customer invoices are not substituted.
+
+The composed software rehearsal in `test/isp-operating-flow.test.js` exercises
+onboarding, staff work/checklists, physical reservation, material issue/return,
+guided billing enrollment, partial/full/repeated payments, grace/expiry and a
+following paid term. Its gateway acknowledgments and health reports are simulated
+inside a private PostgreSQL schema. Advancing the reconciliation fixture clock does
+not change the host clock. Passing this rehearsal is not a hardware, OLT write,
+live subscriber-session or provider checkout test.
