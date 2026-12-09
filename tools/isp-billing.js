@@ -108,7 +108,7 @@ function validatePolicy(input,prior,service){
 async function savePolicy(db,store,branch,input,actor){
  const id=identifier(input?.service_id);
  return db.transaction(async()=>{
-  const service=await db.get('SELECT * FROM isp_services WHERE id=$1 AND branch_id=$2 FOR UPDATE',[id,branch]);
+  await require('./isp-connection').writable(db);const service=await db.get('SELECT * FROM isp_services WHERE id=$1 AND branch_id=$2 FOR UPDATE',[id,branch]);
   if(!service)fail('Service not found in this branch',404);
   if(service.state==='closed')fail('A closed service cannot be enrolled');
   const gateway=await db.get('SELECT id FROM isp_gateways WHERE id=$1 AND branch_id=$2 AND NOT revoked',[service.gateway_id,branch]);
@@ -127,7 +127,7 @@ async function reconcileService(db,store,serviceId,options={}){
  if(!Number.isInteger(maxPeriods)||maxPeriods<1||maxPeriods>24)fail('Invalid billing batch size');
  return db.transaction(async()=>{
   // Policy edits and worker reconciliation take locks in the same order.
-  await db.get('SELECT id FROM isp_services WHERE id=$1 FOR UPDATE',[serviceId]);
+  await require('./isp-connection').writable(db);await db.get('SELECT id FROM isp_services WHERE id=$1 FOR UPDATE',[serviceId]);
   const p=await db.get('SELECT p.*,p.billing_start::text,p.next_bill_date::text,s.branch_id,s.customer_id,s.gateway_id,s.monthly_centavos,s.state AS service_state,s.name AS service_name FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id WHERE p.service_id=$1 FOR UPDATE OF p',[serviceId]);
   if(!p)return {service_id:serviceId,created_invoices:0,skipped:true};
   let created=0,next=p.next_bill_date;
@@ -189,7 +189,7 @@ async function handle({db,json,readBody,store},req,res,method,route,branch,user)
  if(!['billing-status','service-policy','billing-run'].includes(route))return false;
  if(method==='GET'&&route==='billing-status'){json(res,200,await status(db,branch));return true;}
  if(!['owner','admin'].includes(user.role))fail('Only administrators can change automatic billing',403);
- if(method!=='POST')fail('Use POST for this billing action',405);
+ if(method!=='POST')fail('Use POST for this billing action',405);if(await require('./isp-connection').isEdge(db))fail('Manage automatic billing on the central controller',409);
  if(route==='service-policy'){
   let result;try{result=await savePolicy(db,store,branch,await readBody(req),user.username);}
   catch(e){if(e.code==='23505')fail('That subscriber username is already enrolled',409);throw e;}
@@ -199,6 +199,6 @@ async function handle({db,json,readBody,store},req,res,method,route,branch,user)
  else fail('Use GET to read billing status',405);
  return true;
 }
-function start(db,store){let busy=false,stopped=false;const tick=async()=>{if(busy||stopped||process.env.ISP_CENTRAL_URL)return;busy=true;try{await run(db,store);}catch(error){console.error('ISP billing worker:',error.code||error.message);}finally{busy=false;}};const timer=setInterval(tick,60000);timer.unref();tick();return()=>{stopped=true;clearInterval(timer);};}
+function start(db,store){let busy=false,stopped=false;const tick=async()=>{if(busy||stopped)return;busy=true;try{if(await require('./isp-connection').isEdge(db))return;await run(db,store);}catch(error){console.error('ISP billing worker:',error.code||error.message);}finally{busy=false;}};const timer=setInterval(tick,60000);timer.unref();tick();return()=>{stopped=true;clearInterval(timer);};}
 
 module.exports={initialize,handle,start,run,status,savePolicy,reconcileService,reconcilePayment,entitlementUntil,validatePolicy,publicPolicy,localDate,nextMonth,boundary};

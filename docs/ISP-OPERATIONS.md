@@ -1,4 +1,4 @@
-# Central ISP workspace — v0.12.0
+# Central ISP workspace — v0.13.0
 
 Open **Admin → ISP platform**. The central workspace runs beside the existing
 gateway on the first server. Existing coin portals, paid sessions, DHCP, PPPoE,
@@ -55,31 +55,17 @@ See [automatic billing](ISP-BILLING.md), [OLT monitoring](ISP-MONITORING.md), an
 
 ## Enroll another gateway
 
-1. Create its branch, select that branch, then choose **NMS → Enroll gateway**.
-2. Save the returned node ID and token. Only its hash is stored centrally;
-   use **Rotate token** if the credential is lost. Rotation keeps the same node ID and receipt identity.
-3. Install this release on the independent branch gateway. Add these root-only
-   environment entries to `/etc/debian-vendoos/vendo.env`:
+Use **ISP platform > Gateway setup** on the controller to enable a private HTTPS
+listener, then enroll the branch under **NMS**. Copy its one-time JSON bundle and
+paste it in the branch gateway's **Gateway setup** screen. A background identity
+check must succeed before the branch role is applied. See [branch onboarding and
+recovery](ISP-ONBOARDING.md) for the complete procedure.
 
-   ```ini
-   ISP_CENTRAL_URL=https://central-private-host/api/gateway/sync
-   ISP_GATEWAY_TOKEN=credential-displayed-at-enrollment
-   ```
-
-4. Restart that branch's `debian-vendoos` app during its maintenance window.
-   It sends batches of at most 100 new receipt events and cached telemetry
-   every ten seconds. The configured destination must use HTTPS, except for
-   loopback-only testing. Redirects are rejected; requests time out after eight
-   seconds. No PostgreSQL port needs to be exposed.
-
-The current server needs no remote URL or token: it imports its local outbox
-and telemetry through the same ingestion code. Once a remote destination is
-configured, the gateway leaves pending events in its outbox until that central
-server acknowledges them. If connectivity fails, sale commits and local paid
-access remain local. Delivery retries after connectivity returns. Keep a
-gateway pinned to its original enrollment; use **Rotate token** for credential
-replacement rather than creating a new gateway. This first version has no
-automated reassignment or historical receipt backfill.
+Pending receipt and RADIUS accounting events remain local during an outage or
+manual pause. The worker retries after recovery; duplicate deliveries are
+idempotent. Enrollment identity is immutable. Rotate the existing gateway token
+rather than creating a replacement gateway for the same queued records. There
+is no automatic ownership reassignment or historical receipt backfill.
 
 ## Monitoring and vendor limits
 
@@ -92,8 +78,11 @@ HSGQ/VSOL profiles use standard read-only system and IF-MIB polling. Optical and
 ## Data and recovery
 
 All `isp_*` records are in the existing PostgreSQL database and included in its
-database backups. The remote gateway token remains in that gateway's root-only
-environment file and must be retained separately when replacing the server.
+database backups. Managed branch credentials are encrypted; preserve the gateway's
+subscriber encryption key and the controller's `isp-sync-tls` certificate/private
+key directory with its protected data. Restore validation rejects missing or
+mismatched identities. Legacy environment credentials still need a separate
+protected copy of the root-only environment file.
 Receipt imports are a separate reporting stream, never a second subscription
 payment. Local sale IDs are qualified by stable gateway IDs.
 

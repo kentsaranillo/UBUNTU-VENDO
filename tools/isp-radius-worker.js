@@ -53,7 +53,7 @@ async function main(){
    fs.mkdirSync(BASE,{recursive:true,mode:0o750});fs.chownSync(BASE,0,ids.gid);fs.chmodSync(BASE,0o750);
    fs.mkdirSync(RUN,{recursive:true,mode:0o750});fs.chownSync(RUN,ids.uid,ids.gid);fs.chmodSync(RUN,0o750);
    const apiKey=prepareKey(data,ids.vendoGid),rows=await db.all('SELECT c.*,g.local_node,g.revoked FROM isp_radius_clients c JOIN isp_gateways g ON g.id=c.gateway_id ORDER BY c.id');
-   const clients=filterClients(rows).map(c=>({...c,secret:store.decrypt(c.secret_cipher)})),wanted=signature(config,clients,apiKey);
+   const clients=filterClients(rows,await require('./isp-connection').isEdge(db)).map(c=>({...c,secret:store.decrypt(c.secret_cipher)})),wanted=signature(config,clients,apiKey);
    const snapshot={enabled:true,engine_installed:true,listen_address:config.listen_address,auth_port:config.auth_port,acct_port:config.acct_port,clients:clients.length,revision:wanted.slice(0,12)};
    if(wanted===applied&&active()){await status('applied',{...snapshot,daemon_active:true});lastError='';return;}
    await status('applying',{...snapshot,daemon_active:active()});

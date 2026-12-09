@@ -4624,13 +4624,15 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   const maintenance = setInterval(async () => cleanup(true).catch(() => console.error('Database maintenance failed')), 1000);
   const usageSampler = setInterval(()=>sampleSystemUsage().catch(()=>console.error('Usage sampling failed')), 2000);
   const stopIspCollector=ispPlatform.startLocalCollector(db,DATA_DIR);
+  const stopIspTransport=require('./tools/isp-transport').start({db,dataDir:DATA_DIR,route,httpPort:PORT});
   server.listen(PORT, HOST, () => console.log(`Debian VendoOS listening on http://${HOST}:${PORT}`));
   function shutdown() {
     clearInterval(maintenance);
     clearInterval(usageSampler);
     stopIspCollector();
+    const stoppingTransport=stopIspTransport().catch(()=>{});
     server.close(async () => {
-      await db.close();
+      await stoppingTransport;await db.close();
       process.exit(0);
     });
     setTimeout(() => process.exit(1), 5000).unref();
