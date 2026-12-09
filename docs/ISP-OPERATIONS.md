@@ -1,4 +1,4 @@
-# Central ISP workspace — v0.13.1
+# Central ISP workspace — v0.14.0
 
 Open **Admin → ISP platform**. The central workspace runs beside the existing
 gateway on the first server. Existing coin portals, paid sessions, DHCP, PPPoE,
@@ -8,6 +8,7 @@ IPoE, WAN workers and shaping retain their local operation.
 
 - Branches with stable UUIDs, area labels and explicit staff assignments.
 - Customer and service inventory, including multiple services per customer.
+- Branch plan catalog with frozen sold-service terms, customer workspace and informational commercial stages.
 - Posted PHP invoices, partial/manual payments, outstanding/overdue totals and
   an immutable debit/credit journal. Monetary values are integer centavos.
 - Gateway enrollment with a credential displayed once, hashed credential
@@ -18,7 +19,7 @@ IPoE, WAN workers and shaping retain their local operation.
   loop rejection, editable asset records and explicit port release.
 - Pole survey printing: pole code, municipality, barangay, cable type, total
   attachments, cooperative acknowledgement, remarks and coordinates.
-- Installation/repair work orders and branch audit history.
+- Service-linked installation/repair work orders, schedules, priorities, operator checklists, completion gates and revision/audit history.
 - HSGQ/VSOL read-only SNMP system/interface monitoring, configurable model OIDs, optical/ONU metric alerts and cached freshness.
 - Monthly prepaid billing, explicit policy enrollment, partial-payment protection, versioned activation/suspension and gateway apply acknowledgements.
 - Private FreeRADIUS PAP/CHAP authentication, accounting and bounded PPPoE subscription roaming.
@@ -36,6 +37,9 @@ assigned branches' fiber inventory and work orders; viewers cannot write.
 Sellers and collectors keep their existing dedicated functions and cannot
 access this new workspace. Assignments apply to ISP endpoints; existing local
 gateway module permissions retain their current behavior.
+
+See [customer and installation workflow](ISP-CUSTOMER-WORKFLOW.md) and the
+[ISP platform research](ISP-RESEARCH-AND-BUILD.md) for the new catalog/workspace flow.
 
 ## Billing rules
 
