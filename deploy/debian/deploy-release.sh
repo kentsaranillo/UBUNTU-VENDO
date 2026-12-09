@@ -66,7 +66,7 @@ systemctl stop vendo-recovery.timer
 [ ! -f /etc/systemd/system/vendo-subscriber-worker.service ] || systemctl stop vendo-subscriber-worker.service
 changed=1
 cp -a "$stage/." "$APP/"
-for unit in vendo-subscriber-worker.service vendo-subscriber-engine.service vendo-subscriber-install.service; do
+for unit in vendo-subscriber-worker.service vendo-subscriber-engine.service vendo-subscriber-install.service vendo-restore.service vendo-restore.path; do
   [ ! -f "$APP/deploy/debian/$unit" ] || install -m 0644 "$APP/deploy/debian/$unit" "/etc/systemd/system/$unit"
 done
 systemctl daemon-reload
