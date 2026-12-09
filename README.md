@@ -287,3 +287,13 @@ organized as Today, Customers, Billing, Network and Operations; Setup is separat
 Customers open on their own page with Summary, Services, Billing, Work and Support
 sections. Billing separates Invoices, Payments, Recurring billing and Reports.
 [Navigation and operating process guide](docs/ISP-NAVIGATION-AND-PROCESSES.md).
+
+
+### Workflow contracts (v0.18)
+
+Billing edits use a configuration revision so two operators cannot silently
+overwrite one another. Work orders validate branch staff and legal transitions
+with explicit reasons and completion evidence. Network writes remain coordinated
+independently of recovery mode, and network/coin admission is protected against
+concurrent starts. GUI actions follow these backend contracts.
+[ISP development standard](docs/ISP-DEVELOPMENT-STANDARD.md).

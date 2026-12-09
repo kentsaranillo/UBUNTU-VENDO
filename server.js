@@ -70,7 +70,7 @@ async function main() {
   const db = new PostgresDatabase();
   await db.initialize();
   await require('./tools/subscribers').initialize(db);
-  const networkChanges=require('./tools/network-changes');await networkChanges.initialize(db,{create:true});const networkCoordinator=networkChanges.createChanges(db);
+  const networkChanges=require('./tools/network-changes');await networkChanges.initialize(db,{create:true});const networkCoordinator=networkChanges.createChanges(db,{guard:async()=>{if(await db.prepare("SELECT 1 FROM coin_sessions WHERE status='open' AND lease_expires_at>? LIMIT 1").get(nowIso()))throw Object.assign(Error('Coin insertion is active. Finish it before changing the network.'),{status:409});}});
   const networkOps=require('./tools/network-api').createNetworkApi({db,json,readBody,leases:readDhcpLeases,sessions:activeUsers,systemSnapshot,settingsMap,coordinator:networkCoordinator,event});
   const subscriberApi=require('./tools/subscriber-api').createSubscriberApi({db,json,readBody,settingsMap,systemSnapshot,event,dataDir:DATA_DIR});
   const remoteAccess=require('./tools/remote-access').createRemoteAccess();
@@ -753,6 +753,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     });
   }
   function json(res, status, data) {
+    if(res.networkPending){res.statusCode=status;res.networkReply={status,data};return;}
     const body = JSON.stringify(data);
     res.writeHead(status, {
       'content-type': 'application/json; charset=utf-8',
@@ -2664,16 +2665,18 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         });
         const token = randomToken();
         try {
+          const created=await networkChanges.withCoinStart(db,async()=>{
           const result = await db.prepare(`INSERT INTO coin_sessions(public_token_hash,machine_id,zone_id,client_mac,client_ip,lease_expires_at)
         VALUES(?,?,?,?,?,?)`).run(sha(token), machine.id, machine.zone_id, mac, clientIp(req), futureIso(COIN_LEASE_SECONDS));
           await event('info', 'coin.opened', `Coin slot opened at ${machine.name}`, {
             machine_id: machine.id,
             client_mac: mac
           });
-          return json(res, 201, {
+          return {
             token,
             ...(await sessionView(await db.prepare('SELECT * FROM coin_sessions WHERE id=?').get(result.lastInsertRowid)))
-          });
+          };});
+          return json(res,201,created);
         } catch (error) {
           if (String(error.message).includes('UNIQUE')) return json(res, 409, {
             error: 'Coin slot is currently in use'
@@ -2907,11 +2910,10 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         });
       }
       if(currentAdmin&&!['GET','HEAD'].includes(method)&&!networkChanges.critical(method,pathname)&&(pathname.startsWith('/api/admin/network/')||/^\/api\/admin\/zones\/\d+\/stations$/.test(pathname))&&!pathname.endsWith('/preflight')&&!pathname.endsWith('/actions')&&await networkChanges.current(db))return json(res,409,{error:'Confirm or roll back the pending network change before making another network edit.'});
-      if(currentAdmin&&networkChanges.critical(method,pathname)&&process.env.NETWORK_SAFE_APPLY!=='0'){
-        if(await db.prepare("SELECT 1 FROM coin_sessions WHERE status='open' AND lease_expires_at>? LIMIT 1").get(nowIso()))return json(res,409,{error:'Coin insertion is active. Finish it before changing the network.'});
+      if(currentAdmin&&networkChanges.critical(method,pathname)){
         const body=method==='DELETE'?{}:await readBody(req);req.networkBody=body;
-        const check=await networkOps.preflight(pathname,body,method);if(!check.valid)return json(res,409,{error:'Network conflict detected. No configuration was changed.',conflicts:check.introduced});
-        req.networkChange=await networkCoordinator.begin(currentAdmin.username,pathname);res.setHeader('x-network-change-id',req.networkChange.id);
+        if(process.env.NETWORK_SAFE_APPLY!=='0'){const check=await networkOps.preflight(pathname,body,method);if(!check.valid)return json(res,409,{error:'Network conflict detected. No configuration was changed.',conflicts:check.introduced});}
+        req.networkChange=await networkCoordinator.begin(currentAdmin.username,pathname);res.networkPending=true;res.setHeader('x-network-change-id',req.networkChange.id);
       }
       if(currentAdmin&&await subscriberApi(req,res,method,pathname,currentAdmin))return;
       if(currentAdmin&&await ispApi(req,res,method,pathname,url,currentAdmin))return;
@@ -4619,7 +4621,13 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       if (!res.headersSent) json(res, error.status || 500, {
         error: error.status ? error.message : 'Internal server error'
       });else res.end();
-    }).finally(async()=>{if(req.networkChange)try{await networkCoordinator.finish(req.networkChange,res.statusCode<400);}catch(error){console.error('Network change persistence failed',error.code||error.message);}});
+    }).finally(async()=>{
+      if(!req.networkChange)return;
+      let reply=res.networkReply;
+      try{await networkCoordinator.finish(req.networkChange,(reply?.status??res.statusCode)<400);}
+      catch(error){console.error('Network change persistence failed',error.code||error.message);reply={status:503,data:{error:'Network change needs verification. Review Changes before retrying.',code:'NETWORK_CHANGE_UNCERTAIN',change_id:req.networkChange.id}};}
+      finally{res.networkPending=false;if(reply&&!res.destroyed&&!res.writableEnded)json(res,reply.status,reply.data);}
+    });
   });
   server.keepAliveTimeout = 65000;
   server.headersTimeout = 66000;

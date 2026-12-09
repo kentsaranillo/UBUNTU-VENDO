@@ -6,6 +6,10 @@ const uuid=value=>{if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9
 const text=(value,max=2000)=>{if(typeof value!=='string'||value.length>max)fail('Text is missing or too long');return value.trim();};
 const STEPS=[{key:'survey',label:'Survey and service address confirmed'},{key:'resources',label:'Ports and fiber resources confirmed'},{key:'physical',label:'Physical installation and optical checks recorded'},{key:'session_verified',label:'Customer session tested by technician'},{key:'accepted',label:'Customer acceptance recorded'}];
 const KINDS=['installation','repair','survey','other'],PRIORITIES=['low','normal','high','urgent'],STATES=['open','in_progress','completed','cancelled'];
+const TRANSITIONS={open:['in_progress','cancelled'],in_progress:['completed','cancelled','open'],completed:['open'],cancelled:['open']};
+function transition(from,to,reason=''){if(!from){if(to!=='open')fail('New work orders start open',409);return;}if(to!==from&&!TRANSITIONS[from]?.includes(to))fail('This work order transition is not allowed. Reopen terminal work before starting it.',409);if((['completed','cancelled'].includes(from)||to!==from&&(to==='cancelled'||from==='in_progress'&&to==='open'))&&!text(reason,1000))fail('Record a reason to cancel, requeue, reopen or amend terminal work',409);}
+async function eligibleAssignee(db,branch,name){const staff=await db.get('SELECT id,role FROM admin_users WHERE username=$1 AND enabled<>0 FOR SHARE',[name]);if(!staff||!['owner','admin','technician'].includes(staff.role)||staff.role==='technician'&&!await db.get('SELECT 1 FROM isp_scopes WHERE user_id=$1 AND branch_id=$2 FOR SHARE',[staff.id,branch]))fail('Choose an active administrator or technician assigned to this branch',409);}
+async function assignees(db,branch){return db.all("SELECT u.id,u.username,u.role FROM admin_users u WHERE u.enabled<>0 AND (u.role IN ('owner','admin') OR u.role='technician' AND EXISTS(SELECT 1 FROM isp_scopes s WHERE s.user_id=u.id AND s.branch_id=$1)) ORDER BY u.username",[branch]);}
 async function initialize(db){await db.transaction(async()=>{
  await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['isp-work-orders-init:'+db.schema]);
  await db.query(`ALTER TABLE isp_work_orders ADD COLUMN IF NOT EXISTS service_id uuid REFERENCES isp_services(id);
@@ -32,8 +36,9 @@ function normalize(b,old={}){
  return v;
 }
 async function save(db,b,user,{legacy=false}={}){
- if(!b||typeof b!=='object'||Array.isArray(b))fail('Send work order details');if(!['owner','admin','technician'].includes(user.role))fail('Your role cannot change field work',403);
+ if(!b||typeof b!=='object'||Array.isArray(b))fail('Send work order details');if(!['owner','admin','technician'].includes(user?.role))fail('Your role cannot change field work',403);
  const branch=uuid(b.branch_id),id=b.id?uuid(b.id):null,actor=user.username;
+ await require('./isp-platform').allowed(db,user,branch);
  return db.transaction(async()=>{
   await require('./isp-connection').writable(db);
   let old,requestId;if(id){old=await db.get('SELECT * FROM isp_work_orders WHERE id=$1 AND branch_id=$2 FOR UPDATE',[id,branch]);if(!old)fail('Work order not found in this branch',404);if(!Number.isSafeInteger(b.expected_revision)||b.expected_revision!==old.revision)fail('Work order changed. Refresh before saving.',409);}
@@ -43,15 +48,13 @@ async function save(db,b,user,{legacy=false}={}){
   if(v.customer_id&&!await db.get('SELECT id FROM isp_customers WHERE id=$1 AND branch_id=$2',[v.customer_id,branch]))fail('Choose a customer in this branch',404);
   if(v.service_id){const service=await db.get('SELECT customer_id FROM isp_services WHERE id=$1 AND branch_id=$2',[v.service_id,branch]);if(!service)fail('Choose a service in this branch',404);if(v.customer_id&&v.customer_id!==service.customer_id)fail('The service belongs to a different customer',409);v.customer_id=service.customer_id;}
   if(old&&old.state!=='open'&&(v.kind!==old.kind||v.service_id!==old.service_id||v.customer_id!==old.customer_id))fail('Reopen the work order before changing its work type or service',409);
-  if(old&&['completed','cancelled'].includes(old.state)){
-   if(v.state!==old.state&&v.state!=='open')fail('Reopen the work order before changing its terminal state',409);if(!text(b.reason??'',1000))fail('Record a reason to reopen or amend completed work');
-  }
+  transition(old?.state,v.state,b.reason??'');
+  if(v.assigned_to&&(!old||v.assigned_to!==old.assigned_to||v.state==='completed'&&old.state!=='completed'))await eligibleAssignee(db,branch,v.assigned_to);
   if(v.state==='completed'){
    if(old?.state!=='in_progress'&&old?.state!=='completed')fail('Start the work order before completing it',409);
    if(!v.completion_notes)fail('Record completion notes before closing the job');
    if(v.kind==='installation'&&(!v.service_id||!v.assigned_to||STEPS.some(s=>!v.checklist[s.key].done)))fail('Installation completion requires a service, technician and all checklist steps',409);
   }
-  if(!old&&v.state!=='open')fail('New work orders start open');
   const at=new Date().toISOString(),checklist={};for(const step of STEPS){const item=v.checklist[step.key],prior=old?.checklist?.[step.key];checklist[step.key]=prior&&prior.done===item.done&&prior.note===item.note?prior:{...item,actor,at};}
   const values=[v.customer_id,v.service_id,v.title,v.kind,v.priority,v.assigned_to,v.notes,v.state,v.scheduled_at,JSON.stringify(checklist),v.completion_notes];
   const order=old?await db.get('UPDATE isp_work_orders SET customer_id=$1,service_id=$2,title=$3,kind=$4,priority=$5,assigned_to=$6,notes=$7,state=$8,scheduled_at=$9,checklist=$10,completion_notes=$11,revision=revision+1,updated_at=now() WHERE id=$12 AND branch_id=$13 RETURNING *',[...values,id,branch]):await db.get('INSERT INTO isp_work_orders(customer_id,service_id,title,kind,priority,assigned_to,notes,state,scheduled_at,checklist,completion_notes,id,branch_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *',[...values,randomUUID(),branch]);
@@ -60,13 +63,14 @@ async function save(db,b,user,{legacy=false}={}){
   await db.query('INSERT INTO isp_audit(branch_id,actor,action,record_id) VALUES($1,$2,$3,$4)',[branch,actor,action,order.id]);return {order,replayed:false};
  });
 }
-async function list(db,branch){const orders=await db.all('SELECT * FROM isp_work_orders WHERE branch_id=$1 ORDER BY CASE priority WHEN \'urgent\' THEN 0 WHEN \'high\' THEN 1 WHEN \'normal\' THEN 2 ELSE 3 END,scheduled_at NULLS LAST,created_at DESC LIMIT 1000',[branch]),summary=await db.get("SELECT count(*) FILTER(WHERE state='open') AS open,count(*) FILTER(WHERE state='in_progress') AS in_progress,count(*) FILTER(WHERE state='completed') AS completed,count(*) FILTER(WHERE state IN ('open','in_progress') AND scheduled_at<now()) AS overdue FROM isp_work_orders WHERE branch_id=$1",[branch]);return {orders,summary,checklist_steps:STEPS,limit:1000};}
+async function list(db,branch){const orders=await db.all('SELECT * FROM isp_work_orders WHERE branch_id=$1 ORDER BY CASE priority WHEN \'urgent\' THEN 0 WHEN \'high\' THEN 1 WHEN \'normal\' THEN 2 ELSE 3 END,scheduled_at NULLS LAST,created_at DESC LIMIT 1000',[branch]),summary=await db.get("SELECT count(*) FILTER(WHERE state='open') AS open,count(*) FILTER(WHERE state='in_progress') AS in_progress,count(*) FILTER(WHERE state='completed') AS completed,count(*) FILTER(WHERE state IN ('open','in_progress') AND scheduled_at<now()) AS overdue FROM isp_work_orders WHERE branch_id=$1",[branch]);return {orders,summary,checklist_steps:STEPS,assignees:await assignees(db,branch),transition_contract:TRANSITIONS,limit:1000};}
 async function handle({db,json,readBody},req,res,method,route,branch,user){
  if(!['work-orders','work-order-save','work-order-state','work-order-history'].includes(route))return false;
+ await require('./isp-platform').allowed(db,user,branch);
  if(method==='GET'&&route==='work-orders'){json(res,200,await list(db,branch));return true;}
  if(method==='GET'&&route==='work-order-history'){const id=uuid(new URL(req.url,'http://localhost').searchParams.get('id'));if(!await db.get('SELECT id FROM isp_work_orders WHERE id=$1 AND branch_id=$2',[id,branch]))fail('Work order not found',404);json(res,200,{events:await db.all('SELECT * FROM isp_work_order_events WHERE work_order_id=$1 AND branch_id=$2 ORDER BY id DESC LIMIT 100',[id,branch])});return true;}
  if(method!=='POST'||route==='work-order-history')fail('Unsupported work order operation',405);
  if(!['owner','admin','technician'].includes(user.role))fail('Your role cannot change field work',403);
  const b=await readBody(req);json(res,200,await save(db,{...b,branch_id:branch},user,{legacy:route==='work-orders'}));return true;
 }
-module.exports={initialize,normalize,save,list,handle,STEPS};
+module.exports={initialize,normalize,save,list,handle,STEPS,TRANSITIONS,transition};
