@@ -38,3 +38,19 @@ equipment adapter, access policy or accounting rule changed in this release.
 The existing v0.16 native backend suite was not rerun in full for this GUI-only
 change. Live OLT qualification, merchant setup and existing collection limits
 retain their prior operational requirements.
+
+
+## Live mobile correction (v0.17.1)
+
+The first live v0.17.0 pass reached every ISP section but discovered that the old
+Vendo Overview compact grid overlapped the workspace selector after switching to
+Vendo. The corrected CSS explicitly places brand/logout, workspace selector and
+navigation in separate mobile grid rows; it preserves normal pointer hit targets
+and the original menu. No overlay, z-index mask or forced click is used.
+
+The strengthened regression reproduces the original failure with the actual
+Overview stylesheet and modern-ui.js SVG icons, and passes with the correction
+at 320/390/768/1440 pixels. A second rehearsal uses the actual server and its
+normal security policy with only the local corrected stylesheet substituted as
+a same-origin browser test response. All four widths pass every section and
+both workspace switches with no page exceptions, page overflow or POSTs.
