@@ -40,3 +40,22 @@ Publication should describe these as implemented software with configured integr
 Parent release integration added the unmatched-provider-funds ownership fence and
 its native regression after this source review. The final complete release run
 reported 283 tests: 281 passed, zero failed, two root-only installer skips.
+
+
+## Live deployment verification
+
+v0.15.0 (3b08ff72) was published and installed using the existing GitHub updater.
+Its automatic database backup and health checks completed. All ten core services
+were active; private TLS identity and RADIUS listener scope were preserved.
+The support collector reported Applied with a current sample and no error.
+Staff screens passed live browser checks at 390/1440 pixels; customer sign-in
+passed at 320/390/768/1440, without horizontal overflow or page exceptions.
+The new authenticated read APIs returned successfully. Customer APIs rejected
+an admin bearer without a customer cookie. No production test customers,
+invoices, payments, support tickets, circuits or portal accounts were created.
+
+The final visual check found a misleading expired-session message on the first
+anonymous visit. v0.15.1 changes only that login display behavior and adds browser
+regressions for both a neutral anonymous visit and a genuinely expired session.
+The customer browser suite passed again at all four widths; backend code is
+unchanged from the complete PostgreSQL release test run.
