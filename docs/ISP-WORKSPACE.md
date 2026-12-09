@@ -1,4 +1,4 @@
-# Simplified ISP workspace (v0.15.2)
+# Unified ISP workspace (v0.16)
 
 Open Admin > ISP platform. Choose a branch in the header.
 
@@ -8,7 +8,7 @@ Open Admin > ISP platform. Choose a branch in the header.
 | Customers | Customer workspaces and service plans |
 | Billing | Invoices and payments, reports |
 | Network | Gateways and OLTs, fiber plant, RADIUS and roaming, gateway setup |
-| Support | Tickets, work orders, outages |
+| Operations | Tickets, work orders, outages, inventory |
 
 The header settings icon opens Branches & staff. Each task remembers its last
 section during the current page visit. Changing sections clears the search so
@@ -33,3 +33,10 @@ retained sections, five-task navigation, remembered sections, filter reset,
 branch isolation, read-only permissions, invoices, policies, customer records,
 support, fiber, gateway enrollment and reconciliation forms. Financial and
 equipment mutations in the browser suite use isolated fixtures.
+
+
+New connection guides customer contact, quoted plan/gateway and installation
+schedule in a single form. Next actions and customer connection progress use
+recorded evidence to guide the operator. Gateway confirmation remains separate
+from outstanding installation or ONU verification work. Inventory issue/return
+keeps materials tied to their field job without billing or enabling access.

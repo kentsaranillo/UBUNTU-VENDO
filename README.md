@@ -260,3 +260,21 @@ The station inventory uses compact desktop rows and responsive mobile cards. Ico
 Admin module presentation is enhanced by `public/admin-workspace.css` and `public/admin-workspace.js`. It provides compact tables, labeled filters, scoped summary metrics, action icons and responsive forms across the operational modules. Network is explicitly excluded from DOM enhancement and styling; changes must preserve its computed layout and controls. The customer portal and its editor preview are excluded from action enhancement.
 
 IPoE and PPPoE subscriber servers are managed in **Network → Customers → IPoE / PPPoE**. See [subscriber setup, architecture and verification](docs/SUBSCRIBER-SERVERS.md).
+
+
+### Unified FTTH operating workflow (v0.16)
+
+The ISP workspace connects subscriber CRM, installation work, physical fiber
+assignments, recurring prepaid billing, payment records, gateway/RADIUS access,
+stock custody and support in five task groups. **New connection** creates a
+customer, a quoted-plan service and an installation order in one retry-safe
+transaction. It never bills or enables access by itself.
+
+[End-to-end operator guide](docs/ISP-END-TO-END.md) ·
+[Inventory and material controls](docs/ISP-INVENTORY.md) ·
+[Workspace navigation](docs/ISP-WORKSPACE.md).
+
+Customer progress separates operator installation evidence, physical circuits,
+ONU verification, payment eligibility and gateway-confirmed application. Exact
+HSGQ/VSOL provisioning requires a qualified model/firmware adapter and live
+read-back; the dashboard cannot infer it from a connected circuit.
