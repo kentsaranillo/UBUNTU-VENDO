@@ -72,6 +72,7 @@ async function main() {
   await require('./tools/subscribers').initialize(db);
   const networkChanges=require('./tools/network-changes');await networkChanges.initialize(db,{create:true});const networkCoordinator=networkChanges.createChanges(db,{guard:async()=>{if(await db.prepare("SELECT 1 FROM coin_sessions WHERE status='open' AND lease_expires_at>? LIMIT 1").get(nowIso()))throw Object.assign(Error('Coin insertion is active. Finish it before changing the network.'),{status:409});}});
   const networkOps=require('./tools/network-api').createNetworkApi({db,json,readBody,leases:readDhcpLeases,sessions:activeUsers,systemSnapshot,settingsMap,coordinator:networkCoordinator,event});
+  const tr069NetworkApi=require('./tools/tr069-network-api').create({db,json,readBody,settingsMap,systemSnapshot,event,leases:readDhcpLeases});
   const subscriberApi=require('./tools/subscriber-api').createSubscriberApi({db,json,readBody,settingsMap,systemSnapshot,event,dataDir:DATA_DIR});
   const remoteAccess=require('./tools/remote-access').createRemoteAccess();
   const systemUpdates = require('./system-updates').createSystemUpdates({
@@ -2910,14 +2911,16 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         });
       }
       if(currentAdmin&&!['GET','HEAD'].includes(method)&&!networkChanges.critical(method,pathname)&&(pathname.startsWith('/api/admin/network/')||/^\/api\/admin\/zones\/\d+\/stations$/.test(pathname))&&!pathname.endsWith('/preflight')&&!pathname.endsWith('/actions')&&await networkChanges.current(db))return json(res,409,{error:'Confirm or roll back the pending network change before making another network edit.'});
+      if(currentAdmin&&pathname==='/api/admin/network/tr069-management'&&!['owner','admin'].includes(currentAdmin.role))return json(res,403,{error:'Only administrators can access the ONU management network'});
       if(currentAdmin&&networkChanges.critical(method,pathname)){
         const body=method==='DELETE'?{}:await readBody(req);req.networkBody=body;
-        if(process.env.NETWORK_SAFE_APPLY!=='0'){const check=await networkOps.preflight(pathname,body,method);if(!check.valid)return json(res,409,{error:'Network conflict detected. No configuration was changed.',conflicts:check.introduced});}
+        {const check=await networkOps.preflight(pathname,body,method);if(!check.valid&&(process.env.NETWORK_SAFE_APPLY!=='0'||check.introduced.some(c=>c.code==='tr069_management_conflict')))return json(res,409,{error:'Network conflict detected. No configuration was changed.',conflicts:check.introduced});}
         req.networkChange=await networkCoordinator.begin(currentAdmin.username,pathname);res.networkPending=true;res.setHeader('x-network-change-id',req.networkChange.id);
       }
       if(currentAdmin&&await subscriberApi(req,res,method,pathname,currentAdmin))return;
       if(currentAdmin&&await ispApi(req,res,method,pathname,url,currentAdmin))return;
       if(currentAdmin&&await networkOps.handle(req,res,method,pathname,url,currentAdmin))return;
+      if(currentAdmin&&await tr069NetworkApi(req,res,method,pathname,currentAdmin))return;
       if(pathname==='/api/admin/loyalty/rewards'){const loyalty=require('./tools/loyalty');if(method==='GET')return json(res,200,{rewards:await loyalty.rewards(db)});if(method==='PUT'){const body=await readBody(req),rows=loyalty.validate(body.rewards);await db.transaction(async()=>{await db.prepare('INSERT INTO settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at').run('loyalty_rewards',JSON.stringify(rows),nowIso());await event('info','loyalty.rewards_updated','Points rewards updated',{actor:currentAdmin.username,count:rows.length});});return json(res,200,{rewards:rows});}}
 
       if (method === 'GET' && pathname === '/api/admin/me') return json(res, 200, {

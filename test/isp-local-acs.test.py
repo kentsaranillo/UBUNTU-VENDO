@@ -93,6 +93,7 @@ class LocalAcs(unittest.TestCase):
         source = Path(backup.__file__).read_text()
         self.assertIn("Path('/etc/vendo-acs-ingress')", source)
         self.assertIn("Path('/opt/vendo-acs-ingress')", source)
+        self.assertIn("Path('/etc/systemd/system/vendo-acs-https.service.d')", source)
 
 
 if __name__ == '__main__':

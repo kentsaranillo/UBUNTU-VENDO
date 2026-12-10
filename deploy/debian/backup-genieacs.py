@@ -88,7 +88,7 @@ def main():
                 for name in installer.UNITS:
                     path = Path('/etc/systemd/system') / (name + '.service')
                     tar.add(path, arcname=str(path).lstrip('/'))
-                for path in (Path('/etc/vendo-acs-ingress'), Path('/opt/vendo-acs-ingress'), Path('/etc/systemd/system/vendo-acs-https.service'), Path('/opt/vendo-acs-tools')):
+                for path in (Path('/etc/vendo-acs-ingress'), Path('/opt/vendo-acs-ingress'), Path('/etc/systemd/system/vendo-acs-https.service'), Path('/etc/systemd/system/vendo-acs-https.service.d'), Path('/opt/vendo-acs-tools')):
                     if path.exists() or path.is_symlink():
                         installer.protected(path)
                         tar.add(path, arcname=str(path).lstrip('/'))
