@@ -1,7 +1,7 @@
 'use strict';
 async function verify(db,dataDir){
  const rows=[];
- for(const [table,column]of [['subscriber_accounts','password_cipher'],['isp_service_policies','password_cipher'],['isp_billing_enrollments','credential_cipher'],['isp_monitor_config','secret_cipher'],['isp_radius_clients','secret_cipher'],['isp_local_commands','password_cipher'],['isp_radius_cache','password_cipher'],['isp_radius_pending','password_cipher'],['isp_remote_monitors','config_cipher'],['isp_gateway_connection',"desired->>'token_cipher'"],['isp_gateway_connection',"active->>'token_cipher'"]]){
+ for(const [table,column]of [['subscriber_accounts','password_cipher'],['isp_service_policies','password_cipher'],['isp_billing_enrollments','credential_cipher'],['isp_tr069_config','password_cipher'],['isp_tr069_jobs','payload_cipher'],['isp_monitor_config','secret_cipher'],['isp_radius_clients','secret_cipher'],['isp_local_commands','password_cipher'],['isp_radius_cache','password_cipher'],['isp_radius_pending','password_cipher'],['isp_remote_monitors','config_cipher'],['isp_gateway_connection',"desired->>'token_cipher'"],['isp_gateway_connection',"active->>'token_cipher'"]]){
   if((await db.get(`SELECT to_regclass('${table}') IS NOT NULL ready`)).ready)rows.push(...await db.all(`SELECT ${column} AS password_cipher FROM ${table} WHERE ${column}<>''`));
  }
  let tlsChecked=0;

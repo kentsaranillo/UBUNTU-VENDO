@@ -35,3 +35,9 @@
 #ispWorkspace .isp-first-use{border:1px solid var(--isp-line);border-radius:7px;padding:14px;margin:14px 0}#ispWorkspace .isp-first-use ol{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:0}#ispWorkspace .isp-first-use li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--isp-line)}#ispWorkspace .isp-first-use li>div{display:grid;gap:5px;min-width:0}#ispWorkspace .isp-first-use strong{font-size:12px}#ispWorkspace .isp-first-use small{font-size:11px;line-height:1.5;color:var(--isp-muted)}#ispWorkspace .isp-first-use button{min-height:44px;flex-shrink:0}@media(max-width:520px){#ispWorkspace .isp-first-use li{align-items:start;flex-direction:column}#ispWorkspace .isp-first-use li button{align-self:start}}
 
 #ispWorkspace .isp-service-context strong,#ispWorkspace .isp-service-context span{overflow-wrap:anywhere}
+
+#ispWorkspace .isp-device-tabs{display:flex;gap:6px;margin-bottom:14px}#ispWorkspace .isp-device-tabs button{min-height:44px;padding:9px 16px;border:1px solid var(--isp-line);border-radius:6px;background:#142435;color:#b8cddd;cursor:pointer}#ispWorkspace .isp-device-tabs button[aria-pressed=true]{background:#20483f;color:#94f3d9;border-color:#327c68}#ispDialog .isp-form-advanced{grid-column:1/-1;border:1px solid #3a5065;border-radius:6px;padding:10px;min-width:0}#ispDialog .isp-form-advanced summary{min-height:44px;cursor:pointer;font-size:12px;color:#8fe8ce}#ispDialog .isp-form-advanced p{font-size:11px;line-height:1.6;color:#b9cddd}
+
+#ispWorkspace .isp-device-actions{flex-wrap:nowrap;align-items:center;min-width:max-content}#ispWorkspace .isp-device-actions button{white-space:nowrap;min-height:44px}
+
+#ispWorkspace .isp-acs-endpoint{overflow-wrap:anywhere}#ispWorkspace .isp-acs-endpoint code{white-space:normal}#ispWorkspace .isp-acs-endpoint .isp-actions{margin-top:10px}

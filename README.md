@@ -16,6 +16,24 @@ billing copies the service's saved plan terms, previews the first invoice and
 requires an explicit submission. Retried requests do not create duplicate policies
 or invoices. Use [the daily operating guide](docs/ISP-END-TO-END.md) for the full flow.
 
+## TR-069 and OLT management
+
+**ISP → Network → Devices** groups OLTs and TR-069 CPEs in one place. OLT status,
+ports and ONU inventory come from background read-only SNMP collectors. The
+Queenslink QLT-E04I profile is qualified for the observed V3.4.3 firmware's
+MAC/position/status table; optical and distance fields remain unknown until their
+model mapping is verified. See [OLT management](docs/ISP-OLT-MANAGEMENT.md).
+
+The [TR-069 integration](docs/ISP-TR069.md) connects GenieACS, links CPEs to branch
+services and records refresh, reboot and proven WiFi operations. Commands keep
+queued, uncertain and observed outcomes distinct. Administrator review of an
+uncertain job records an acknowledgment without retrying or claiming success.
+
+The optional [local ACS installer and backup](docs/ISP-LOCAL-ACS.md) hosts GenieACS
+with a separate authenticated MongoDB instance. Platform records stay in
+PostgreSQL. Initial protocol listeners are private; CPE ingress is configured
+separately for a stable address and access policy.
+
 ## Compact admin console
 
 All eleven admin modules, including Network, use compact headers, tables and consistent action icons. Hover or focus an icon for its hint. Help buttons open explanations without leaving the form; Escape closes help. Mobile controls retain 44px touch targets, and lengthy tables scroll within their panels. Customer portal designs remain independent of these admin styles.
