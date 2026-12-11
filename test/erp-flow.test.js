@@ -197,6 +197,33 @@ test('ERP shares one application session and PostgreSQL customer-to-paid-activat
     assert.equal((await db.get('SELECT count(*) AS n FROM isp_invoices')).n, 1);
     assert.equal((await action('onboard', connection)).service.id, service.id);
     await assertShells();
+    // The installation API now enrolls future jobs without a separate finance form.
+    await action('billing-automation', {enabled:true, expected_revision:0});
+    const automaticConnection = await action('onboard', {...connection, request_id:randomUUID(), name:'QA automatic billing customer'});
+    let automaticOrder = (await action('work-order-save', {id:automaticConnection.order.id, expected_revision:automaticConnection.order.revision, state:'in_progress'})).order;
+    const completedAutomatically = await action('work-order-save', {id:automaticOrder.id, expected_revision:automaticOrder.revision, state:'completed',
+      checklist:Object.fromEntries(require('../tools/isp-work-orders').STEPS.map(step => [step.key, {done:true, note:'Software-only automatic billing evidence'}])),
+      completion_notes:'No physical equipment changed; isolated HTTP/database fixture.'});
+    assert.equal(completedAutomatically.billing.state, 'started');
+    let automaticDetail = (await request('/api/admin/isp/customer-detail?branch='+branch+'&customer='+automaticConnection.customer.id)).data;
+    assert.equal(automaticDetail.services[0].policy.enabled, true);
+    assert.equal(automaticDetail.invoices.length, 1);
+    assert.equal(automaticDetail.invoices[0].paid_centavos, 0);
+    assert.equal(automaticDetail.services[0].policy.paid_until, null);
+    const automaticAccess = await action('billing-access', {service_id:automaticConnection.service.id});
+    assert.equal(automaticAccess.access_kind, 'pppoe');
+    assert.ok(automaticAccess.password.length >= 24);
+    assert.equal(JSON.stringify(automaticDetail).includes(automaticAccess.password), false);
+    await action('billing-run', {});
+    automaticDetail = (await request('/api/admin/isp/customer-detail?branch='+branch+'&customer='+automaticConnection.customer.id)).data;
+    assert.equal(automaticDetail.invoices.length, 1, 'Worker retry preserves one first invoice');
+    await action('payments', {invoice_id:automaticDetail.invoices[0].id, amount_centavos:automaticDetail.invoices[0].amount_centavos, method:'cash', reference:'QA-AUTOMATIC-RECEIPT'});
+    const automaticExport = await sync({events:[], telemetry:{...telemetry, subscriber_sampled_at:new Date().toISOString()}});
+    const automaticCommand = automaticExport.commands.find(value => value.service_id === automaticConnection.service.id && value.desired.enabled);
+    assert.ok(automaticCommand);
+    assert.equal((await action('operations')).services.find(value => value.service_id === automaticConnection.service.id).ready, false);
+    await sync({events:[], telemetry:{...telemetry, subscriber_sampled_at:new Date().toISOString()}, command_acks:[{id:automaticCommand.id, revision:automaticCommand.revision, state:'applied'}]});
+    assert.equal((await action('operations')).services.find(value => value.service_id === automaticConnection.service.id).ready, true);
     await request('/api/admin/logout', {});
     // Both shells are static; logout revokes their shared API session, not HTML delivery.
     await request('/api/admin/isp/operations?branch=' + branch, undefined, {status:401});

@@ -44,3 +44,5 @@ Customers, Billing, Network, Operations, Reports and Settings belong to one ISP 
 The shared tool component is mounted in the dashboard document under `ispToolsHost`; there is no iframe and no legacy console script. It receives a scoped API adapter and the validated parent branch. A fresh assigned-branch list validates the requested scope before data reads. Navigating away deactivates its dialogs and request epoch. Switching branch or staff session destroys its listeners, timers and mount; late responses cannot update the new scope. Already accepted server writes retain the existing backend request IDs and cannot be undone by merely closing a screen.
 
 Server authorization, optimistic revisions, financial checks, device task uncertainty and hardware qualification remain in their existing owners. This GUI integration adds no device write adapter and does not establish physical ONU or internet access.
+
+Automatic enrollment after installation is available in Billing → Manage automation. See [automatic billing](ISP-AUTOMATIC-BILLING.md) for the workflow and transaction rules.
