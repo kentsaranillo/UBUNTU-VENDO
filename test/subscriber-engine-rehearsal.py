@@ -33,7 +33,8 @@ try:
   time.sleep(.25);links=json.loads(run(ns(CLIENT,'ip','-j','-4','address','show')))
   if any(any(a.get('local')=='100.64.99.10' for a in l.get('addr_info',[])) for l in links):connected=True;break
  assert connected,'PPPoE auth failed: '+(LOG/'ppp.log').read_text()
- print('PPPoE authentication and fixed address: PASS',flush=True);print(call('show sessions ifname,username,ip,type,state,uptime-raw,rx-bytes-raw,tx-bytes-raw'),flush=True);ppp.terminate();ppp.wait(timeout=5)
+ run(ns(CLIENT,'ping','-c','1','-W','2','100.64.99.1'));route=json.loads(run(ns(SERVER,'ip','-j','route','get','100.64.99.10')))[0];assert route['dev'].startswith('vppp'),'Subscriber return traffic did not use its PPP interface'
+ print('PPPoE gateway reachability and peer return route: PASS',flush=True);print('PPPoE authentication and fixed address: PASS',flush=True);print(call('show sessions ifname,username,ip,type,state,uptime-raw,rx-bytes-raw,tx-bytes-raw'),flush=True);ppp.terminate();ppp.wait(timeout=5)
  bad=start_ppp('Incorrect-password');time.sleep(4);assert '100.64.99.10' not in run(ns(CLIENT,'ip','-j','-4','address','show')),'Wrong PPP password accepted';bad.terminate();bad.wait(timeout=5);print('PPPoE wrong password rejected: PASS',flush=True)
  (LOG/'chap-secrets').write_text(r['expiredSecrets']);expired=start_ppp('Qa-password-2026');time.sleep(4);assert '100.64.99.10' not in run(ns(CLIENT,'ip','-j','-4','address','show')),'Expired PPPoE account accepted';expired.terminate();expired.wait(timeout=5);print('PPPoE expired credentials rejected: PASS',flush=True);(LOG/'chap-secrets').write_text(r['secrets'])
  script=LOG/'dhcp.sh';script.write_text('#!/bin/sh\n[ "$1" != bound ] || /usr/sbin/ip address replace "$ip/24" dev "$interface"\n');script.chmod(0o700)
