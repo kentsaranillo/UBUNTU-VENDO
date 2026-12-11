@@ -30,7 +30,22 @@ ALLOWED = {'install.sh', 'server.js', 'system-updates.js', 'postgres-db.js', 'po
            'postgres-reads.js', 'postgres-schema.js', 'postgres-finance.js', 'postgres-store.js',
            'coin-updates.js', 'interface-telemetry.js', 'package.json', 'package-lock.json',
            'access-sync.js', 'multiwan-sync.js', 'vlan-sync.js', 'staff-portals.js',
-           'public', 'deploy', 'docs', 'tools', 'test', 'README.md', '.gitignore', '.gitattributes'}
+           'public', 'erp', 'deploy', 'docs', 'tools', 'test', 'README.md', '.gitignore', '.gitattributes'}
+ERP_FILES = ('erp/index.html', 'erp/app.js', 'erp/style.css')
+
+
+def requires_erp(version):
+    match = re.fullmatch(r'(\d+)\.(\d+)\.(\d+)(?:[-+][\w.-]+)?', str(version))
+    return bool(match and tuple(map(int, match.groups())) >= (0, 22, 0))
+
+
+def validate_erp_assets(stage, version):
+    if not requires_erp(version):
+        return
+    for name in ERP_FILES:
+        source = stage / name
+        if source.is_symlink() or not source.is_file() or not 0 < source.stat().st_size <= 10000000:
+            raise ValueError('Release is missing a valid required ERP asset: ' + name)
 
 
 def atomic(file, value):
@@ -118,6 +133,9 @@ def extract(archive, destination, commit):
     for required in ['server.js', 'system-updates.js', 'package-lock.json', 'deploy/debian/github-update.py'] + ['deploy/debian/' + unit for unit in UNIT_FILES]:
         if required not in files:
             raise ValueError('Release is missing required updater/application files.')
+    manifest = destination / 'package.json'
+    if manifest.is_file():
+        validate_erp_assets(destination, json.loads(manifest.read_text()).get('version', ''))
     return files
 
 
@@ -181,6 +199,23 @@ def healthy(port):
     raise RuntimeError('Controller health check failed.')
 
 
+def verify_erp(port, version):
+    """Public ERP shell must be served from this installed release, never a redirect."""
+    if not requires_erp(version):
+        return
+    validate_erp_assets(APP, version)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    for route, filename, mime in (('/erp', 'erp/index.html', 'text/html'),
+                                  ('/erp/', 'erp/index.html', 'text/html'),
+                                  ('/erp/assets/app.js', 'erp/app.js', 'text/javascript'),
+                                  ('/erp/assets/style.css', 'erp/style.css', 'text/css')):
+        url = 'http://127.0.0.1:' + str(port) + route
+        expected = (APP / filename).read_bytes()
+        with opener.open(url, timeout=5) as response:
+            if response.status != 200 or response.geturl() != url or response.headers.get_content_type() != mime or response.read(len(expected) + 1) != expected:
+                raise RuntimeError('Installed ERP route health check failed: ' + route)
+
+
 def rollback(job):
     report(job, 'rolling_back', 90, 'Restoring the previous application after an interrupted or failed update.')
     if subprocess.run(['systemctl','is-active','--quiet','vendo-network-monitor.service']).returncode == 0:
@@ -235,9 +270,12 @@ def perform(job):
             package = json.loads((stage / 'package.json').read_text())
             if not re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][\w.-]+)?', package.get('version', '')):
                 raise ValueError('Release version is invalid.')
+            validate_erp_assets(stage, package['version'])
             report(job, 'validating', 25, 'Checking application syntax and preparing production dependencies.')
             for source in list(stage.glob('*.js')) + list((stage / 'public').glob('*.js')) + list((stage / 'tools').glob('*.js')):
                 run(['/usr/local/bin/node', '--check', str(source)])
+            if requires_erp(package['version']):
+                run(['/usr/local/bin/node', '--check', str(stage / 'erp/app.js')])
             run(['npm', 'ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--cache=' + str(temp / 'npm-cache')], cwd=stage, timeout=300)
             for source in (stage / 'deploy').rglob('*.sh'):
                 run(['bash', '-n', str(source)])
@@ -294,6 +332,7 @@ def perform(job):
             run(['systemctl', 'start'] + SERVICES)
             report(job, 'verifying', 85, 'Waiting for controller and network services to become healthy.')
             healthy(job['port'])
+            verify_erp(job['port'], package['version'])
             run(['systemctl','enable','--now','vendo-network-monitor.service'])
             run(['systemctl','enable','--now','vendo-subscriber-worker.service'])
             run(['systemctl','enable','--now','vendo-radius-worker.service'])
