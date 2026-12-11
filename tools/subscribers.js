@@ -18,7 +18,12 @@ function validateServer(input,{zones=[],settings={},interfaces=[]}={}){
  const range=cidr(c.subnet);c.subnet=range.subnet;for(const k of ['gateway','pool_start','pool_end','dns1','dns2'])if(!net.isIPv4(c[k]))fail('Enter a valid IPv4 '+k);
  if([c.gateway,c.pool_start,c.pool_end].some(ip=>ipnum(ip)<=range.start||ipnum(ip)>=range.end)||ipnum(c.pool_start)>ipnum(c.pool_end)||ipnum(c.gateway)>=ipnum(c.pool_start)&&ipnum(c.gateway)<=ipnum(c.pool_end))fail('Gateway must be outside the pool; pool addresses must be usable addresses inside the subnet');
  if(ipnum(c.pool_end)-ipnum(c.pool_start)>65534)fail('Address pool is limited to 65,535 addresses');
- const others=zones.filter(z=>z.enabled).map(z=>z.subnet);for(const i of interfaces)for(const a of i.addr_info||[])if(a.family==='inet'&&a.local&&Number.isInteger(a.prefixlen)&&i.ifname!==c.parent_interface+'.'+c.vlan_id)others.push(a.local+'/'+a.prefixlen);
+ const others=zones.filter(z=>z.enabled).map(z=>z.subnet);for(const i of interfaces)for(const a of i.addr_info||[])if(a.family==='inet'&&a.local&&Number.isInteger(a.prefixlen)&&i.ifname!==c.parent_interface+'.'+c.vlan_id){
+  // accel-ppp assigns the server gateway/prefix to each managed PPP endpoint.
+  // Those endpoints are part of this subscriber network, not another subnet.
+  const ownPpp=/^vppp\d+$/.test(i.ifname||'')&&(i.flags||[]).includes('POINTOPOINT')&&(i.flags||[]).includes('NOARP')&&a.local===c.gateway&&a.prefixlen===range.prefix;
+  if(!ownPpp)others.push(a.local+'/'+a.prefixlen);
+ }
  for(const s of others){let r;try{r=cidr(s);}catch{continue;}if(range.start<=r.end&&r.start<=range.end)fail('Subscriber subnet overlaps an existing customer or interface network');}
  if(!/^[A-Za-z0-9_.-]{1,32}$/.test(c.service_name))fail('Service name: use 1–32 letters, numbers, dots, dashes or underscores');if(!Number.isInteger(c.max_sessions)||c.max_sessions<1||c.max_sessions>10000)fail('Maximum sessions must be 1–10,000');
  return Object.fromEntries(Object.keys(defaults()).map(k=>[k,c[k]]));
