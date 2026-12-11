@@ -29,6 +29,12 @@ function entitlementUntil(policy,clock=new Date()){
  if(expiry<=now||policy.billing_start&&boundary(policy.billing_start)>now)return null;
  return expiry.toISOString();
 }
+function accessState(policy,clock=new Date()){
+ const now=nowDate(clock),paid=policy.paid_until?new Date(policy.paid_until):null,validPaid=paid&&Number.isFinite(paid.getTime());
+ const cutoff=validPaid?new Date(paid.getTime()+Number(policy.grace_days||0)*DAY):null;
+ const state=policy.service_state==='closed'||policy.actual_state==='closed'?'closed':!policy.enabled?'disabled':policy.suspended?'manual_hold':policy.billing_start&&boundary(policy.billing_start)>now?'scheduled':!validPaid?'awaiting_payment':paid>now?'paid':cutoff>now?'grace':'overdue';
+ return {state,eligible:Boolean(entitlementUntil(policy,now)),disconnect_at:cutoff?.toISOString()||null,automatic_disconnect:true,automatic_reconnect:true};
+}
 function nextMonth(value,anchor){
  civil(value);const y=Number(value.slice(0,4)),m=Number(value.slice(5,7));
  if(!Number.isInteger(anchor)||anchor<1||anchor>31)fail('Billing day must be 1–31');
@@ -76,6 +82,22 @@ async function initialize(db){
   policy_count integer NOT NULL DEFAULT 0,created_invoices integer NOT NULL DEFAULT 0,error_count integer NOT NULL DEFAULT 0,actor text NOT NULL);
  CREATE INDEX IF NOT EXISTS isp_billing_run_branch ON isp_billing_runs(branch_id,started_at DESC);
  CREATE INDEX IF NOT EXISTS isp_policy_reconcile ON isp_service_policies(last_reconciled_at);
+ -- The service ID is deliberately not an FK: receipt posting must not wait on
+ -- the service lock held by reconciliation while holding its invoice lock.
+ CREATE TABLE IF NOT EXISTS isp_billing_rechecks(
+  service_id uuid PRIMARY KEY,payment_id uuid NOT NULL REFERENCES isp_payments(id),
+  requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),retry_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  attempts integer NOT NULL DEFAULT 0 CHECK(attempts>=0),last_error text);
+ CREATE INDEX IF NOT EXISTS isp_billing_recheck_ready ON isp_billing_rechecks(retry_at,requested_at);
+ CREATE OR REPLACE FUNCTION isp_payment_billing_recheck() RETURNS trigger LANGUAGE plpgsql AS $$
+ BEGIN
+  INSERT INTO isp_billing_rechecks(service_id,payment_id)
+   SELECT service_id,NEW.id FROM isp_billing_periods WHERE invoice_id=NEW.invoice_id
+   ON CONFLICT(service_id) DO UPDATE SET payment_id=excluded.payment_id,requested_at=clock_timestamp(),retry_at=clock_timestamp(),attempts=0,last_error=NULL;
+  RETURN NEW;
+ END $$;
+ DROP TRIGGER IF EXISTS isp_payment_billing_recheck ON isp_payments;
+ CREATE TRIGGER isp_payment_billing_recheck AFTER INSERT ON isp_payments FOR EACH ROW EXECUTE FUNCTION isp_payment_billing_recheck();
  `);
  await require('./isp-billing-enrollment').initialize(db);
  await require('./isp-billing-automation').initialize(db);
@@ -138,6 +160,7 @@ async function reconcileService(db,store,serviceId,options={}){
   await require('./isp-connection').writable(db);await db.get('SELECT id FROM isp_services WHERE id=$1 FOR UPDATE',[serviceId]);
   const p=await db.get('SELECT p.*,p.billing_start::text,p.next_bill_date::text,s.branch_id,s.customer_id,s.gateway_id,s.monthly_centavos,s.state AS service_state,s.name AS service_name FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id WHERE p.service_id=$1 FOR UPDATE OF p',[serviceId]);
   if(!p)return {service_id:serviceId,created_invoices:0,skipped:true};
+  const recheck=await db.get('SELECT payment_id FROM isp_billing_rechecks WHERE service_id=$1',[serviceId]);
   let created=0,next=p.next_bill_date;
   if(p.enabled&&p.service_state!=='closed'){
    for(let n=0;next<=today&&n<maxPeriods;n++){
@@ -165,7 +188,10 @@ async function reconcileService(db,store,serviceId,options={}){
    await db.query('INSERT INTO isp_activation_commands(id,gateway_id,service_id,revision,desired) VALUES($1,$2,$3,$4,$5)',[commandId,p.gateway_id,serviceId,revision,JSON.stringify(desired)]);
   }
   await db.query('UPDATE isp_service_policies SET paid_until=$1,next_bill_date=$2,revision=$3,desired_fingerprint=$4,last_reconciled_at=$5,last_error=NULL WHERE service_id=$6',[paidUntil?.toISOString()||null,next,revision,fingerprint,now.toISOString(),serviceId]);
-  return {service_id:serviceId,created_invoices:created,paid_until:paidUntil?.toISOString()||null,desired,revision,command_id:commandId};
+  // A receipt committed during this run must retain its newer reconciliation
+  // request, even if the balance was read before that receipt arrived.
+  if(recheck)await db.query('DELETE FROM isp_billing_rechecks WHERE service_id=$1 AND payment_id=$2',[serviceId,recheck.payment_id]);
+  return {service_id:serviceId,created_invoices:created,paid_until:paidUntil?.toISOString()||null,desired,revision,command_id:commandId,access:accessState({...p,paid_until:paidUntil},now)};
  });
 }
 async function reconcilePayment(db,store,invoiceId,options={}){
@@ -173,26 +199,27 @@ async function reconcilePayment(db,store,invoiceId,options={}){
  return row?reconcileService(db,store,row.service_id,{...options,maxPeriods:12}):null;
 }
 async function run(db,store,options={}){
- const now=nowDate(options.now),params=[],where=options.branch?' WHERE s.branch_id=$1':'';if(options.branch)params.push(identifier(options.branch));
- const rows=await db.all('SELECT p.service_id,s.branch_id FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id'+where+' ORDER BY p.last_reconciled_at NULLS FIRST,p.service_id LIMIT 100',params),groups=new Map();
+ const now=nowDate(options.now),params=[now.toISOString()],where=options.branch?' AND s.branch_id=$2':'';if(options.branch)params.push(identifier(options.branch));
+ const rows=await db.all('SELECT p.service_id,s.branch_id FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id LEFT JOIN isp_billing_rechecks q ON q.service_id=p.service_id WHERE (q.service_id IS NULL OR q.retry_at<=$1)'+where+' ORDER BY (q.service_id IS NOT NULL) DESC,q.requested_at NULLS LAST,p.last_reconciled_at NULLS FIRST,p.service_id LIMIT 100',params),groups=new Map();
  for(const row of rows){if(!groups.has(row.branch_id))groups.set(row.branch_id,[]);groups.get(row.branch_id).push(row.service_id);}
  const summaries=[];
  for(const [branch,ids]of groups){
   const id=randomUUID(),summary={id,branch_id:branch,policies:ids.length,created_invoices:0,errors:0};
   await db.query('INSERT INTO isp_billing_runs(id,branch_id,started_at,actor) VALUES($1,$2,$3,$4)',[id,branch,now.toISOString(),options.actor||'billing-worker']);
-  for(const service of ids){try{summary.created_invoices+=(await reconcileService(db,store,service,{now,actor:options.actor})).created_invoices;}catch(error){summary.errors++;await db.query('UPDATE isp_service_policies SET last_reconciled_at=$1,last_error=$2 WHERE service_id=$3',[now.toISOString(),errorText(error),service]);}}
+  for(const service of ids){try{summary.created_invoices+=(await reconcileService(db,store,service,{now,actor:options.actor})).created_invoices;}catch(error){summary.errors++;const message=errorText(error);await db.query('UPDATE isp_service_policies SET last_reconciled_at=$1,last_error=$2 WHERE service_id=$3',[now.toISOString(),message,service]);await db.query("UPDATE isp_billing_rechecks SET attempts=attempts+1,last_error=$1,retry_at=$2::timestamptz+(least(300,5*power(2,least(attempts,6))) * interval '1 second') WHERE service_id=$3",[String(message).slice(0,240),now.toISOString(),service]);}}
   await db.query('UPDATE isp_billing_runs SET finished_at=now(),policy_count=$1,created_invoices=$2,error_count=$3 WHERE id=$4',[summary.policies,summary.created_invoices,summary.errors,id]);summaries.push(summary);
  }
  return {summaries};
 }
 async function status(db,branch){
- const [policies,commands,runs,automation]=await Promise.all([
-  db.all('SELECT p.*,p.billing_start::text,p.next_bill_date::text,s.name,s.gateway_id,s.state AS actual_state FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id WHERE s.branch_id=$1 ORDER BY s.name LIMIT 1000',[branch]),
+ const [policies,commands,runs,automation,rechecks]=await Promise.all([
+  db.all('SELECT p.*,p.billing_start::text,p.next_bill_date::text,s.name,s.gateway_id,s.state AS actual_state,q.requested_at AS recheck_requested_at,q.last_error AS recheck_error FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id LEFT JOIN isp_billing_rechecks q ON q.service_id=p.service_id WHERE s.branch_id=$1 ORDER BY s.name LIMIT 1000',[branch]),
   db.all('SELECT c.* FROM isp_activation_commands c JOIN isp_services s ON s.id=c.service_id WHERE s.branch_id=$1 ORDER BY c.created_at DESC LIMIT 100',[branch]),
   db.all('SELECT * FROM isp_billing_runs WHERE branch_id=$1 ORDER BY started_at DESC LIMIT 25',[branch]),
-  require('./isp-billing-automation').status(db,branch)
+  require('./isp-billing-automation').status(db,branch),
+  db.get('SELECT count(*) AS pending,count(*) FILTER(WHERE q.last_error IS NOT NULL) AS failed FROM isp_billing_rechecks q JOIN isp_services s ON s.id=q.service_id WHERE s.branch_id=$1',[branch])
  ]);
- return {policies:policies.map(publicPolicy),commands,runs,automation,timezone:'Asia/Manila',cadence:'monthly_prepaid',worker_interval_seconds:60};
+ return {policies:policies.map(p=>({...publicPolicy(p),access:accessState(p),recheck_pending:Boolean(p.recheck_requested_at)})),commands,runs,automation,access_automation:{automatic_disconnect:true,automatic_reconnect:true,pending_rechecks:rechecks.pending,failed_rechecks:rechecks.failed},timezone:'Asia/Manila',cadence:'monthly_prepaid',worker_interval_seconds:60};
 }
 async function handle({db,json,readBody,store},req,res,method,route,branch,user){
  if(!['billing-status','service-policy','billing-run','billing-enroll','billing-automation','billing-access'].includes(route))return false;
@@ -213,4 +240,4 @@ async function handle({db,json,readBody,store},req,res,method,route,branch,user)
 }
 function start(db,store){let busy=false,stopped=false;const tick=async()=>{if(busy||stopped)return;busy=true;try{if(await require('./isp-connection').isEdge(db))return;await run(db,store);}catch(error){console.error('ISP billing worker:',error.code||error.message);}finally{busy=false;}};const timer=setInterval(tick,60000);timer.unref();tick();return()=>{stopped=true;clearInterval(timer);};}
 
-module.exports={initialize,handle,start,run,status,savePolicy,reconcileService,reconcilePayment,entitlementUntil,validatePolicy,publicPolicy,localDate,nextMonth,boundary};
+module.exports={initialize,handle,start,run,status,savePolicy,reconcileService,reconcilePayment,entitlementUntil,accessState,validatePolicy,publicPolicy,localDate,nextMonth,boundary};
