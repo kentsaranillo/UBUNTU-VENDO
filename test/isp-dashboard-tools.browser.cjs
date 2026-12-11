@@ -10,8 +10,8 @@ async function run(){
  try{for(const width of [320,390,768,1440]){
   const context=await browser.newContext({viewport:{width,height:1000}}),page=await context.newPage(),f=await toolsFixture(page),requests=[],expiryEvidence=[];
   page.setDefaultTimeout(10000);page.on('request',r=>requests.push(new URL(r.url()).pathname));
-  await context.addInitScript(()=>{if(!localStorage.getItem('__isp_tools_fixture_seeded')){localStorage.setItem('__isp_tools_fixture_seeded','1');localStorage.setItem('vendo_admin_token','qa');}addEventListener('beforeunload',()=>console.debug('ISP_EXPIRY_EVIDENCE:'+JSON.stringify({token:localStorage.getItem('vendo_admin_token'),staffToken:sessionStorage.getItem('vendo_staff_token'),toolsText:document.getElementById('ispContent')?.textContent||''})));});page.on('console',message=>{if(message.text().startsWith('ISP_EXPIRY_EVIDENCE:'))expiryEvidence.push(JSON.parse(message.text().slice('ISP_EXPIRY_EVIDENCE:'.length)));});
-  await page.goto(ORIGIN+'/isp#network/olt');
+  await context.addInitScript(()=>{const actualNow=Date.now.bind(Date);Date.now=()=>actualNow()-60000;if(!localStorage.getItem('__isp_tools_fixture_seeded')){localStorage.setItem('__isp_tools_fixture_seeded','1');localStorage.setItem('vendo_admin_token','qa');}addEventListener('beforeunload',()=>console.debug('ISP_EXPIRY_EVIDENCE:'+JSON.stringify({token:localStorage.getItem('vendo_admin_token'),staffToken:sessionStorage.getItem('vendo_staff_token'),toolsText:document.getElementById('ispContent')?.textContent||''})));});page.on('console',message=>{if(message.text().startsWith('ISP_EXPIRY_EVIDENCE:'))expiryEvidence.push(JSON.parse(message.text().slice('ISP_EXPIRY_EVIDENCE:'.length)));});
+  await page.goto(ORIGIN+'/isp#network/olt');assert.ok(Date.now()-(await page.evaluate(()=>Date.now()))>59000,'A behind-server client clock is actually exercised');
   async function cleanLayout(){
    assert.equal(await page.locator('iframe').count(),0,'No iframe embeds');
    assert.equal(await page.locator('#ispToolsHost #ispWorkspace').count(),1,'Tools share parent DOM');
@@ -26,7 +26,7 @@ async function run(){
    await page.waitForFunction(v=>document.getElementById('ispWorkspace')?.dataset.view===v,view);
    if(tab)await page.waitForFunction(t=>document.querySelector('[data-isp-device-tab="'+t+'"]')?.getAttribute('aria-pressed')==='true'||document.querySelector('[data-isp-device-tab="'+t+'"]')?.classList.contains('active'),tab);
    await page.waitForFunction(()=>['erpNav','ispModuleTabs'].every(id=>{const nav=document.getElementById(id),selected=nav?.querySelector('[aria-current="page"]');if(!selected||nav.hidden)return true;const a=nav.getBoundingClientRect(),b=selected.getBoundingClientRect();return b.left>=a.left-2&&b.right<=a.right+2;}));
-   await cleanLayout();assert.equal(f.writes.length,before,'Navigation never mutates '+route);
+   await cleanLayout();assert.equal(f.writes.length,before,'Navigation never mutates '+route);if(route==='network/tr069'){await page.locator('.isp-tr-network').waitFor();assert.match(await page.locator('.isp-tr-network').innerText(),/applied/);assert.match(await page.locator('.isp-tr-network').innerText(),/isolated/);assert.doesNotMatch(await page.locator('.isp-tr-network').innerText(),/Unknown \/ stale/,'Server time corrects the simulated 60-second PC clock skew');}
   }
   async function closed(){await page.waitForFunction(()=>!document.getElementById('ispDialog')?.open);}
   async function light(selector){
@@ -76,7 +76,7 @@ async function run(){
   await go('network/olt','devices','olt');assert.equal(await page.locator('[data-isp-add=olt-save]').isDisabled(),true);
   assert.deepEqual(f.errors,[]);assert.equal(await page.locator('input[type=password]').count(),0,'Closed dialogs retain no password field');await cleanLayout();
   f.setUnauthorized(true);await page.locator('#refreshButton').click();await page.waitForURL(ORIGIN+'/admin?return=isp');assert.equal(await page.evaluate(()=>localStorage.getItem('vendo_admin_token')),null);assert.deepEqual(expiryEvidence.at(-1),{token:null,staffToken:null,toolsText:''},'Expired session clears tokens and sensitive tools before the existing shared login');assert.equal(requests.some(p=>/\/(?:admin|admin-network|isp-navigation)\.js$/.test(p)),false,'Session expiry loads no legacy console scripts in this workspace');
-  console.log(JSON.stringify({width,allRoutes:true,parentDOM:true,noLegacyConsole:true,olt:true,tr069:true,uncertainRecovery:true,fiber:true,inventory:true,support:true,branchSearch:true,lateDetailFence:true,lateWriteFence:true,reactivation:true,staleEdit:true,readonly:true,sessionFence:true,lightTheme:true}));await context.close();
+  console.log(JSON.stringify({width,allRoutes:true,parentDOM:true,noLegacyConsole:true,olt:true,tr069:true,uncertainRecovery:true,fiber:true,inventory:true,support:true,branchSearch:true,lateDetailFence:true,lateWriteFence:true,reactivation:true,staleEdit:true,readonly:true,sessionFence:true,serverClockSkew:true,lightTheme:true}));await context.close();
  }}finally{await browser.close();}
 }
 run().catch(error=>{console.error(error.stack);process.exitCode=1;});

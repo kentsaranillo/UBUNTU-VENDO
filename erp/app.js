@@ -72,7 +72,7 @@
         const result=await api(u.pathname+u.search,body,token);
         if(!current())throw Object.assign(Error('Workspace changed.'),{status:499});return result;
       };
-      toolsController=window.mountVendoIspTools({root,admin:facade,api:scopedApi,escape,embedded:true,branch,view:descriptor.view,deviceTab:descriptor.deviceTab,
+      toolsController=window.mountVendoIspTools({root,admin:facade,api:scopedApi,escape,now:serverNow,embedded:true,branch,view:descriptor.view,deviceTab:descriptor.deviceTab,
         visible:()=>current()&&!!state.tool&&!document.hidden,
         onAccessChanged:message=>{if(current())accessDenied(message);},
         onNavigate:detail=>{if(!current()||!state.tool)return;if(detail.view==='overview'){navigate('overview');return;}const key=toolFor(detail.view,detail.deviceTab);if(!key)return;if(key!==state.tool){state.tool=key;state.view=tools[key].parent;state.customer='';state.search='';$('erpSearch').value='';history.replaceState(null,'',workspaceHash());render();}}
