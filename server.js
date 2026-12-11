@@ -2160,7 +2160,9 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       let rawErpPath = rawPath;
       try { rawErpPath = decodeURIComponent(rawPath).replaceAll('\\','/'); } catch {}
       if (['/erp','/isp'].some(prefix=>rawErpPath===prefix || rawErpPath.startsWith(prefix+'/'))) {
-        const erpFiles={'/isp':'index.html','/isp/':'index.html','/isp/assets/app.js':'app.js','/isp/assets/style.css':'style.css','/erp':'index.html','/erp/':'index.html','/erp/assets/app.js':'app.js','/erp/assets/style.css':'style.css'};
+        const erpFiles={'/isp':'index.html','/isp/':'index.html','/isp/assets/app.js':'app.js','/isp/assets/style.css':'style.css','/isp/assets/tools.css':'tools.css','/erp':'index.html','/erp/':'index.html','/erp/assets/app.js':'app.js','/erp/assets/style.css':'style.css','/erp/assets/tools.css':'tools.css'};
+        const toolFiles={'/isp/assets/tools.js':'isp-platform.js','/isp/assets/tools-base.css':'isp-platform.css','/erp/assets/tools.js':'isp-platform.js','/erp/assets/tools-base.css':'isp-platform.css'};
+        if (['GET','HEAD'].includes(req.method || 'GET') && Object.hasOwn(toolFiles,rawPath)) return sendFile(req,res,path.join(PUBLIC_DIR,toolFiles[rawPath]));
         if (['GET','HEAD'].includes(req.method || 'GET') && Object.hasOwn(erpFiles,rawPath)) return sendFile(req,res,path.join(ERP_DIR,erpFiles[rawPath]));
         return json(res,404,{error:'Not found'});
       }

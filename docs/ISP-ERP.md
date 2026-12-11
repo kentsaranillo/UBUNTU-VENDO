@@ -37,4 +37,10 @@ Before deployment, run the focused rehearsal and the relevant native and browser
 
 ## One navigation
 
-Customers, Billing, Network, Operations, Reports and Settings belong to one ISP workspace. Advanced device, fiber, inventory, support and recurring-billing links open the corresponding existing tool with the selected branch. Their primary ISP navigation returns to the same workspace. Roles and branch permissions are enforced by the existing backend. An unavailable requested branch shows no other branch by default; staff must select an assigned branch. Losing access clears open forms and private records, while late responses cannot change a newer selection.
+Customers, Billing, Network, Operations, Reports and Settings belong to one ISP workspace. OLT, TR-069, fiber, inventory, support, monitoring, outages, work orders, recurring billing, checkout, branches, gateway enrollment and RADIUS open inside the same dashboard. Context tabs, search, branch selection and dialogs share one light GUI. Old ISP administration bookmarks redirect to the matching dashboard section. Roles and branch permissions are enforced by the existing backend. An unavailable requested branch shows no other branch by default; staff must select an assigned branch. Losing access clears open forms and private records, while late responses cannot change a newer selection.
+
+## Native module lifecycle
+
+The shared tool component is mounted in the dashboard document under `ispToolsHost`; there is no iframe and no legacy console script. It receives a scoped API adapter and the validated parent branch. A fresh assigned-branch list validates the requested scope before data reads. Navigating away deactivates its dialogs and request epoch. Switching branch or staff session destroys its listeners, timers and mount; late responses cannot update the new scope. Already accepted server writes retain the existing backend request IDs and cannot be undone by merely closing a screen.
+
+Server authorization, optimistic revisions, financial checks, device task uncertainty and hardware qualification remain in their existing owners. This GUI integration adds no device write adapter and does not establish physical ONU or internet access.

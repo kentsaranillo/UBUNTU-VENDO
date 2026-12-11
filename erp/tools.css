@@ -1,0 +1,175 @@
+/* Native ISP tools share the surrounding ISP shell. Legacy admin is unaffected. */
+#ispToolsHost {
+  --isp-accent: var(--teal);
+  --isp-line: var(--line);
+  --isp-muted: var(--muted);
+  color: var(--ink);
+  color-scheme: light;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+}
+
+#ispToolsHost #ispWorkspace { min-width: 0; max-width: 100%; color: var(--ink); }
+#ispToolsHost #ispWorkspace .isp-shell { background: transparent; border: 0; border-radius: 0; overflow: visible; }
+#ispToolsHost #ispWorkspace :is(.isp-top, .isp-navigation, .isp-subnavigation, .isp-bar) { display: none !important; }
+#ispToolsHost #ispContent { padding: 0; min-width: 0; max-width: 100%; }
+#ispToolsHost #ispMessage { margin: 0 0 16px; color: var(--ink); font-size: .79rem; line-height: 1.6; overflow-wrap: anywhere; }
+#ispToolsHost #ispMessage:not(:empty) { padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--teal); border-radius: 8px; background: var(--surface); }
+#ispToolsHost #ispMessage:empty { margin: 0; }
+#ispToolsHost #ispWorkspace :is(h2, h3, h4, strong) { color: var(--ink); }
+#ispToolsHost #ispWorkspace h2 { font-size: 1.25rem; margin: 0; }
+#ispToolsHost #ispWorkspace h3 { font-size: .94rem; }
+#ispToolsHost #ispWorkspace h4 { font-size: .83rem; }
+#ispToolsHost #ispWorkspace :is(.isp-section-head p, .isp-list-limit, .isp-profile-options, .isp-profile-row > span, .isp-work-toolbar > span) { color: var(--muted); font-size: .74rem; line-height: 1.6; }
+#ispToolsHost #ispWorkspace .isp-section-head { margin: 24px 0 12px; align-items: center; flex-wrap: wrap; }
+#ispToolsHost #ispWorkspace .isp-section-head:first-child { margin-top: 0; }
+#ispToolsHost #ispWorkspace .isp-section-head > div { min-width: 0; }
+#ispToolsHost #ispWorkspace .isp-section-head p { margin-top: 4px; }
+#ispToolsHost #ispWorkspace :is(.isp-actions, .isp-tools, .isp-profile-row, .isp-work-toolbar) { gap: 8px; min-width: 0; }
+
+/* The reusable component's buttons do not depend on the old admin stylesheet. */
+#ispToolsHost :is(button, .button, .mini-button) {
+  font: inherit;
+  font-size: .76rem;
+  font-weight: 600;
+  line-height: 1.4;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+#ispToolsHost :is(.button, .mini-button) { display: inline-flex; justify-content: center; align-items: center; gap: 7px; }
+#ispToolsHost :is(button, .button, .mini-button):hover:not(:disabled) { border-color: var(--teal); color: var(--teal-dark); background: #f8fbfa; }
+#ispToolsHost :is(.button.primary, button.primary) { border-color: var(--teal); background: var(--teal); color: white; }
+#ispToolsHost :is(.button.primary, button.primary):hover:not(:disabled) { background: var(--teal-dark); color: white; }
+#ispToolsHost :is(button, input, select, textarea):disabled { cursor: not-allowed; opacity: 1; color: var(--muted); border-color: var(--line); background: var(--paper); }
+#ispToolsHost :is(button, a, input, select, textarea, summary):focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+#ispToolsHost #ispWorkspace .isp-customer-name { min-height: 44px; color: var(--teal-dark); border: 0; background: transparent; padding: 4px 0; text-align: left; }
+#ispToolsHost #ispWorkspace :is([data-isp-order-start], [data-isp-order-complete]) { border-color: #c6e2d9; background: var(--teal-soft); color: var(--teal-dark); }
+
+#ispToolsHost #ispWorkspace label { color: var(--muted); font-size: .74rem; }
+#ispToolsHost #ispWorkspace :is(input, select, textarea) { min-width: 0; max-width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #cad9dc; border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; font-size: .8rem; }
+#ispToolsHost #ispWorkspace input[type=checkbox] { width: 20px; height: 20px; min-height: 20px; padding: 0; accent-color: var(--teal); }
+
+/* Existing grids remain intact; only their surfaces and typography change. */
+#ispToolsHost #ispWorkspace .isp-metrics { gap: 12px; margin: 0 0 18px; }
+#ispToolsHost #ispWorkspace .isp-metric { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; min-width: 0; }
+#ispToolsHost #ispWorkspace .isp-metric span { color: var(--muted); font-size: .72rem; }
+#ispToolsHost #ispWorkspace .isp-metric strong { color: var(--ink); font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+#ispToolsHost #ispWorkspace .isp-metric small { color: var(--muted); font-size: .66rem; line-height: 1.6; }
+#ispToolsHost #ispWorkspace :is(.isp-setup-step, .isp-setup-menu > button, .isp-connection-status, .isp-service-progress, .isp-first-use, .isp-tr-network) { background: var(--surface); border-color: var(--line); border-radius: var(--radius); color: var(--ink); }
+#ispToolsHost #ispWorkspace :is(.isp-setup-step > p, .isp-setup-menu > button span, .isp-connection-status span, .isp-setup-facts dt, .isp-tr-network-grid dt) { color: var(--muted); }
+#ispToolsHost #ispWorkspace :is(.isp-setup-facts dd, .isp-connection-status strong, .isp-tr-network-grid dd) { color: var(--ink); }
+#ispToolsHost #ispWorkspace .isp-setup-menu > button small { color: var(--teal-dark); }
+#ispToolsHost #ispWorkspace .isp-step-number { color: var(--teal-dark); border-bottom-color: var(--teal); }
+#ispToolsHost #ispWorkspace .isp-task-strip button { background: var(--surface); color: var(--ink); border-color: var(--line); }
+#ispToolsHost #ispWorkspace .isp-task-strip button > span:first-child { color: var(--muted); }
+#ispToolsHost #ispWorkspace .isp-task-strip button > span:last-child { color: var(--teal); }
+
+/* Tables scroll inside their own container, never the surrounding workspace. */
+#ispToolsHost #ispWorkspace .isp-table-scroll { width: 100%; max-width: 100%; overflow: auto; overscroll-behavior-inline: contain; max-height: min(68dvh, 620px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); scrollbar-width: thin; }
+#ispToolsHost #ispWorkspace .isp-table { min-width: 540px; color: var(--ink); background: var(--surface); font-size: .76rem; font-variant-numeric: tabular-nums; }
+#ispToolsHost #ispWorkspace .isp-table:not(:has(th:nth-child(3))) { min-width: 360px; }
+#ispToolsHost #ispWorkspace .isp-table:has(th:nth-child(6)) { min-width: 840px; }
+#ispToolsHost #ispWorkspace .isp-table th { background: #f8fafa; color: var(--muted); font-size: .63rem; font-weight: 600; white-space: nowrap; }
+#ispToolsHost #ispWorkspace .isp-table :is(th, td) { padding: 12px 14px; border-color: var(--line); }
+#ispToolsHost #ispWorkspace .isp-table td { color: var(--ink); }
+#ispToolsHost #ispWorkspace .isp-table small { color: var(--muted); font-size: .66rem; line-height: 1.5; }
+#ispToolsHost #ispWorkspace .isp-table tbody tr:hover { background: #fbfdfc; }
+#ispToolsHost #ispWorkspace .isp-table td.isp-empty { color: var(--muted); background: var(--surface); }
+#ispToolsHost #ispWorkspace .isp-table .isp-device-actions { flex-wrap: nowrap; min-width: max-content; }
+#ispToolsHost #ispWorkspace .isp-empty { color: var(--muted); }
+#ispToolsHost #ispWorkspace .isp-badge { border-radius: 5px; background: #eff3f4; color: #52646e; font-size: .66rem; line-height: 1.5; }
+#ispToolsHost #ispWorkspace .isp-badge.good { background: var(--teal-soft); color: var(--teal-dark); }
+#ispToolsHost #ispWorkspace .isp-badge:is(.bad, .error) { background: var(--red-soft); color: var(--red); }
+#ispToolsHost #ispWorkspace .isp-badge.warn { background: var(--amber-soft); color: var(--amber); }
+
+#ispToolsHost #ispWorkspace .isp-note { background: #f8fbfb; color: var(--muted); border-left-color: #a6c1c3; border-radius: 6px; font-size: .74rem; }
+#ispToolsHost #ispWorkspace :is(.isp-note.isp-error, .isp-error) { background: var(--red-soft); color: var(--red); border-color: #e9c8c8; }
+/* The base error color is important because it was intended for dark admin. */
+#ispToolsHost #ispWorkspace .isp-error { color: var(--red) !important; }
+#ispToolsHost #ispWorkspace .isp-note.isp-error { max-width: none; }
+#ispToolsHost #ispWorkspace .isp-reporting { background: var(--amber-soft); border-color: #ead8b8; border-left-color: var(--amber); }
+#ispToolsHost #ispWorkspace .isp-reporting.is-current { background: var(--teal-soft); border-color: #c6e2d9; border-left-color: var(--teal); }
+#ispToolsHost #ispWorkspace .isp-reporting :is(p, small) { color: var(--ink); }
+#ispToolsHost #ispWorkspace :is(.isp-service-context, .isp-next-step) { background: var(--teal-soft); border-color: #c6e2d9; color: var(--ink); }
+#ispToolsHost #ispWorkspace .isp-service-context small { color: var(--muted); }
+#ispToolsHost #ispWorkspace .isp-step-evidence li { background: var(--paper); border-left-color: #a4b3b9; }
+#ispToolsHost #ispWorkspace .isp-step-evidence li.is-complete { border-left-color: var(--teal); }
+#ispToolsHost #ispWorkspace .isp-step-evidence li.is-blocked { border-left-color: var(--amber); }
+#ispToolsHost #ispWorkspace .isp-step-evidence p { color: var(--muted); }
+#ispToolsHost #ispWorkspace .isp-mobile-service-status { border-left-color: var(--teal); color: var(--muted); }
+#ispToolsHost #ispWorkspace .isp-mobile-service-status.is-failed { border-left-color: var(--red); color: var(--red); }
+
+#ispToolsHost #ispWorkspace :is(.isp-disclosure, .isp-more-actions > div) { border-color: var(--line); background: var(--surface); }
+#ispToolsHost #ispWorkspace :is(.isp-disclosure > summary, .isp-more-actions > summary, .isp-profile-options > summary, .isp-tr-network-leases > summary) { min-height: 44px; color: var(--ink); font-size: .76rem; }
+#ispToolsHost #ispWorkspace .isp-disclosure[open] > summary { color: var(--teal-dark); border-color: var(--line); }
+#ispToolsHost #ispWorkspace :is(.isp-customer-tabs button, .isp-device-tabs button) { background: var(--surface); color: var(--muted); border-color: var(--line); }
+#ispToolsHost #ispWorkspace :is(.isp-customer-tabs button, .isp-device-tabs button)[aria-pressed=true] { color: var(--teal-dark); background: var(--teal-soft); border-color: #c6e2d9; }
+#ispToolsHost #ispWorkspace .isp-customer-heading :is(p, small) { color: var(--muted); }
+#ispToolsHost #ispWorkspace .isp-ticket-detail { border-color: #c6e2d9; }
+#ispToolsHost #ispWorkspace .isp-message { background: var(--surface); border-color: var(--line); border-left-color: var(--teal); color: var(--ink); }
+#ispToolsHost #ispWorkspace .isp-message.is-internal { background: var(--amber-soft); border-left-color: var(--amber); }
+#ispToolsHost #ispWorkspace .isp-message small { color: var(--muted); }
+#ispToolsHost #ispWorkspace .isp-message p { color: var(--ink); }
+
+/* Dialog stays in the same DOM host even while promoted to the top layer. */
+#ispToolsHost #ispDialog { color-scheme: light; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 15px; width: min(680px, calc(100% - 24px)); max-width: calc(100% - 24px); max-height: calc(100dvh - 32px); padding: 0; overflow: hidden; box-shadow: 0 24px 90px #092c3433; }
+#ispToolsHost #ispDialog::backdrop { background: #0a253a80; }
+#ispToolsHost #ispDialog #ispForm { display: flex; flex-direction: column; max-height: calc(100dvh - 34px); min-width: 0; }
+#ispToolsHost #ispDialog .isp-dialog-top { margin: 0; padding: 18px 20px; border-bottom: 1px solid var(--line); gap: 12px; flex-shrink: 0; }
+#ispToolsHost #ispDialog h2 { color: var(--ink); font-size: 1.08rem; overflow-wrap: anywhere; }
+#ispToolsHost #ispDialog #ispClose { width: 44px; min-width: 44px; padding: 0; font-size: 1.4rem; }
+#ispToolsHost #ispDialog .isp-fields { padding: 20px; gap: 15px; overflow: auto; min-height: 0; min-width: 0; }
+#ispToolsHost #ispDialog label { color: var(--ink); font-size: .74rem; font-weight: 550; text-transform: none; overflow-wrap: anywhere; }
+#ispToolsHost #ispDialog :is(input, select, textarea) { color: var(--ink); background: var(--surface); border-color: #cad9dc; border-radius: 6px; font: inherit; font-size: .8rem; padding: 10px 12px; min-height: 44px; width: 100%; min-width: 0; max-width: 100%; }
+#ispToolsHost #ispDialog textarea { min-height: 90px; resize: vertical; }
+#ispToolsHost #ispDialog :is(textarea[name=profile], textarea[name=metrics], .isp-bundle-label textarea) { font: .75rem/1.6 ui-monospace, monospace; }
+#ispToolsHost #ispDialog input[type=checkbox] { width: 22px; min-width: 22px; height: 22px; min-height: 22px; accent-color: var(--teal); padding: 0; }
+#ispToolsHost #ispDialog :is(input, select, textarea):disabled { color: var(--muted); background: var(--paper); border-color: var(--line); }
+#ispToolsHost #ispDialog .isp-dialog-actions { position: static; bottom: auto; margin: 0; padding: 14px 20px; background: #f8fafa; border-top: 1px solid var(--line); flex-shrink: 0; flex-wrap: wrap; }
+#ispToolsHost #ispDialog :is(.isp-fields > p, .isp-form-advanced p, .isp-onboard-group > .isp-note, .isp-install-checklist > p, .isp-install-checklist small) { color: var(--muted); font-size: .74rem; line-height: 1.6; }
+#ispToolsHost #ispDialog #ispFormError { color: var(--red); font-size: .76rem; white-space: pre-line; padding: 0 20px 14px; overflow-wrap: anywhere; }
+#ispToolsHost #ispDialog #ispFormError:empty { display: none; }
+#ispToolsHost #ispDialog :is(.isp-form-advanced, .isp-onboard-group, .isp-install-checklist fieldset) { background: var(--surface); border-color: var(--line); border-radius: 7px; }
+#ispToolsHost #ispDialog .isp-install-checklist { border-color: var(--line); }
+#ispToolsHost #ispDialog :is(.isp-onboard-group legend, .isp-wizard-progress, .isp-form-advanced summary) { color: var(--teal-dark); }
+#ispToolsHost #ispDialog .isp-form-advanced summary { min-height: 44px; }
+#ispToolsHost #ispDialog .isp-check-line { min-height: 44px; }
+#ispToolsHost #ispDialog .isp-bundle-label textarea { max-height: 35dvh; white-space: pre; overflow-wrap: normal; }
+
+#ispToolsHost[hidden], #ispToolsHost [hidden] { display: none !important; }
+
+@media (max-width: 600px) {
+  #ispToolsHost #ispWorkspace .isp-section-head { align-items: flex-start; }
+  #ispToolsHost #ispWorkspace .isp-section-head > .isp-actions { width: 100%; }
+  #ispToolsHost #ispWorkspace .isp-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  #ispToolsHost #ispWorkspace .isp-metric { padding: 13px; }
+  #ispToolsHost #ispWorkspace .isp-metric strong { font-size: 1.4rem; }
+  #ispToolsHost #ispWorkspace .isp-actions > button { white-space: normal; }
+  #ispToolsHost #ispWorkspace :is(.isp-inventory-actions, .isp-device-actions) > button { white-space: nowrap; }
+  #ispToolsHost #ispWorkspace :is(.isp-profile-row > label, .isp-work-toolbar > label) { flex: 1 1 120px; min-width: 0; }
+  #ispToolsHost #ispWorkspace .isp-customer-tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  #ispToolsHost #ispWorkspace .isp-customer-tabs button { flex-shrink: 0; }
+  #ispToolsHost #ispDialog .isp-fields { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  #ispToolsHost #ispDialog .isp-dialog-top { padding: 16px; }
+  #ispToolsHost #ispDialog .isp-dialog-actions { padding: 12px 16px; }
+  #ispToolsHost #ispDialog .isp-dialog-actions > button { flex: 1 1 auto; }
+  #ispToolsHost #ispDialog .isp-onboard-group { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media print {
+  #ispToolsHost #ispWorkspace .isp-table-scroll { overflow: visible; max-height: none; }
+  #ispToolsHost #ispWorkspace .isp-table { min-width: 0; }
+  #ispToolsHost #ispWorkspace .isp-actions, #ispToolsHost #ispDialog { display: none !important; }
+}
+
+/* OLT and TR-069 use the dashboard module tabs, with one device selector. */
+#ispToolsHost #ispWorkspace .isp-device-tabs{display:none!important}

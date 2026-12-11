@@ -13,10 +13,14 @@ ISP module access and branch assignment. Signing out revokes the shared session.
 
 - `index.html`: accessible workspace shell and forms.
 - `style.css`: responsive light workspace with compact tables.
-- `app.js`: customer, billing, installation and cached network workflows.
+- `app.js`: shared shell, customer/billing workflow and native module tabs.
+- `tools.css`: light styling for all mounted device, fiber and operations tools.
+- `../public/isp-platform.js`: reusable tool component, served as `/isp/assets/tools.js`.
+- `../public/isp-platform.css`: shared component layout, served as `/isp/assets/tools-base.css`.
 
-The server serves only the HTML and the two named assets; arbitrary files in
-this directory are not exposed. Configuration, credentials, financial rules and
+The server serves only the HTML and explicitly named assets. Arbitrary files in
+these directories are not exposed. The tool component mounts in the same document;
+there is no iframe or embedded administration console. Configuration, credentials, financial rules and
 activation remain in the existing backend modules. Do not put server secrets in
 these files.
 
@@ -27,6 +31,8 @@ From the VendoOS repository:
 ```powershell
 npm run check
 node test/erp.browser.cjs
+node test/isp-dashboard-tools.browser.cjs
+node test/isp-navigation.browser.cjs
 ```
 
 The browser check uses `PLAYWRIGHT_MODULE` and `BROWSER_EXECUTABLE` when local

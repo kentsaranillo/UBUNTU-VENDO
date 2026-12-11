@@ -12,3 +12,7 @@ dialog{border:1px solid var(--line);border-radius:15px;padding:0;width:min(600px
 
 /* Keep financial references legible on narrow screens; scroll inside the table. */
 .data-table{min-width:620px}.data-table.cols-3{min-width:420px}.data-table.cols-4{min-width:540px}.data-table.cols-6,.data-table.cols-7,.data-table.cols-8{min-width:760px}
+
+/* One set of contextual tabs for every ISP module. */
+.module-tabs{display:flex;gap:5px;overflow-x:auto;min-width:0;max-width:100%;padding:3px 0 12px;margin:0 0 14px;border-bottom:1px solid var(--line);scrollbar-width:thin}.module-tabs button{flex:none;min-height:44px;padding:9px 15px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);font-weight:600;white-space:nowrap}.module-tabs button:hover{background:var(--surface);color:var(--ink)}.module-tabs button[aria-current="page"]{background:var(--teal-soft);border-color:#c6e3da;color:var(--teal-dark)}#erpBasicView,#ispToolsHost{min-width:0;max-width:100%}@media(max-width:600px){.module-tabs{margin-bottom:10px}.module-tabs button{padding:9px 12px}}
+#erpMain:focus{outline:none}

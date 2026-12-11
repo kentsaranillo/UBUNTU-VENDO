@@ -70,6 +70,46 @@ class ErpPackaging(unittest.TestCase):
             archive_file(root / 'old.tgz', version='0.21.9', assets=False)
             u.extract(root / 'old.tgz', root / 'source', SHA)
 
+    def test_native_dashboard_requires_and_verifies_tools_assets(self):
+        extra = {'erp/tools.css': 'body{color:black}', 'public/isp-platform.js': "'use strict';", 'public/isp-platform.css': '.isp-table{border:0}'}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(u, 'APP', Path(tmp) / 'source'):
+            root = Path(tmp)
+            archive_file(root / 'missing.tgz', version='0.23.0')
+            with self.assertRaisesRegex(ValueError, 'required ERP asset'):
+                u.extract(root / 'missing.tgz', root / 'missing', SHA)
+            archive_file(root / 'release.tgz', version='0.23.0', extra=extra)
+            u.extract(root / 'release.tgz', u.APP, SHA)
+            routes = {}
+            for prefix in ('/isp', '/erp'):
+                for suffix, filename, mime in [('', 'erp/index.html', 'text/html'), ('/', 'erp/index.html', 'text/html'), ('/assets/app.js', 'erp/app.js', 'text/javascript'), ('/assets/style.css', 'erp/style.css', 'text/css'), ('/assets/tools.js', 'public/isp-platform.js', 'text/javascript'), ('/assets/tools-base.css', 'public/isp-platform.css', 'text/css'), ('/assets/tools.css', 'erp/tools.css', 'text/css')]:
+                    routes['http://127.0.0.1:3080' + prefix + suffix] = (filename, mime)
+            seen = []
+            def response(url, **kwargs):
+                seen.append(url)
+                filename, mime = routes[url]
+                headers = Message()
+                headers['Content-Type'] = mime
+                result = Mock(status=200, headers=headers)
+                result.geturl.return_value = url
+                result.read.return_value = (u.APP / filename).read_bytes()
+                result.__enter__ = Mock(return_value=result)
+                result.__exit__ = Mock(return_value=False)
+                return result
+            opener = Mock()
+            opener.open.side_effect = response
+            with patch.object(u.urllib.request, 'build_opener', return_value=opener):
+                u.verify_erp(3080, '0.23.0')
+                self.assertEqual(set(seen), set(routes))
+                self.assertEqual(len(seen), 14)
+                def corrupt(url, **kwargs):
+                    r = response(url)
+                    if url.endswith('/tools.js'):
+                        r.read.return_value = b'wrong component'
+                    return r
+                opener.open.side_effect = corrupt
+                with self.assertRaisesRegex(RuntimeError, 'ERP route health'):
+                    u.verify_erp(3080, '0.23.0')
+
     def test_erp_traversal_and_symlink_still_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

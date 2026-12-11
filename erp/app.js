@@ -20,7 +20,7 @@
   const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name] || icons.overview}"/></svg>`;
   document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon); });
   const storedToken = () => localStorage.getItem('vendo_admin_token') || sessionStorage.getItem('vendo_staff_token') || '';
-  const state = {token:storedToken(),user:null,branches:[],branch:'',view:'overview',customer:'',data:null,detail:null,extra:{},search:'',generation:0,navigation:0,detailRequest:0,boot:0,loading:false,dialog:null,loadedAt:null,clockOffset:0};
+  const state = {token:storedToken(),user:null,branches:[],branch:'',view:'overview',customer:'',data:null,detail:null,extra:{},search:'',generation:0,navigation:0,detailRequest:0,boot:0,loading:false,dialog:null,loadedAt:null,clockOffset:0,tool:'',toolsEpoch:0};
   const views = {
     overview:['YOUR DAILY WORKSPACE','Overview','Start with what needs attention. Everything else is one click away.'],
     customers:['CUSTOMER SERVICE','Customers','One customer record. Plans, installation, billing and service status together.'],
@@ -30,6 +30,56 @@
     reports:['BRANCH PERFORMANCE','Reports','Balances, receipts and service delivery from your existing records.'],
     settings:['WORKSPACE SETUP','Settings','Manage service plans and find the advanced controls when you need them.']
   };
+  const tools = {
+    monitoring:{parent:'network',view:'nms',label:'Monitoring'},
+    olt:{parent:'network',view:'devices',deviceTab:'olt',label:'OLT'},
+    tr069:{parent:'network',view:'devices',deviceTab:'tr069',label:'TR-069'},
+    fiber:{parent:'network',view:'ftth',label:'Fiber'},
+    outages:{parent:'network',view:'incidents',label:'Outages'},
+    work:{parent:'operations',view:'work',label:'Work orders'},
+    inventory:{parent:'operations',view:'inventory',label:'Inventory'},
+    support:{parent:'operations',view:'support',label:'Support'},
+    recurring:{parent:'billing',view:'recurring',label:'Recurring billing'},
+    payments:{parent:'billing',view:'payments',label:'Payments & checkout'},
+    branches:{parent:'settings',view:'settings',label:'Branches & staff'},
+    gateways:{parent:'settings',view:'setup',label:'Gateways'},
+    radius:{parent:'settings',view:'radius',label:'RADIUS'},
+    reconciliation:{parent:'reports',view:'reports',label:'Reconciliation'},
+    plans:{parent:'settings',view:'plans',label:'Plan controls',contextOnly:true},
+    configuration:{parent:'settings',view:'configuration',label:'Setup guide',contextOnly:true},
+    'customer-tools':{parent:'customers',view:'customers',label:'Customer workspace',contextOnly:true},
+    ledger:{parent:'billing',view:'billing',label:'Invoice controls',contextOnly:true}
+  };
+  const toolFor = (view,deviceTab) => Object.keys(tools).find(key=>tools[key].view===view && (view!=='devices'||tools[key].deviceTab===(deviceTab||'olt')));
+  const toolKey = value => Object.hasOwn(tools,value)?value:toolFor(value);
+  let toolsController=null,toolsScope='',toolsDormant=false,lastVisibleNav='';
+  const workspaceHash=()=>`#${state.view}${state.tool?'/'+state.tool:state.customer?'/'+state.customer:''}`;
+  function dropTools(){state.toolsEpoch++;toolsController?.destroy();toolsController=null;toolsScope='';toolsDormant=false;$('ispToolsHost').replaceChildren();$('ispToolsHost').hidden=true;}
+  function renderTools(){
+    const descriptor=tools[state.tool];if(!descriptor)return;
+    const scope=state.token+':'+state.branch;
+    if(!toolsController||toolsScope!==scope){
+      dropTools();toolsScope=scope;const epoch=state.toolsEpoch,token=state.token,branch=state.branch;
+      const current=()=>epoch===state.toolsEpoch&&token===state.token&&branch===state.branch&&storedToken()===token;
+      const root=document.createElement('div');root.id='ispWorkspace';$('ispToolsHost').append(root);
+      const facade={get token(){return current()?state.token:'';},get currentUser(){return current()?state.user:null;},get data(){return {machines:[]};}};
+      const scopedApi=async(path,options={})=>{
+        if(!current())throw Object.assign(Error('Workspace changed.'),{status:499});
+        const u=new URL(path,location.origin),method=options.method||'GET';
+        if(u.origin!==location.origin||!u.pathname.startsWith('/api/admin/')||!['GET','POST'].includes(method))throw Error('Unsupported workspace request.');
+        if(u.pathname.startsWith('/api/admin/isp/')&&u.searchParams.has('branch')&&(u.searchParams.getAll('branch').length!==1||u.searchParams.get('branch')!==branch))throw Object.assign(Error('Branch changed. Refresh this workspace.'),{status:409});
+        const body=options.body===undefined?undefined:JSON.parse(options.body);
+        const result=await api(u.pathname+u.search,body,token);
+        if(!current())throw Object.assign(Error('Workspace changed.'),{status:499});return result;
+      };
+      toolsController=window.mountVendoIspTools({root,admin:facade,api:scopedApi,escape,embedded:true,branch,view:descriptor.view,deviceTab:descriptor.deviceTab,
+        visible:()=>current()&&!!state.tool&&!document.hidden,
+        onAccessChanged:message=>{if(current())accessDenied(message);},
+        onNavigate:detail=>{if(!current()||!state.tool)return;if(detail.view==='overview'){navigate('overview');return;}const key=toolFor(detail.view,detail.deviceTab);if(!key)return;if(key!==state.tool){state.tool=key;state.view=tools[key].parent;state.customer='';state.search='';$('erpSearch').value='';history.replaceState(null,'',workspaceHash());render();}}
+      });
+    }
+    if(toolsDormant||toolsController.currentView!==descriptor.view || (descriptor.deviceTab&&toolsController.currentDeviceTab!==descriptor.deviceTab)){toolsDormant=false;toolsController.navigate(descriptor.view,descriptor.deviceTab);}
+  }
   function uuid() {
     if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
     const bytes = crypto.getRandomValues(new Uint8Array(16)); bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
@@ -45,7 +95,7 @@
   const quote = value => {const text = String(value).trim(); if (!/^\d+(\.\d{1,2})?$/.test(text)) throw Error('Enter an amount with up to two decimal places.'); const [a,b=''] = text.split('.'); const n = Number(a) * 100 + Number(b.padEnd(2,'0')); if (!Number.isSafeInteger(n) || n < 1 || n > 100000000) throw Error('Enter an amount between ₱0.01 and ₱1,000,000.'); return n;};
   const badge = (text,kind='') => `<span class="badge ${kind}"><i></i>${escape(text)}</span>`;
   const button = (label,action,id='',kind='') => `<button type="button" class="table-button ${kind}" data-action="${action}" data-id="${escape(id)}">${escape(label)}</button>`;
-  const toolLink=(view,label)=>`<a class="table-button" href="/admin?isp_view=${encodeURIComponent(view)}&amp;isp_branch=${encodeURIComponent(state.branch)}#isp">${escape(label)}</a>`;
+  const toolLink=(view,label)=>{const key=toolKey(view);return key?`<a class="table-button" data-isp-tool="${key}" href="/isp#${tools[key].parent}/${key}">${escape(label)}</a>`:'';};
   const permission = key => !!state.data?.permissions?.[key];
   const customerName = id => state.data?.customers.find(c => c.id === id)?.name || 'Customer';
   const gatewayName = id => state.data?.gateways.find(g => g.id === id)?.name || 'Unassigned gateway';
@@ -53,7 +103,7 @@
   const filtered = rows => (rows || []).filter(row => !state.search || JSON.stringify(row).toLowerCase().includes(state.search));
   function notice(text='',error=false) { $('erpStatus').textContent = text; $('erpStatus').classList.toggle('error',error); $('erpStatus').hidden = !text; }
   function closeDialog() { if ($('erpDialog').open) $('erpDialog').close(); $('erpForm').reset(); $('erpFields').replaceChildren(); state.dialog = null; }
-  function clearPrivate() { state.generation++; state.navigation++; state.detailRequest++; state.data=null; state.detail=null; state.extra={}; state.customer=''; closeDialog(); $('erpMain').replaceChildren(); $('erpApp').hidden=true; }
+  function clearPrivate() { dropTools();state.generation++; state.navigation++; state.detailRequest++; state.data=null; state.detail=null; state.extra={}; state.customer=''; closeDialog(); $('erpBasicView').replaceChildren(); $('erpApp').hidden=true; }
   function signIn() { clearPrivate(); location.replace('/admin?return=isp'); }
   async function api(path,body,token=state.token) {
     const response = await fetch(path,{method:body === undefined ? 'GET':'POST',cache:'no-store',headers:{authorization:`Bearer ${token}`,...(body===undefined ? {} : {'content-type':'application/json'})},...(body===undefined ? {} : {body:JSON.stringify(body)})});
@@ -79,22 +129,24 @@
       state.user=user; const b=await api('/api/admin/isp/branches',undefined,token);
       if (boot !== state.boot || token !== state.token) return;
       state.branches=b.branches || []; const saved=sessionStorage.getItem(`vendo_erp_branch_${user.id || user.username}`);
-      state.branch=state.branches.find(v => v.id === saved)?.id || state.branches[0]?.id || '';
+      const requested=new URLSearchParams(location.search);state.branch=requested.has('branch')?(requested.getAll('branch').length===1?state.branches.find(v=>v.id===requested.get('branch'))?.id||'':''):state.branches.find(v=>v.id===saved)?.id||state.branches[0]?.id||'';
       $('branchSelect').innerHTML=state.branches.map(v => `<option value="${escape(v.id)}">${escape(v.name)}</option>`).join(''); $('branchSelect').value=state.branch;
       $('erpUser').textContent=user.username; $('erpAccess').hidden=true; $('erpApp').hidden=false;
-      if (!state.branch) { $('erpMain').innerHTML=empty('No assigned branches','Ask an administrator to assign a branch to this account.'); $('newConnectionButton').hidden=true; $('erpMain').setAttribute('aria-busy','false'); return; }
+      if (!state.branch) { $('erpBasicView').innerHTML=empty('No assigned branches','Ask an administrator to assign a branch to this account.'); $('newConnectionButton').hidden=true; $('erpMain').setAttribute('aria-busy','false'); return; }
       readHash(); await load();
     } catch (error) { if (token===state.token) { $('erpAccess').hidden=false; $('erpAccess').innerHTML=`<h1>Workspace unavailable</h1><p>${escape(error.message)}</p><a class="primary-button" href="/admin">Open VendoOS</a>`; } }
   }
   function readHash() {
     const [view,id] = location.hash.slice(1).split('/'); state.view=Object.hasOwn(views,view) ? view : 'overview';
     state.customer=state.view==='customers' && /^[0-9a-f-]{36}$/i.test(id || '') ? id : '';
+    state.tool=Object.hasOwn(tools,id||'')&&tools[id].parent===state.view?id:'';
   }
-  function navigate(view,customer='') {
+  function navigate(view,customer='',tool='') {
     if (!Object.hasOwn(views,view)) return;
-    closeDialog(); state.navigation++; state.detailRequest++; state.view=view; state.customer=customer; state.detail=null; state.search=''; $('erpSearch').value='';
-    const hash=`#${view}${customer?'/'+customer:''}`; if(location.hash !== hash) history.replaceState(null,'',hash);
-    render(); if(customer) loadDetail(); loadExtra();
+    const wasTool=!!state.tool;
+    if(state.tool&&(state.tool!==tool||state.view!==view)){toolsController?.deactivate();toolsDormant=true;}closeDialog(); state.navigation++; state.detailRequest++; state.view=view; state.tool=Object.hasOwn(tools,tool)&&tools[tool].parent===view?tool:'';state.customer=state.tool?'':customer; state.detail=null; state.search=''; $('erpSearch').value='';
+    const hash=workspaceHash(); if(location.hash !== hash) history.replaceState(null,'',hash);
+    render();$('erpMain').focus({preventScroll:true});if(wasTool&&!state.tool){load();return;}if(customer) loadDetail();loadExtra();
   }
   async function load() {
     if (!state.branch || !state.token) return;
@@ -105,7 +157,7 @@
       state.data={...data,customers:data.customers || [],services:data.services || [],invoices:data.invoices || [],payments:data.payments || [],gateways:data.gateways || [],assets:data.assets || [],history:data.history || [],plans:plans.plans || [],billing,operations,work};
       state.loadedAt=new Date(serverNow()).toISOString(); $('erpUpdated').textContent=`Updated ${new Date(serverNow()).toLocaleTimeString('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit'})}`;
       render(); if(state.customer) await loadDetail(); await loadExtra();
-    } catch(error) { if(generation===state.generation && token===state.token) { if(error.status===403) {accessDenied('Your ISP or branch permissions changed. Reload your permitted branches or return to VendoOS.');return;} notice(error.message+' Use Refresh to try again.',true); if(state.data)render(); if(!state.data) $('erpMain').innerHTML=empty('Records could not be loaded','Your existing data is preserved. Refresh when the server is available.'); } }
+    } catch(error) { if(generation===state.generation && token===state.token) { if(error.status===403) {accessDenied('Your ISP or branch permissions changed. Reload your permitted branches or return to VendoOS.');return;} notice(error.message+' Use Refresh to try again.',true); if(state.data)render(); if(!state.data) $('erpBasicView').innerHTML=empty('Records could not be loaded','Your existing data is preserved. Refresh when the server is available.'); } }
     finally { if(generation===state.generation) { state.loading=false; $('erpMain').setAttribute('aria-busy','false'); } }
   }
   async function loadDetail() {
@@ -113,10 +165,11 @@
     try { const detail=await api(endpoint('customer-detail?customer='+encodeURIComponent(id),branch),undefined,token);
       if(request!==state.detailRequest || intent!==state.navigation || id!==state.customer || branch!==state.branch || token!==state.token) return;
       state.detail=detail; render();
-    } catch(error) { if(request===state.detailRequest && intent===state.navigation && branch===state.branch && token===state.token) { if(error.status===403){accessDenied('Your access to this customer’s branch changed. Reload your permitted branches.');return;} state.detail=null; notice(error.message,true); $('erpMain').innerHTML=empty('Customer could not be opened','Return to Customers and refresh the record.'); } }
+    } catch(error) { if(request===state.detailRequest && intent===state.navigation && branch===state.branch && token===state.token) { if(error.status===403){accessDenied('Your access to this customer’s branch changed. Reload your permitted branches.');return;} state.detail=null; notice(error.message,true); $('erpBasicView').innerHTML=empty('Customer could not be opened','Return to Customers and refresh the record.'); } }
   }
   async function loadExtra() {
     const view=state.view,branch=state.branch,token=state.token,intent=state.navigation,generation=state.generation;
+    if(state.tool)return;
     const routes=view==='network' ? ['olt','tr069'] : view==='operations' ? ['inventory','tickets'] : [];
     if(!routes.length) return;
     const results=await Promise.allSettled(routes.map(route=>api(endpoint(route,branch),undefined,token)));
@@ -170,9 +223,9 @@
   }
   function network() {
     const d=state.data,olt=state.extra.olt,tr=state.extra.tr069;
-    return `<div class="actions section-gap">${toolLink('nms','Monitoring')}${toolLink('ftth','Fiber plant')}${toolLink('incidents','Outages')}</div>`+panel('Serving gateways','A current report is evidence from the gateway, not an individual customer session.',table(['Gateway','Report','Subscribers','Last seen'],filtered(d.gateways).map(g=>[escape(g.name)+`<small>${g.local_node?'This server':'Branch gateway'}</small>`,badge(g.revoked?'Revoked':fresh(g.last_seen_at)?'Current':'Delayed / unknown',g.revoked?'bad':fresh(g.last_seen_at)?'good':'warn'),escape(fresh(g.telemetry?.subscriber_sampled_at)?g.telemetry?.active_subscribers ?? 'Unknown':'Unknown'),escape(when(g.last_seen_at))])),'<a class="table-button" href="/admin#network">Advanced network</a>')+
+    return `<div class="actions section-gap">${toolLink('nms','Monitoring')}${toolLink('ftth','Fiber plant')}${toolLink('incidents','Outages')}</div>`+panel('Serving gateways','A current report is evidence from the gateway, not an individual customer session.',table(['Gateway','Report','Subscribers','Last seen'],filtered(d.gateways).map(g=>[escape(g.name)+`<small>${g.local_node?'This server':'Branch gateway'}</small>`,badge(g.revoked?'Revoked':fresh(g.last_seen_at)?'Current':'Delayed / unknown',g.revoked?'bad':fresh(g.last_seen_at)?'good':'warn'),escape(fresh(g.telemetry?.subscriber_sampled_at)?g.telemetry?.active_subscribers ?? 'Unknown':'Unknown'),escape(when(g.last_seen_at))])),toolLink('setup','Manage gateways'))+
       panel('OLT monitoring','Read-only observations from qualified device profiles.',!olt?'<div class="panel-body note">Loading OLT reports…</div>':olt.unavailable?empty('OLT reports unavailable',olt.error):table(['OLT / model','Address','Monitoring','ONU inventory'],filtered(olt.devices || []).map(v=>[escape(v.name)+`<small>${escape(v.model || 'Model not set')}</small>`,escape(v.management_ip),badge(v.monitor?.stale?'Stale report':v.monitor?.status || v.inventory?.state || 'Unknown',!v.monitor?.stale && v.monitor?.status==='ok'?'good':'')+`<small>${escape(when(v.monitor?.last_success_at || v.monitor?.sampled_at))}</small>`,escape(v.inventory?.onu_count ?? v.onu_count ?? 'Not reported')])))+
-      panel('TR-069 devices','Device identity and last inform are reported by the ACS.',!tr?'<div class="panel-body note">Loading ACS reports…</div>':tr.unavailable?empty('ACS reports unavailable',tr.error):`<div class="panel-body"><div class="key-values"><div><dt>ACS collector</dt><dd>${badge(tr.runtime?.state || 'Unknown',tr.runtime?.state==='ready'?'good':'')}</dd></div><div><dt>Last successful collection</dt><dd>${escape(when(tr.runtime?.last_success_at))}</dd></div>${tr.local_acs?`<div class="full-width"><dt>Device enrollment URL</dt><dd>${escape(tr.local_acs.cwmp_url)}</dd></div>`:''}</div></div>${table(['Device','Serial','Last inform','Assignment'],filtered(tr.devices || []).map(v=>[escape(v.identity?.model || v.model || 'ONU')+`<small>${escape(v.identity?.manufacturer || '')}</small>`,escape(v.identity?.serial || 'Unknown'),escape(when(v.last_inform)),badge(v.service_id?'Linked to service':'Needs assignment',v.service_id?'good':'warn')]),'No enrolled TR-069 devices.')}`,toolLink('devices','Device controls'));
+      panel('TR-069 devices','Device identity and last inform are reported by the ACS.',!tr?'<div class="panel-body note">Loading ACS reports…</div>':tr.unavailable?empty('ACS reports unavailable',tr.error):`<div class="panel-body"><div class="key-values"><div><dt>ACS collector</dt><dd>${badge(tr.runtime?.state || 'Unknown',tr.runtime?.state==='ready'?'good':'')}</dd></div><div><dt>Last successful collection</dt><dd>${escape(when(tr.runtime?.last_success_at))}</dd></div>${tr.local_acs?`<div class="full-width"><dt>Device enrollment URL</dt><dd>${escape(tr.local_acs.cwmp_url)}</dd></div>`:''}</div></div>${table(['Device','Serial','Last inform','Assignment'],filtered(tr.devices || []).map(v=>[escape(v.identity?.model || v.model || 'ONU')+`<small>${escape(v.identity?.manufacturer || '')}</small>`,escape(v.identity?.serial || 'Unknown'),escape(when(v.last_inform)),badge(v.service_id?'Linked to service':'Needs assignment',v.service_id?'good':'warn')]),'No enrolled TR-069 devices.')}`,toolLink('tr069','Device controls'));
   }
   function workTable(rows) { return table(['Work order','Customer','Technician','State',''],filtered(rows).map(o=>[
     `<strong>${escape(o.title)}</strong><small>${escape(o.kind)} · ${escape(o.scheduled_at?when(o.scheduled_at):'Unscheduled')}</small>`,o.customer_id?`<button class="text-button" data-action="customer" data-id="${escape(o.customer_id)}">${escape(customerName(o.customer_id))}</button>`:'—',escape(o.assigned_to || 'Unassigned'),badge(o.state.replaceAll('_',' '),o.state==='completed'?'good':o.state==='cancelled'?'bad':'warn'),permission('field_work')?o.state==='open'?button('Start','start-work',o.id,'strong'):o.state==='in_progress'?button('Complete','complete-work',o.id,'strong'):'':''
@@ -187,16 +240,18 @@
   }
   function settings() {
     const d=state.data;return panel('Service plans','New agreements copy the saved price and speeds. Existing agreements keep their sold terms.',table(['Plan','Access','Speed','Monthly fee','State',''],filtered(d.plans).map(p=>[escape(p.name)+`<small>${escape(p.code)}</small>`,escape(p.access_kind.toUpperCase()),`${Number(p.download_kbps)/1000} / ${Number(p.upload_kbps)/1000} Mbps`,`<span class="money">${money(p.monthly_centavos)}</span>`,badge(p.enabled?'Available':'Archived',p.enabled?'good':''),permission('finance')?button('Edit','edit-plan',p.id):''])) ,permission('finance')?button('Add plan','new-plan','','strong'):'')+
-      panel('Workspace settings','Manage staff access, branches and service delivery in one system.',`<div class="panel-body"><dl class="key-values"><div><dt>Signed in as</dt><dd>${escape(state.user.username)}</dd></div><div><dt>Access role</dt><dd>${escape(state.user.role)}</dd></div><div><dt>Branch</dt><dd>${escape(state.branches.find(b=>b.id===state.branch)?.name)}</dd></div><div><dt>Shared record system</dt><dd>VendoOS central API</dd></div></dl><div class="actions section-gap"><a class="table-button" href="/admin#system">Staff & system settings</a><a class="table-button" href="/admin#network">Gateway settings</a>${toolLink('settings','Branches & staff')}${toolLink('setup','Gateway enrollment')}${toolLink('radius','RADIUS & roaming')}</div></div>`);
+      panel('Workspace settings','Manage staff access, branches and service delivery in one system.',`<div class="panel-body"><dl class="key-values"><div><dt>Signed in as</dt><dd>${escape(state.user.username)}</dd></div><div><dt>Access role</dt><dd>${escape(state.user.role)}</dd></div><div><dt>Branch</dt><dd>${escape(state.branches.find(b=>b.id===state.branch)?.name)}</dd></div><div><dt>Shared record system</dt><dd>VendoOS central API</dd></div></dl><div class="actions section-gap">${toolLink('settings','Branches & staff')}${toolLink('setup','Gateway enrollment')}${toolLink('radius','RADIUS & roaming')}</div></div>`);
   }
   function limitNote() { return '<p class="limit-note">Lists show up to 1,000 recent branch records. Open a customer for its own invoice and receipt history.</p>'; }
   function render() {
     if(!state.data) return;
-    const [eyebrow,title,subtitle]=views[state.view]; $('erpEyebrow').textContent=eyebrow; $('erpTitle').textContent=title; $('erpSubtitle').textContent=subtitle;
+    const [eyebrow,title,subtitle]=views[state.view];$('erpEyebrow').textContent=eyebrow;$('erpTitle').textContent=state.tool?tools[state.tool].label:title;$('erpSubtitle').textContent=state.tool?'Manage '+tools[state.tool].label.toLowerCase()+' for the selected branch.':subtitle;
     document.querySelectorAll('#erpNav [data-view]').forEach(v=>v.setAttribute('aria-current',v.dataset.view===state.view?'page':'false'));
     $('newConnectionButton').hidden=!state.data.operations?.permissions?.onboard;
-    $('erpMain').innerHTML=({overview,customers,billing,network,operations,reports,settings})[state.view]();
+    const sections=Object.keys(tools).filter(key=>tools[key].parent===state.view&&(!tools[key].contextOnly||key===state.tool));$('ispModuleTabs').hidden=!sections.length;$('ispModuleTabs').innerHTML=`<button type="button" data-tool="" aria-current="${state.tool?'false':'page'}">Overview</button>`+sections.map(key=>`<button type="button" data-tool="${key}" aria-current="${key===state.tool?'page':'false'}">${escape(tools[key].label)}</button>`).join('');
+    $('erpBasicView').hidden=!!state.tool;$('ispToolsHost').hidden=!state.tool;if(state.tool){renderTools();$('ispToolsHost').hidden=false;}else $('erpBasicView').innerHTML=({overview,customers,billing,network,operations,reports,settings})[state.view]();
     $('erpMain').setAttribute('aria-busy',state.loading?'true':'false');
+    const navKey=state.view+'/'+state.tool;if(navKey!==lastVisibleNav){lastVisibleNav=navKey;requestAnimationFrame(()=>{if(navKey!==state.view+'/'+state.tool)return;for(const id of ['erpNav','ispModuleTabs']){const nav=$(id),selected=nav.querySelector('[aria-current="page"]');if(!selected||nav.hidden)continue;const outer=nav.getBoundingClientRect(),inner=selected.getBoundingClientRect();if(inner.left<outer.left)nav.scrollLeft-=outer.left-inner.left;else if(inner.right>outer.right)nav.scrollLeft+=inner.right-outer.right;}});}
   }
   const options = (rows,label='name') => rows.map(v=>`<option value="${escape(v.id ?? v.value)}">${escape(v[label] ?? v.label)}</option>`).join('');
   function field(name,label,type='text',value='',extra='',note='') {
@@ -318,17 +373,18 @@
     const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download=`${invoice?'invoices':'receipts'}-${state.branch.slice(0,8)}-${today()}.csv`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   $('erpNav').addEventListener('click',event=>{const b=event.target.closest('[data-view]');if(b) navigate(b.dataset.view);});
-  $('erpMain').addEventListener('click',event=>{const b=event.target.closest('[data-action]');if(b) act(b.dataset.action,b.dataset.id,b);});
-  $('newConnectionButton').onclick=()=>openForm('connection'); $('refreshButton').onclick=()=>load();
-  $('erpSearch').oninput=event=>{state.search=event.target.value.trim().toLowerCase();render();};
-  $('branchSelect').onchange=()=>{ state.branch=$('branchSelect').value; sessionStorage.setItem(`vendo_erp_branch_${state.user.id || state.user.username}`,state.branch);state.generation++;state.navigation++;state.detailRequest++;state.data=null;state.detail=null;state.extra={};state.customer='';state.search='';$('erpSearch').value='';history.replaceState(null,'','#'+state.view);closeDialog();notice();$('erpMain').innerHTML='<div class="loading-state">Loading branch records…</div>';load(); };
+  $('ispModuleTabs').onclick=event=>{const b=event.target.closest('[data-tool]');if(b)navigate(state.view,'',b.dataset.tool);};
+  $('erpMain').addEventListener('click',event=>{const link=event.target.closest('[data-isp-tool]');if(link){event.preventDefault();const key=link.dataset.ispTool;if(Object.hasOwn(tools,key))navigate(tools[key].parent,'',key);return;}const b=event.target.closest('[data-action]');if(b) act(b.dataset.action,b.dataset.id,b);});
+  $('newConnectionButton').onclick=()=>openForm('connection'); $('refreshButton').onclick=()=>{if(state.tool)toolsController?.refresh();load();};
+  $('erpSearch').oninput=event=>{state.search=event.target.value.trim().toLowerCase();if(state.tool)toolsController?.search(state.search);else render();};
+  $('branchSelect').onchange=()=>{ dropTools();state.branch=$('branchSelect').value; sessionStorage.setItem(`vendo_erp_branch_${state.user.id || state.user.username}`,state.branch);state.generation++;state.navigation++;state.detailRequest++;state.data=null;state.detail=null;state.extra={};state.customer='';state.search='';$('erpSearch').value='';const url=new URL(location.href);if(url.searchParams.has('branch'))url.searchParams.set('branch',state.branch);history.replaceState(null,'',url.pathname+url.search+workspaceHash());closeDialog();notice();$('erpBasicView').hidden=false;$('erpBasicView').innerHTML='<div class="loading-state">Loading branch records…</div>';load(); };
   $('erpForm').onsubmit=save; $('erpForm').onchange=updatePlanQuote;
   $('closeDialogButton').onclick=closeDialog; $('cancelDialogButton').onclick=closeDialog;
   $('erpDialog').addEventListener('cancel',()=>closeDialog());
   async function logout(){const token=state.token;try { await api('/api/admin/logout',{},token); } catch {} if(token===state.token && storedToken()===token) {localStorage.removeItem('vendo_admin_token');sessionStorage.removeItem('vendo_staff_token');state.token='';signIn();} }
   $('logoutButton').onclick=logout;
   window.addEventListener('storage',event=>{if(!['vendo_admin_token','vendo_staff_token'].includes(event.key) && event.key!==null) return;const token=storedToken();if(token!==state.token) {clearPrivate();state.token=token;state.boot++;start();}});
-  window.addEventListener('hashchange',()=>{if(!state.data) return;const [view,id]=location.hash.slice(1).split('/');navigate(Object.hasOwn(views,view)?view:'overview',/^[0-9a-f-]{36}$/i.test(id || '')?id:'');});
+  window.addEventListener('hashchange',()=>{if(!state.data) return;const [view,id]=location.hash.slice(1).split('/');navigate(Object.hasOwn(views,view)?view:'overview',/^[0-9a-f-]{36}$/i.test(id || '')?id:'',Object.hasOwn(tools,id||'')?id:'');});
   setInterval(()=>{if(state.token && state.data && !document.hidden && !$('erpDialog').open && !state.loading) load();},20000);
   start();
 })();

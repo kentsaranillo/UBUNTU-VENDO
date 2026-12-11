@@ -42,7 +42,8 @@ def requires_erp(version, minimum=(0, 22, 0)):
 def validate_erp_assets(stage, version):
     if not requires_erp(version):
         return
-    for name in ERP_FILES:
+    required = ERP_FILES + (('erp/tools.css', 'public/isp-platform.js', 'public/isp-platform.css') if requires_erp(version, (0, 23, 0)) else ())
+    for name in required:
         source = stage / name
         if source.is_symlink() or not source.is_file() or not 0 < source.stat().st_size <= 10000000:
             raise ValueError('Release is missing a valid required ERP asset: ' + name)
@@ -211,6 +212,8 @@ def verify_erp(port, version):
               ('/erp/assets/style.css', 'erp/style.css', 'text/css')]
     if requires_erp(version, (0, 22, 2)):
         routes += [(route.replace('/erp', '/isp', 1), filename, mime) for route, filename, mime in list(routes)]
+    if requires_erp(version, (0, 23, 0)):
+        routes += [(prefix + route, filename, mime) for prefix in ('/isp', '/erp') for route, filename, mime in [('/assets/tools.js', 'public/isp-platform.js', 'text/javascript'), ('/assets/tools-base.css', 'public/isp-platform.css', 'text/css'), ('/assets/tools.css', 'erp/tools.css', 'text/css')]]
     for route, filename, mime in routes:
         url = 'http://127.0.0.1:' + str(port) + route
         expected = (APP / filename).read_bytes()
