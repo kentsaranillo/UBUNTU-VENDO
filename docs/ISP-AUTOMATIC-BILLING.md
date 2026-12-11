@@ -1,6 +1,8 @@
-# Prepaid and postpaid billing after installation
+# Automatic client billing
 
-Billing → Manage automation → Automatically after installation enables this behavior for the selected branch. The equivalent control is available under Billing → Recurring billing → Automation.
+New clients: **Add client → choose plan → Prepaid or Postpaid → monthly policy → Done**. Completing the installation starts the saved policy automatically. No second billing setup is required. Choose plan terms, or custom payment and grace days for this client. The plan price and speed remain unchanged. Older installations without this saved choice keep their existing branch enrollment default.
+
+For older clients without a signup policy, Billing → Older client defaults → Manage automation → Automatically after installation enables this behavior for the selected branch. The equivalent control is available under Billing → Recurring billing → Automation.
 
 1. In Settings → Service plans, choose Prepaid or Postpaid, payment terms and grace days.
 2. Click Add client. Enter the client, select a plan and serving gateway, then generate or manually enter the PPPoE account. Click Done. This saves the account and installation job without billing early. IPoE uses the customer router MAC instead.
@@ -24,7 +26,7 @@ Automation is configured per branch using POST /api/admin/isp/billing-automation
 
 Only the server work-order state transition from in_progress to completed for an installation can trigger enrollment. A role permitted to record installation evidence may trigger the preconfigured saved agreement; it cannot set a different fee, billing date, speed or access protocol. The work-order, policy, any journal/invoice due at completion, and activation request share the same PostgreSQL transaction. Any failure rolls back all of them. Reopening work does not reverse an already posted bill. Existing monthly workers deduplicate recurring periods.
 
-Closed services, missing or inconsistent saved plan terms, revoked/missing gateways and invalid IPoE MACs must be resolved before automatic completion can succeed. Manual enrollment remains available by changing the branch setting. Enabling automation does not retroactively invoice earlier completed jobs. Previously enrolled services continue recurring billing even if automation for new installations is switched off.
+Closed services, missing or inconsistent saved plan terms, revoked/missing gateways and invalid IPoE MACs must be resolved before automatic completion can succeed. Legacy installations without a signup policy can still use manual enrollment when the branch default is manual. Enabling automation does not retroactively invoice earlier completed jobs. Previously enrolled services continue recurring billing even if automation for new installations is switched off.
 
 Verification: test/isp-billing-automation.test.js exercises the actual API handler, PostgreSQL transactions, competing completions, a failing invoice trigger, saved-price preservation, MAC validation, roles, secret visibility, manual fallback and edge restrictions. test/erp-flow.test.js extends the real HTTP/authenticated flow through automatic enrollment, confirmed payment and simulated gateway acknowledgment. test/isp-billing-automation.browser.cjs exercises the actual dashboard and mounted billing component at 320/390/768/1440px with fictional API responses.
 

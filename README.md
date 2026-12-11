@@ -10,11 +10,7 @@ The [research-led customer workflow](docs/ISP-CUSTOMER-WORKFLOW.md) adds a plan 
 
 The [support and customer portal](docs/ISP-SUPPORT-AND-PORTAL.md) connects scoped tickets, SLA queues, correlated incidents and physical circuits. Customers can use [hosted invoice checkout](docs/ISP-INVOICE-CHECKOUT.md) when the gateway is configured. Provisioning readiness exposes missing hardware qualifications rather than guessing OLT write commands.
 
-The guided workflow (v0.19) keeps the selected customer and service as operators
-continue through installation, fiber, billing, payment and gateway checks. Starting
-billing copies the service's saved plan terms, previews the first invoice and
-requires an explicit submission. Retried requests do not create duplicate policies
-or invoices. Use [the daily operating guide](docs/ISP-END-TO-END.md) for the full flow.
+The current workflow is **Add client → plan and billing policy → Done**. Complete installation to start the saved prepaid or postpaid monthly agreement automatically. Future invoices, overdue suspension and confirmed-payment reconnection follow that policy. The customer directory has separate connection and billing status, row actions and printable statements. See [the simple client guide](docs/ISP-CLIENT-DIRECTORY.md).
 
 ## TR-069 and OLT management
 
@@ -321,3 +317,5 @@ with explicit reasons and completion evidence. Network writes remain coordinated
 independently of recovery mode, and network/coin admission is protected against
 concurrent starts. GUI actions follow these backend contracts.
 [ISP development standard](docs/ISP-DEVELOPMENT-STANDARD.md).
+
+Client billing and directory: [simple monthly workflow, status labels and client actions](docs/ISP-CLIENT-DIRECTORY.md). Latest: [0.27.0](docs/releases/v0.27.0.md).

@@ -76,9 +76,9 @@ async function savePlan(db,branch,input,actor){
  });
 }
 function requestedService(input){
- object(input);for(const key of Object.keys(input))if(!['request_id','customer_id','plan_id','gateway_id','name','expected_plan_revision'].includes(key))fail('Unsupported planned-service fields');
+ object(input);for(const key of Object.keys(input))if(!['request_id','customer_id','plan_id','gateway_id','name','expected_plan_revision','client_billing'].includes(key))fail('Unsupported planned-service fields');
  const expected=revision(input.expected_plan_revision);if(expected<1)fail('Reload the quoted plan before creating a service',409);
- return {request_id:uuid(input.request_id),customer_id:uuid(input.customer_id),plan_id:uuid(input.plan_id),gateway_id:uuid(input.gateway_id),expected_plan_revision:expected,name:input.name==null||input.name===''?null:label(input.name,160)};
+ return {request_id:uuid(input.request_id),customer_id:uuid(input.customer_id),plan_id:uuid(input.plan_id),gateway_id:uuid(input.gateway_id),expected_plan_revision:expected,...(input.client_billing===undefined?{}:{client_billing:require('./isp-client-billing').normalize(input.client_billing)}),name:input.name==null||input.name===''?null:label(input.name,160)};
 }
 function snapshot(plan){return {id:plan.id,code:plan.code,name:plan.name,access_kind:plan.access_kind,monthly_centavos:plan.monthly_centavos,download_kbps:plan.download_kbps,upload_kbps:plan.upload_kbps,revision:plan.revision,...require('./isp-billing-terms').normalize(plan),currency:'PHP'};}
 async function serviceWithPlan(db,branch,id){
@@ -88,18 +88,18 @@ async function serviceWithPlan(db,branch,id){
  return {...row,plan:plan||null};
 }
 async function createService(db,branch,input,actor){
- uuid(branch);const b=requestedService(input),hash=createHash('sha256').update(JSON.stringify({customer_id:b.customer_id,plan_id:b.plan_id,gateway_id:b.gateway_id,name:b.name,expected_plan_revision:b.expected_plan_revision})).digest('hex');
+ uuid(branch);const b=requestedService(input),hash=createHash('sha256').update(JSON.stringify({customer_id:b.customer_id,plan_id:b.plan_id,gateway_id:b.gateway_id,name:b.name,expected_plan_revision:b.expected_plan_revision,...(b.client_billing?{client_billing:b.client_billing}:{})})).digest('hex');
  return db.transaction(async()=>{
   await require('./isp-connection').writable(db);
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['crm-service:'+branch+':'+b.request_id]);
   const previous=await db.get('SELECT service_id,request_payload_hash FROM isp_service_plan_snapshots WHERE branch_id=$1 AND request_id=$2',[branch,b.request_id]);
   if(previous){if(previous.request_payload_hash!==hash)fail('This request ID was already used with different service details',409);return {service:await serviceWithPlan(db,branch,previous.service_id),replayed:true};}
-  const customer=await db.get('SELECT id FROM isp_customers WHERE id=$1 AND branch_id=$2',[b.customer_id,branch]);if(!customer)fail('Customer not found in this branch',404);
+  const customer=await db.get('SELECT id FROM isp_customers WHERE id=$1 AND branch_id=$2 AND archived_at IS NULL FOR SHARE',[b.customer_id,branch]);if(!customer)fail('Customer not found in this branch',404);
   const gateway=await db.get('SELECT id FROM isp_gateways WHERE id=$1 AND branch_id=$2 AND NOT revoked FOR SHARE',[b.gateway_id,branch]);if(!gateway)fail('Choose an available gateway in this branch',404);
   const plan=await db.get('SELECT '+PLAN_COLUMNS+' FROM isp_plans WHERE id=$1 AND branch_id=$2 FOR SHARE',[b.plan_id,branch]);if(!plan)fail('Plan not found in this branch',404);if(plan.revision!==b.expected_plan_revision)fail('This plan changed after it was quoted. Reload its price and speeds before creating the service.',409);if(!plan.enabled)fail('This plan is archived. Choose an available plan.',409);
   const id=randomUUID();
   await db.query("INSERT INTO isp_services(id,branch_id,customer_id,name,gateway_id,kind,monthly_centavos,state) VALUES($1,$2,$3,$4,$5,$6,$7,'planned')",[id,branch,b.customer_id,b.name||plan.name,b.gateway_id,plan.access_kind,plan.monthly_centavos]);
-  await db.query('INSERT INTO isp_service_plan_snapshots(service_id,branch_id,plan_id,plan_revision,snapshot,request_id,request_payload_hash) VALUES($1,$2,$3,$4,$5,$6,$7)',[id,branch,plan.id,plan.revision,JSON.stringify(snapshot(plan)),b.request_id,hash]);
+  await db.query('INSERT INTO isp_service_plan_snapshots(service_id,branch_id,plan_id,plan_revision,snapshot,request_id,request_payload_hash) VALUES($1,$2,$3,$4,$5,$6,$7)',[id,branch,plan.id,plan.revision,JSON.stringify({...snapshot(plan),...(b.client_billing?require('./isp-client-billing').resolve(plan,b.client_billing):{})}),b.request_id,hash]);
   await audit(db,branch,actor,'crm.service_planned',id);
   return {service:await serviceWithPlan(db,branch,id),replayed:false};
  });

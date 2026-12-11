@@ -30,7 +30,8 @@ async function configure(db,branch,input,user){
 async function installationCompleted(db,store,order,input={}){
  await db.query('SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))',['billing-automation:'+order.branch_id]);
  const setting=await db.get('SELECT enabled FROM isp_billing_automation WHERE branch_id=$1 FOR SHARE',[order.branch_id]);
- if(!setting?.enabled)return {state:'manual'};
+ const quoted=await db.get('SELECT snapshot FROM isp_service_plan_snapshots WHERE service_id=$1 AND branch_id=$2',[order.service_id,order.branch_id]);
+ if(!setting?.enabled&&quoted?.snapshot?.billing_automation!==true)return {state:'manual'};
  const service=await db.get('SELECT * FROM isp_services WHERE id=$1 AND branch_id=$2 FOR UPDATE',[order.service_id,order.branch_id]);
  if(!service||service.state==='closed')fail('Billing cannot start for a missing or closed service. Review the service before completing installation.',409);
  const prior=await db.get('SELECT service_id FROM isp_service_policies WHERE service_id=$1',[service.id]);

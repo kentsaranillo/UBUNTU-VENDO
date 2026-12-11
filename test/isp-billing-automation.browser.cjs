@@ -8,7 +8,7 @@ async function run(){
  const dir=process.env.ERP_SCREENSHOT_DIR||path.join(os.tmpdir(),'vendo-auto-billing-browser');fs.mkdirSync(dir,{recursive:true});
  try{for(const width of [320,390,768,1440]){
   const {context,page,f,errors}=await start(browser,width);
-  await page.locator('#erpNav').getByRole('button',{name:'Billing',exact:true}).click();await page.getByRole('button',{name:'Manage automation'}).waitFor();
+  await page.locator('#erpNav').getByRole('button',{name:'Billing',exact:true}).click();await page.getByText('Older client defaults',{exact:true}).click();await page.getByRole('button',{name:'Manage automation'}).waitFor();
   await page.screenshot({path:path.join(dir,'before-'+width+'.png'),fullPage:true});
   await page.getByRole('button',{name:'Manage automation'}).click();await page.getByLabel('Start customer billing').selectOption('true');await page.screenshot({path:path.join(dir,'setup-'+width+'.png'),fullPage:true});await page.locator('#erpSave').click();await page.waitForFunction(()=>!document.getElementById('erpDialog').open);assert.equal(f.state.automation.enabled,true);
   await page.locator('#newConnectionButton').click();await page.getByLabel('Customer name',{exact:true}).fill('Example subscriber');await page.getByLabel('Installation address',{exact:true}).fill('Fictional installation address');await page.getByText('More details (optional)',{exact:true}).click();await page.getByLabel('Installation technician').selectOption('technician');await page.locator('#erpSave').click();await page.waitForFunction(()=>!document.getElementById('erpDialog').open);

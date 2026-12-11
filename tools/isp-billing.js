@@ -23,7 +23,7 @@ function localDate(value){
 function boundary(value){return new Date(civil(value)+'T00:00:00+08:00');}
 function entitlementUntil(policy,clock=new Date()){
  const now=nowDate(clock),base=policy.billing_mode==='postpaid'?policy.postpaid_until:policy.paid_until,until=base?new Date(base):null;
- if(!policy.enabled||policy.suspended||policy.service_state==='closed'||policy.actual_state==='closed'||!until||!Number.isFinite(until.getTime()))return null;
+ if(policy.customer_archived_at||!policy.enabled||policy.suspended||policy.service_state==='closed'||policy.actual_state==='closed'||!until||!Number.isFinite(until.getTime()))return null;
  const grace=Number(policy.grace_days||0);if(!Number.isInteger(grace)||grace<0||grace>31)return null;
  const expiry=new Date(until.getTime()+grace*DAY);
  if(expiry<=now||policy.billing_start&&boundary(policy.billing_start)>now)return null;
@@ -32,7 +32,7 @@ function entitlementUntil(policy,clock=new Date()){
 function accessState(policy,clock=new Date()){
  const now=nowDate(clock),postpaid=policy.billing_mode==='postpaid',base=postpaid?policy.postpaid_until:policy.paid_until,until=base?new Date(base):null,valid=until&&Number.isFinite(until.getTime());
  const cutoff=valid?new Date(until.getTime()+Number(policy.grace_days||0)*DAY):null;
- const state=policy.service_state==='closed'||policy.actual_state==='closed'?'closed':!policy.enabled?'disabled':policy.suspended?'manual_hold':policy.billing_start&&boundary(policy.billing_start)>now?'scheduled':!valid?(postpaid?'updating':'awaiting_payment'):until>now?(postpaid?'postpaid':'paid'):cutoff>now?'grace':'overdue';
+ const state=policy.customer_archived_at?'disabled':policy.service_state==='closed'||policy.actual_state==='closed'?'closed':!policy.enabled?'disabled':policy.suspended?'manual_hold':policy.billing_start&&boundary(policy.billing_start)>now?'scheduled':!valid?(postpaid?'updating':'awaiting_payment'):until>now?(postpaid?'postpaid':'paid'):cutoff>now?'grace':'overdue';
  return {state,billing_mode:postpaid?'postpaid':'prepaid',eligible:Boolean(entitlementUntil(policy,now)),due_at:postpaid&&valid?until.toISOString():null,disconnect_at:cutoff?.toISOString()||null,automatic_disconnect:true,automatic_reconnect:true};
 }
 function nextMonth(value,anchor){
@@ -140,8 +140,9 @@ function validatePolicy(input,prior,service){
 async function savePolicy(db,store,branch,input,actor){
  const id=identifier(input?.service_id);
  return db.transaction(async()=>{
-  await require('./isp-connection').writable(db);const service=await db.get('SELECT * FROM isp_services WHERE id=$1 AND branch_id=$2 FOR UPDATE',[id,branch]);
+  await require('./isp-connection').writable(db);const service=await db.get('SELECT s.*,c.archived_at AS customer_archived_at FROM isp_services s JOIN isp_customers c ON c.id=s.customer_id AND c.branch_id=s.branch_id WHERE s.id=$1 AND s.branch_id=$2 FOR UPDATE OF s',[id,branch]);
   if(!service)fail('Service not found in this branch',404);
+  if(service.customer_archived_at)fail('Restore the removed client record before reviewing service access');
   if(service.state==='closed')fail('A closed service cannot be enrolled');
   const gateway=await db.get('SELECT id FROM isp_gateways WHERE id=$1 AND branch_id=$2 AND NOT revoked',[service.gateway_id,branch]);
   if(!gateway)fail('Choose an available gateway in this branch');
@@ -162,11 +163,11 @@ async function reconcileService(db,store,serviceId,options={}){
  return db.transaction(async()=>{
   // Policy edits and worker reconciliation take locks in the same order.
   await require('./isp-connection').writable(db);await db.get('SELECT id FROM isp_services WHERE id=$1 FOR UPDATE',[serviceId]);
-  const p=await db.get('SELECT p.*,p.billing_start::text,p.next_bill_date::text,s.branch_id,s.customer_id,s.gateway_id,s.monthly_centavos,s.state AS service_state,s.name AS service_name FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id WHERE p.service_id=$1 FOR UPDATE OF p',[serviceId]);
+  const p=await db.get('SELECT p.*,p.billing_start::text,p.next_bill_date::text,s.branch_id,s.customer_id,s.gateway_id,s.monthly_centavos,s.state AS service_state,s.name AS service_name,c.archived_at AS customer_archived_at FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id JOIN isp_customers c ON c.id=s.customer_id AND c.branch_id=s.branch_id WHERE p.service_id=$1 FOR UPDATE OF p',[serviceId]);
   if(!p)return {service_id:serviceId,created_invoices:0,skipped:true};
   const recheck=await db.get('SELECT payment_id FROM isp_billing_rechecks WHERE service_id=$1',[serviceId]);
   const terms=require('./isp-billing-terms').normalize(p);let created=0,next=p.next_bill_date;
-  if(p.enabled&&p.service_state!=='closed'){
+  if(p.enabled&&!p.customer_archived_at&&p.service_state!=='closed'){
    for(let n=0;n<maxPeriods;n++){
     const end=nextMonth(next,p.billing_day);if((terms.billing_mode==='postpaid'?end:next)>today)break;const old=await db.get('SELECT invoice_id FROM isp_billing_periods WHERE service_id=$1 AND period_start=$2',[serviceId,next]);
     if(!old){
@@ -204,7 +205,7 @@ async function reconcilePayment(db,store,invoiceId,options={}){
 }
 async function run(db,store,options={}){
  const now=nowDate(options.now),params=[now.toISOString()],where=options.branch?' AND s.branch_id=$2':'';if(options.branch)params.push(identifier(options.branch));
- const rows=await db.all('SELECT p.service_id,s.branch_id FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id LEFT JOIN isp_billing_rechecks q ON q.service_id=p.service_id WHERE (q.service_id IS NULL OR q.retry_at<=$1)'+where+' ORDER BY (q.service_id IS NOT NULL) DESC,q.requested_at NULLS LAST,p.last_reconciled_at NULLS FIRST,p.service_id LIMIT 100',params),groups=new Map();
+ const rows=await db.all('SELECT p.service_id,s.branch_id FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id JOIN isp_customers c ON c.id=s.customer_id AND c.branch_id=s.branch_id LEFT JOIN isp_billing_rechecks q ON q.service_id=p.service_id WHERE (q.service_id IS NULL OR q.retry_at<=$1)'+where+' ORDER BY (q.service_id IS NOT NULL) DESC,q.requested_at NULLS LAST,p.last_reconciled_at NULLS FIRST,p.service_id LIMIT 100',params),groups=new Map();
  for(const row of rows){if(!groups.has(row.branch_id))groups.set(row.branch_id,[]);groups.get(row.branch_id).push(row.service_id);}
  const summaries=[];
  for(const [branch,ids]of groups){
@@ -217,7 +218,7 @@ async function run(db,store,options={}){
 }
 async function status(db,branch){
  const [policies,commands,runs,automation,rechecks]=await Promise.all([
-  db.all('SELECT p.*,p.billing_start::text,p.next_bill_date::text,s.name,s.gateway_id,s.state AS actual_state,q.requested_at AS recheck_requested_at,q.last_error AS recheck_error FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id LEFT JOIN isp_billing_rechecks q ON q.service_id=p.service_id WHERE s.branch_id=$1 ORDER BY s.name LIMIT 1000',[branch]),
+  db.all('SELECT p.*,p.billing_start::text,p.next_bill_date::text,s.name,s.gateway_id,s.state AS actual_state,c.archived_at AS customer_archived_at,q.requested_at AS recheck_requested_at,q.last_error AS recheck_error FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id JOIN isp_customers c ON c.id=s.customer_id AND c.branch_id=s.branch_id LEFT JOIN isp_billing_rechecks q ON q.service_id=p.service_id WHERE s.branch_id=$1 ORDER BY s.name LIMIT 1000',[branch]),
   db.all('SELECT c.* FROM isp_activation_commands c JOIN isp_services s ON s.id=c.service_id WHERE s.branch_id=$1 ORDER BY c.created_at DESC LIMIT 100',[branch]),
   db.all('SELECT * FROM isp_billing_runs WHERE branch_id=$1 ORDER BY started_at DESC LIMIT 25',[branch]),
   require('./isp-billing-automation').status(db,branch),
