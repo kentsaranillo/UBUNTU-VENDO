@@ -9,6 +9,10 @@ test('connection status requires actual fresh evidence and preserves billing hol
  const now=Date.now(),p={policy_id:randomUUID(),kind:'pppoe',policy_enabled:true,service_state:'active',username:'fixture',billing_start:'2020-01-01',paid_until:new Date(now+86400000).toISOString(),grace_days:0,local_node:true},r={state:'applied',sampled_at:new Date(now).toISOString(),sessions:[{username:'fixture',state:'active'}]};
  assert.equal(actions.connection(p,r,now).state,'online');assert.equal(actions.connection(p,{...r,sessions:[]},now).state,'offline');assert.equal(actions.connection(p,{...r,sampled_at:new Date(now-21000).toISOString()},now).state,'unknown');assert.equal(actions.connection(p,{...r,sampled_at:new Date(now+6000).toISOString()},now).state,'unknown');assert.equal(actions.connection({...p,suspended:true},r,now).state,'suspending');assert.equal(actions.connection({...p,suspended:true},{...r,sessions:[]},now).state,'suspended');assert.equal(actions.connection({...p,policy_id:null},r,now).state,'offline');
 });
+test('directory status filters validate values and reject ambiguous parameters',()=>{
+ assert.deepEqual(actions.queryOptions(new URLSearchParams('connection=online&billing=non_payment')).connection,'online');
+ for(const q of ['connection=bogus','billing=paid','connection=online&connection=offline','billing=due&billing=overdue',"connection=online%27%20OR%201%3D1"])assert.throws(()=>actions.queryOptions(new URLSearchParams(q)),e=>e.status===400);
+});
 test('PostgreSQL client workflow, complete directory, statement balances and removal safeguards',{skip:!process.env.TEST_DATABASE_URL},async t=>{
  process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;process.env.PG_SCHEMA='isp_clients_'+randomBytes(6).toString('hex');const {PostgresDatabase}=require('../postgres-db'),db=new PostgresDatabase(),isp=require('../tools/isp-platform'),crm=require('../tools/isp-crm'),ops=require('../tools/isp-operations'),work=require('../tools/isp-work-orders'),bill=require('../tools/isp-billing'),automation=require('../tools/isp-billing-automation'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'isp-client-actions-')),store=require('../tools/subscribers').secretStore(dir),owner={id:1,role:'owner',username:'owner'};let branch,gateway,record,plan;
  const options=q=>actions.queryOptions(new URLSearchParams(q)),getDirectory=q=>actions.directory(db,branch,options(q)),config=async()=>db.get('SELECT *,billing_start::text FROM isp_service_policies WHERE service_id=$1',[record.service.id]);
@@ -51,6 +55,35 @@ test('PostgreSQL client workflow, complete directory, statement balances and rem
  });
  await t.test('all clients remain accessible beyond the old 1,000 record limit with scoped pagination',async()=>{
  await db.query("INSERT INTO isp_customers(id,branch_id,name) SELECT gen_random_uuid(),$1,'Paged client '||n FROM generate_series(1,1005) n",[branch]);const end=await getDirectory('q=Paged&page=40');assert.equal(end.total,1005);assert.equal(end.clients.length,5);assert.equal((await getDirectory('q=%25')).total,0);assert.throws(()=>options('page=-1'));assert.throws(()=>options('size=5000'));
+ });
+ await t.test('status filters match displayed classifications and keep full-directory counts before pagination',async()=>{
+ const baseline=await getDirectory('q=Directory');
+ for(const connection of ['','online','offline','suspended'])for(const billing of ['','due','overdue','non_payment']){
+  const expected=baseline.clients.filter(c=>(!connection||c.connection_status===connection)&&(!billing||c.billing_status===billing));
+  const found=await getDirectory('q=Directory&connection='+connection+'&billing='+billing);assert.equal(found.total,expected.length,connection+'/'+billing);assert.deepEqual(found.clients.map(c=>c.id),expected.map(c=>c.id));
+ }
+ const abort=Error('Rollback filter fixtures');await assert.rejects(db.transaction(async()=>{
+ const today=bill.localDate(new Date()),p=await config();
+ for(const scenario of [
+  {suspended:false,until:new Date(Date.now()+86400000),sessions:[{username:p.username,state:'active'}],stale:false,state:'online'},
+  {suspended:false,until:new Date(Date.now()+86400000),sessions:[],stale:false,state:'offline'},
+  {suspended:false,until:new Date(Date.now()+86400000),sessions:[],stale:true,state:'unknown'},
+  {suspended:true,until:new Date(Date.now()+86400000),sessions:[{username:p.username,state:'active'}],stale:false,state:'suspending'},
+  {suspended:true,until:new Date(Date.now()+86400000),sessions:[],stale:false,state:'suspended'}
+ ]){
+ await db.query("UPDATE isp_services SET state='active' WHERE id=$1",[record.service.id]);await db.query('UPDATE isp_service_policies SET enabled=true,suspended=$1,postpaid_until=$2 WHERE service_id=$3',[scenario.suspended,scenario.until.toISOString(),record.service.id]);
+ await db.query("UPDATE subscriber_runtime SET sampled_at=now()-($1::int*interval '1 second'),payload=$2 WHERE id=1",[scenario.stale?30:0,JSON.stringify({state:'applied',sessions:scenario.sessions})]);
+ const actual=(await getDirectory('q=Directory')).clients[0];assert.equal(actual.connection_status,scenario.state);
+ for(const con of ['online','offline','suspended']){const list=await getDirectory('q=Directory&connection='+con);assert.equal(list.total,con===scenario.state?1:0);if(list.total)assert.equal(list.clients[0].connection_status,actual.connection_status);}
+ const overdue=await getDirectory('q=Directory&billing=overdue');assert.equal(overdue.total,1);assert.equal(overdue.clients[0].connection_status,actual.connection_status);
+ }
+ const inv=await isp.invoice(db,branch,{customer_id:record.customer.id,reference:'FILTER-NONPAY',description:'Filter subscription fixture',amount_centavos:85000,due_date:'2020-02-01'},'owner');
+ await db.query("INSERT INTO isp_billing_periods(service_id,period_start,period_end,invoice_id,amount_centavos) VALUES($1,'2020-01-01','2020-02-01',$2,85000)",[record.service.id,inv.id]);await db.query("UPDATE isp_service_policies SET suspended=false,postpaid_until='2020-02-02',grace_days=0 WHERE service_id=$1",[record.service.id]);
+ assert.equal((await getDirectory('q=Directory&billing=non_payment&connection=suspended')).total,1);assert.equal((await getDirectory('q=Directory&billing=overdue')).total,0);
+ await db.query("INSERT INTO isp_invoices(id,branch_id,customer_id,reference,description,amount_centavos,due_date) SELECT gen_random_uuid(),branch_id,id,'FILTER-'||id::text,'Due filter fixture',1000,$2 FROM isp_customers WHERE branch_id=$1 AND name LIKE 'Paged client %' AND substring(name from '([0-9]+)$')::int>945",[branch,today]);
+ const due=await getDirectory('q=Paged&billing=due&connection=offline&page=2');assert.equal(due.total,60);assert.equal(due.clients.length,10);assert.ok(due.clients.every(c=>c.billing_status==='due'&&c.connection_status==='offline'));assert.equal((await getDirectory('q=Paged%20client%201004&billing=due')).total,1);assert.equal((await getDirectory('q=%25&billing=due')).total,0);assert.equal((await getDirectory('q=Paged&billing=due&page=40')).total,60);
+ throw abort;
+ }),e=>e===abort);
  });
  await t.test('removal stops billing and access while keeping money records; restoration does not bypass service review',async()=>{
  const original=await db.get('SELECT count(*) n,sum(amount_centavos) amount FROM isp_invoices WHERE customer_id=$1',[record.customer.id]),c=await actions.archive(db,store,branch,{customer_id:record.customer.id,expected_revision:1},owner);assert.ok(c.customer.archived_at);assert.equal((await config()).enabled,false);assert.equal((await getDirectory('q=Directory')).total,0);assert.equal((await getDirectory('q=Directory&archived=1')).total,1);assert.deepEqual(await db.get('SELECT count(*) n,sum(amount_centavos) amount FROM isp_invoices WHERE customer_id=$1',[record.customer.id]),original);assert.equal((await db.get('SELECT desired FROM isp_activation_commands WHERE service_id=$1 ORDER BY revision DESC LIMIT 1',[record.service.id])).desired.enabled,false);await assert.rejects(actions.reconnect(db,store,branch,{customer_id:record.customer.id},owner),e=>e.status===409);await assert.rejects(crm.createService(db,branch,{request_id:randomUUID(),customer_id:record.customer.id,plan_id:plan.id,expected_plan_revision:plan.revision,gateway_id:gateway},'owner'),e=>e.status===404);const restored=await actions.archive(db,store,branch,{customer_id:record.customer.id,expected_revision:c.customer.revision},owner,true);assert.equal(restored.customer.archived_at,null);assert.equal((await config()).enabled,false);assert.equal((await getDirectory('q=Directory')).total,1);

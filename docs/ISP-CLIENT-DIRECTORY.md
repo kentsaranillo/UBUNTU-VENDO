@@ -12,6 +12,8 @@ Installation completion starts that saved monthly agreement automatically. Futur
 
 The directory includes every client in the selected branch, with search and pages of 25, 50 or 100 records. It does not stop at the old 1,000-client limit.
 
+Use the **Connection** filter for Online, Offline or Suspended. Use **Billing** for Due, Overdue or Non-payment. Both filters combine with search: **Offline + Overdue** shows clients matching both. Counts and pages cover every matching client in the branch, including records beyond the current page. **Clear filters** resets the two status selections while keeping your search. Changing branch resets both filters. Unknown and Suspending remain visible under All connections. Removed clients keep the billing filter; their connection selector is disabled.
+
 **Connection** and **Billing** are separate columns:
 
 | Label | Meaning |
