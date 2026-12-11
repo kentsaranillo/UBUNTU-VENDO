@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Internet Payment Portal</title>
+<link rel="manifest" href="/manifest-pay.webmanifest">
+<meta name="theme-color" content="#0aa05a">
+<link rel="apple-touch-icon" href="/app-icon.svg">
+<!-- No external fonts/CDN: this page is served inside the walled garden, where every
+     off-net host is DROPPED (not rejected). A render-blocking <link> to Google Fonts
+     would hang the browser on a dead TCP connection for 30-75s and show a BLANK page —
+     the "portal loads nothing" bug. The body font-family below already falls back to the
+     platform UI font, so this costs nothing visually. Keep this page 100% self-contained. -->
+<style>
+  :root{
+    --navy:#064e3b; --navy2:#0aa05a; --blue:#0aa05a; --blue-dark:#087a45;
+    --bg:#f6f9f7; --card:#fff; --text:#0f172a; --muted:#64748b; --line:#e5e9e7;
+    --green:#0aa05a; --green2:#087a45; --red:#dc2626; --amber:#f59e0b;
+    --shadow:0 1px 2px rgba(16,24,40,.06),0 6px 18px rgba(16,24,40,.07);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Plus Jakarta Sans',-apple-system,'Segoe UI',Roboto,Inter,Arial,sans-serif;color:var(--text);
+    background:var(--bg);min-height:100vh;-webkit-font-smoothing:antialiased;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  .wrap{max-width:480px;margin:0 auto;padding:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:var(--shadow)}
+  .muted{color:var(--muted)} .small{font-size:12px;color:var(--muted)}
+  .hidden{display:none}
+  /* Header */
+  .topnav{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:calc(12px + env(safe-area-inset-top)) 16px 12px}
+  .topnav .ic{width:34px;height:34px;border-radius:9px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer}
+  .brand{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1}
+  .brand img{height:30px}
+  .brand .bn{font-weight:800;letter-spacing:.5px;font-size:17px}
+  .brand .bt{font-size:9px;letter-spacing:1.5px;color:rgba(255,255,255,.7)}
+  .hero{text-align:center;padding:16px 14px 4px}
+  .hero h1{font-size:20px;font-weight:800}
+  .hero p{font-size:12px;color:var(--muted);margin-top:2px}
+  /* Step headers */
+  .step{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .step .num{width:22px;height:22px;border-radius:50%;background:var(--blue);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .step h2{font-size:14px;font-weight:700}
+  /* Inputs / buttons */
+  .field{display:flex;align-items:center;border:1px solid #cdd6e5;border-radius:11px;background:#fbfcfe;padding:0 12px;margin-bottom:10px}
+  .field .fi{color:var(--muted);font-size:15px;margin-right:8px}
+  .field input{flex:1;border:none;background:none;outline:none;padding:13px 0;font-size:16px;font-family:inherit;color:var(--text)}
+  .field:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px rgba(10,160,90,.16)}
+  .btn{width:100%;border:none;border-radius:11px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;transition:.15s;font-family:inherit;min-height:50px;-webkit-tap-highlight-color:transparent}
+  .btn:active{transform:translateY(1px)} .btn:disabled{opacity:.6;cursor:not-allowed}
+  .btn-blue{background:var(--blue);color:#fff;box-shadow:0 6px 16px rgba(10,160,90,.28)}
+  .btn-blue:hover{background:var(--blue-dark)}
+  .btn-green{background:var(--green);color:#fff;box-shadow:0 6px 16px rgba(22,163,74,.26)}
+  .btn-green:hover{filter:brightness(1.05)}
+  .pay-hero{font-size:17px;padding:17px;letter-spacing:.2px;box-shadow:0 8px 22px rgba(22,163,74,.38);animation:payPulse 1.9s ease-in-out infinite}
+  @keyframes payPulse{0%,100%{box-shadow:0 8px 20px rgba(22,163,74,.30);transform:scale(1)}50%{box-shadow:0 12px 32px rgba(22,163,74,.58);transform:scale(1.015)}}
+  .pay-wrap{background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:14px;padding:14px;margin:6px 0}
+  .rec-badge{display:inline-block;background:#16a34a;color:#fff;font-size:11px;font-weight:800;letter-spacing:.5px;padding:4px 12px;border-radius:99px}
+  .btn-outline{background:#fff;color:var(--blue);border:1.5px solid var(--blue)}
+  .btn-outline:hover{background:#eef9f2}
+  .ok-line{display:flex;align-items:center;gap:6px;color:var(--green2);font-size:13px;font-weight:600;margin-top:2px}
+  .err{color:var(--red);font-size:13px;margin-top:8px;display:none}
+  /* Account details */
+  .rows{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;font-size:13.5px}
+  .rows .k{color:var(--muted)} .rows .v{font-weight:600;text-align:right}
+  .rows .v.red{color:var(--red)}
+  .due{margin-top:14px;background:#fff5f5;border:1px solid #fde0e0;border-radius:12px;padding:14px}
+  .due .lbl{font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--muted)}
+  .due .amt{font-size:30px;font-weight:800;color:var(--red);line-height:1.1;font-variant-numeric:tabular-nums}
+  .pill{font-size:10px;font-weight:800;letter-spacing:.4px;padding:3px 9px;border-radius:99px;background:#fee2e2;color:#b91c1c}
+  .pill.ok{background:#dcfce7;color:#15803d}
+  /* PayMongo card */
+  .pm-badge{display:flex;align-items:center;gap:6px;background:#f0fdf4;border:1px solid #bbf7d0;color:var(--green2);
+    font-size:11.5px;font-weight:600;padding:7px 10px;border-radius:9px;margin-bottom:12px}
+  .pm-badge .pm{margin-left:auto;font-weight:800;color:#111}
+  .qrbox{background:#f8fafc;border:1px dashed #cbd5e1;border-radius:14px;padding:16px;text-align:center;margin:10px 0}
+  .qrimg{width:min(240px,72vw);height:min(240px,72vw);margin:10px auto;border-radius:12px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:6px}
+  .qrimg img,.qrimg canvas,.qrimg svg{width:100%;height:100%;display:block}
+  .qr-status{font-size:14px;font-weight:700;color:var(--text);margin-top:10px}
+  .qr-ref{font-size:11px;color:var(--muted);overflow-wrap:anywhere;margin-top:4px}
+  .qr-actions{display:flex;gap:8px;justify-content:center;margin-top:10px}
+  .qr-actions .btn{min-height:42px;padding:10px 12px;font-size:13px}
+  .payline{font-size:13px;margin-top:6px} .payline b{color:var(--text)}
+  .expiry{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--amber);font-weight:600;margin-top:4px}
+  .divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11px;margin:14px 0}
+  .divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--line)}
+  /* Advance payment */
+  .adv-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+  .adv-stat{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px}
+  .adv-stat span{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.35px}
+  .adv-stat b{display:block;margin-top:3px;font-size:14px}
+  .adv-total{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:12px 14px;margin:10px 0;display:flex;justify-content:space-between;align-items:center}
+  .adv-total b{font-size:22px;color:var(--green2);font-variant-numeric:tabular-nums}
+  .adv-qr-status{font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px}
+  .adv-qr-ref{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+  .mode-choice{display:grid;gap:9px}
+  .mode-back{width:auto;min-height:38px;padding:8px 11px;font-size:12px;margin-bottom:10px}
+  /* Upload */
+  label{font-size:12px;font-weight:600;color:var(--muted);display:block;margin:8px 0 4px}
+  input[type=number],input[type=text],select{width:100%;padding:12px;border:1px solid #cdd6e5;border-radius:10px;font-size:16px;font-family:inherit;background:#fbfcfe}
+  input[type=file]{width:100%;font-size:13px;padding:8px 0}
+  .preview{max-width:100%;border-radius:10px;margin:8px 0;display:none}
+  .okmsg{color:var(--green2);font-size:13px;margin-top:8px;display:none}
+  /* Status stepper */
+  .statusbox{border-radius:12px;padding:12px 14px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+  .st-wait{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+  .st-review{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af}
+  .st-ok{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}
+  .stepper{display:flex;justify-content:space-between;margin-top:14px;position:relative}
+  .stepper::before{content:'';position:absolute;top:11px;left:12%;right:12%;height:2px;background:var(--line);z-index:0}
+  .sp{position:relative;z-index:1;text-align:center;flex:1;font-size:9.5px;color:var(--muted);line-height:1.2}
+  .sp .dot{width:22px;height:22px;border-radius:50%;background:#e2e8f0;color:#94a3b8;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 5px}
+  .sp.active .dot{background:var(--blue);color:#fff} .sp.active{color:var(--blue);font-weight:700}
+  .sp.done .dot{background:var(--green);color:#fff} .sp.done{color:var(--green2)}
+  /* Action row */
+  .actions{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+  .actions button{background:none;border:none;cursor:pointer;padding:8px 2px;border-radius:10px;color:var(--text);font-family:inherit}
+  .actions button:hover{background:#f1f5f9}
+  .actions .ai{font-size:19px;display:block;margin-bottom:3px}
+  .actions .al{font-size:10.5px;color:var(--muted)}
+  /* Bottom nav */
+  .bottomnav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);
+    display:grid;grid-template-columns:repeat(4,1fr);z-index:50;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 12px rgba(16,24,40,.05)}
+  .bottomnav button{background:none;border:none;padding:9px 2px 8px;cursor:pointer;font-family:inherit;color:var(--muted);font-size:10.5px}
+  .bottomnav button.on{color:var(--blue)}
+  .bottomnav .ni{font-size:18px;display:block;margin-bottom:2px}
+  .toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:11px 18px;border-radius:12px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90%;z-index:60;text-align:center}
+  .toast.show{opacity:1}
+  @media (max-width:340px){.adv-grid{grid-template-columns:1fr}.qrbox{padding:12px}.card{padding:15px}}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="topnav">
+  <div class="ic" onclick="scrollTo(0,0)">☰</div>
+  <div class="brand" id="brand"><div class="bn">KINGSLINK</div><div class="bt">NETWORK AND DATA SOLUTION</div></div>
+  <div class="ic" onclick="contactSupport()">🎧</div>
+</div>
+
+<div class="hero">
+  <h1>Internet Payment Portal</h1>
+  <p>Simple. Secure. Fast.</p>
+</div>
+
+<div class="wrap">
+
+  <!-- STEP 1: reference -->
+  <div class="card" id="card-find">
+    <div class="step"><div class="num">1</div><h2>Enter Account Number</h2></div>
+    <div class="field"><span class="fi">💳</span><input id="q" placeholder="e.g. ACC908478 or mobile no." autocomplete="off" onkeydown="if(event.key==='Enter')lookup()"></div>
+    <button class="btn btn-blue" id="findBtn" onclick="lookup()">Check Account</button>
+    <button class="btn btn-outline" style="margin-top:9px" onclick="paymentGuide()">How to Pay Online</button>
+    <div class="ok-line hidden" id="foundLine">✓ <span>Account found</span></div>
+    <div class="err" id="findErr"></div>
+  </div>
+
+  <!-- STEP 2: account details -->
+  <div class="card hidden" id="card-details">
+    <div class="step"><div class="num">2</div><h2>Account Details</h2></div>
+    <div class="rows">
+      <div class="k">Account Name</div><div class="v" id="d-name">—</div>
+      <div class="k">Account No</div><div class="v" id="d-acct">—</div>
+      <div class="k">Plan</div><div class="v" id="d-plan">—</div>
+      <div class="k">Billing Period</div><div class="v" id="d-period">—</div>
+      <div class="k">Due Date</div><div class="v red" id="d-due">—</div>
+    </div>
+    <div class="due">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div><div class="lbl">AMOUNT DUE</div><div class="amt" id="d-amount">₱0.00</div></div>
+        <span class="pill hidden" id="d-pastdue">PAST DUE</span>
+      </div>
+      <div class="small" id="d-note" style="margin-top:6px">Please settle your payment to avoid service interruption.</div>
+    </div>
+  </div>
+
+  <!-- STEP 3: pay -->
+  <div class="card hidden" id="card-pay">
+    <div class="step"><div class="num">3</div><h2>Pay Online with PayMongo</h2></div>
+    <div class="pm-badge">🔒 Secure payments powered by <span class="pm">paymongo</span></div>
+    <div id="qrHint" style="text-align:center;font-size:13px;font-weight:600">Pay securely with your preferred app</div>
+    <div class="small" style="text-align:center;margin-top:2px">GCash, Maya, BPI, BDO, UnionBank, GoTyme, ShopeePay and 30+ more</div>
+
+    <div class="qrbox" id="balanceQrBox" aria-busy="true">
+      <div class="payline" style="font-size:15px">Amount to pay: <b id="p-amount">₱0.00</b></div>
+      <div class="payline">Account: <b id="p-account">—</b></div>
+      <div class="qr-status" id="balanceQrStatus" role="status" aria-live="polite">Preparing your automatic QR…</div>
+      <div class="small" id="balanceQrHelp" style="margin-top:3px">Scan with GCash, Maya, or any QR Ph-compatible bank app.</div>
+      <div class="qrimg" id="balanceQrImg" aria-describedby="balanceQrHelp"><span class="small">Generating secure QR…</span></div>
+      <div class="expiry" id="balanceQrExpiry">⏱ QR is valid for 30 minutes</div>
+      <div class="qr-ref" id="balanceQrRef">Reference: —</div>
+      <div class="qr-actions">
+        <button class="btn btn-outline hidden" type="button" id="balanceQrSave" onclick="downloadBalanceQr()">⬇ Save QR</button>
+        <button class="btn btn-outline hidden" type="button" id="balanceQrRetry" onclick="prepareBalanceQr()">↻ Retry QR</button>
+      </div>
+    </div>
+
+    <div class="pay-wrap">
+      <div style="text-align:center;margin-bottom:10px"><span class="rec-badge">PAYING ON THIS PHONE?</span></div>
+      <button class="btn btn-green" id="payBtn" onclick="payOnline()">Open Secure Checkout Instead</button>
+    </div>
+    <div class="err" id="payErr" role="alert"></div>
+    <div class="small" style="text-align:center;margin-top:8px">Once payment is made, it may take a few minutes to reflect.</div>
+
+    <div class="divider">OR</div>
+    <button class="btn btn-outline" id="uploadToggle" onclick="toggleUpload()">📤 I Have Paid — Upload Receipt</button>
+
+    <div class="hidden" id="uploadForm" style="margin-top:12px">
+      <label>Amount paid (₱)</label>
+      <input id="pAmt" type="number" inputmode="decimal" placeholder="0.00">
+      <label>Payment method</label>
+      <select id="pMethod">
+        <option value="gcash">GCash</option><option value="maya">Maya / PayMaya</option>
+        <option value="bank">Bank transfer</option><option value="otc">Over-the-counter</option><option value="cash">Cash</option>
+      </select>
+      <label>Reference number (optional)</label>
+      <input id="pRef" type="text" placeholder="e.g. GCash ref no.">
+      <label>Photo / screenshot of receipt</label>
+      <input id="pImg" type="file" accept="image/*" onchange="previewImg()">
+      <img id="pPreview" class="preview" alt="Payment proof preview">
+      <div class="err" id="proofErr"></div>
+      <div class="okmsg" id="proofOk"></div>
+      <button class="btn btn-blue" id="proofBtn" onclick="uploadProof()" style="margin-top:6px">Submit Proof of Payment</button>
+    </div>
+  </div>
+
+  <!-- Pay ahead: available to monthly subscribers whether or not anything is overdue. -->
+  <div class="card hidden" id="card-advance">
+    <div class="step"><div class="num">+</div><h2>Pay in Advance</h2></div>
+    <div class="mode-choice hidden" id="advanceChoice">
+      <div class="small">Want to settle your balance and pay future months in one transaction?</div>
+      <button class="btn btn-outline" type="button" onclick="chooseAdvancePayment()">Pay in Advance Instead</button>
+    </div>
+    <div id="advanceControls">
+      <button class="btn btn-outline mode-back hidden" type="button" id="balanceModeBtn" onclick="chooseBalancePayment()">← Pay Balance Only Instead</button>
+      <div class="small">Settle any open balance first, then prepay your next monthly bills in one secure payment.</div>
+      <label for="advMonths">Months to pay ahead</label>
+      <select id="advMonths" onchange="loadAdvancePreview()">
+        <option value="1">1 month</option><option value="2">2 months</option><option value="3">3 months</option>
+        <option value="4">4 months</option><option value="5">5 months</option><option value="6">6 months</option>
+        <option value="7">7 months</option><option value="8">8 months</option><option value="9">9 months</option>
+        <option value="10">10 months</option><option value="11">11 months</option><option value="12">12 months</option>
+      </select>
+      <div class="adv-grid">
+        <div class="adv-stat"><span>Open balance</span><b id="advOpen">—</b></div>
+        <div class="adv-stat"><span>Advance months</span><b id="advFuture">—</b></div>
+        <div class="adv-stat"><span>Monthly rate</span><b id="advRate">—</b></div>
+        <div class="adv-stat"><span>Next bill after payment</span><b id="advNext">—</b></div>
+      </div>
+      <div class="adv-total"><span>Total to pay</span><b id="advTotal">—</b></div>
+      <div class="qrbox" id="advQrBox" aria-busy="true">
+        <div class="adv-qr-status" id="advQrStatus" role="status" aria-live="polite">Preparing your automatic QR…</div>
+        <div class="small">Scan directly with GCash, Maya, or any QR Ph-compatible bank app. If you change the months, scan only the latest QR shown.</div>
+        <div class="qrimg" id="advQrImg"><span class="small">Calculating payment…</span></div>
+        <div class="expiry" id="advQrExpiry">⏱ QR is valid for 30 minutes</div>
+        <div class="adv-qr-ref" id="advQrRef">Reference: —</div>
+      </div>
+      <div class="err" id="advErr" role="alert"></div>
+      <button class="btn btn-outline" id="advBtn" onclick="payAdvance()" disabled>Preparing automatic QR…</button>
+      <div class="small" style="text-align:center;margin-top:8px">No QR button is required. Payment is allocated only after PayMongo confirms it and appears as one receipt.</div>
+    </div>
+  </div>
+
+  <!-- STEP 4: status -->
+  <div class="card hidden" id="card-status">
+    <div class="step"><div class="num">4</div><h2>Payment Status</h2></div>
+    <div class="statusbox st-wait" id="statusBox">⏳ <span>Waiting for payment — no payment received yet.</span></div>
+    <div class="stepper" id="stepper">
+      <div class="sp active" data-s="1"><div class="dot">1</div>Waiting for<br>payment</div>
+      <div class="sp" data-s="2"><div class="dot">2</div>Payment<br>received</div>
+      <div class="sp" data-s="3"><div class="dot">3</div>For<br>approval</div>
+      <div class="sp" data-s="4"><div class="dot">4</div>Internet<br>restored</div>
+    </div>
+  </div>
+
+  <!-- Receipt / payment details (shown once paid) -->
+  <div class="card hidden" id="card-receipt">
+    <div class="step"><div class="num" style="background:var(--green)">✓</div><h2>Payment Details</h2></div>
+    <div class="statusbox st-ok" style="margin-bottom:12px">✅ <span id="rc-msg">Payment received — thank you! Your internet is being restored.</span></div>
+    <div class="rows">
+      <div class="k">Account Name</div><div class="v" id="rc-name">—</div>
+      <div class="k">Account No</div><div class="v" id="rc-acct">—</div>
+      <div class="k">Amount Paid</div><div class="v" id="rc-amount">—</div>
+      <div class="k">Method</div><div class="v" id="rc-method">—</div>
+      <div class="k">Reference</div><div class="v" id="rc-ref">—</div>
+      <div class="k">Date</div><div class="v" id="rc-date">—</div>
+    </div>
+    <div id="rc-history" style="margin-top:12px"></div>
+    <button class="btn btn-outline" style="margin-top:14px" onclick="window.print()">🖨 Print / Save Receipt</button>
+  </div>
+
+  <!-- Action row -->
+  <div class="card hidden" id="card-actions">
+    <div class="actions">
+      <button onclick="checkStatus(true)"><span class="ai">🔄</span><span class="al">Check Status</span></button>
+      <button onclick="toggleUpload(true)"><span class="ai">☁️</span><span class="al">Upload Receipt</span></button>
+      <button onclick="contactSupport()"><span class="ai">🎧</span><span class="al">Contact Support</span></button>
+      <button onclick="paymentGuide()"><span class="ai">📄</span><span class="al">Payment Guide</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom nav -->
+<div class="bottomnav">
+  <button class="on" onclick="goHome()"><span class="ni">🏠</span>Home</button>
+  <button onclick="location.href='/customer'"><span class="ni">👤</span>My Account</button>
+  <button onclick="scrollPayments()"><span class="ni">💳</span>Payments</button>
+  <button onclick="contactSupport()"><span class="ni">🎧</span>Support</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/qrcode.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const peso = v => '₱' + Number(v||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+let CLIENT=null, INVOICES=[], IMG=null, BRAND={}, ADVANCE=null, TOTAL_DUE=0, _pollTimer=null, _qrTimer=null;
+let ADVANCE_QRPH_INTENT=null, ADVANCE_QR_IMAGE=null, ADVANCE_QR_EXPIRES_AT=0, ADVANCE_QR_REUSED=false, _advQrSeq=0;
+let BALANCE_QRPH_INTENT=null, BALANCE_QR_IMAGE=null, BALANCE_QR_EXPIRES_AT=0, BALANCE_QR_REUSED=false;
+let BALANCE_QR_SNAPSHOT=null, _balanceQrSeq=0, _balanceQrTimer=null, _balanceQrAbort=null;
+let _paymentMode='balance';
+let _lookupSeq=0, _statusSeq=0, _manualLookupStarted=false;
+function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),3200); }
+const qid = () => CLIENT ? (CLIENT.account_no || CLIENT.account || '') : '';
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function billingPeriod(dueStr){
+  if(!dueStr) return '—';
+  const d=new Date(dueStr); if(isNaN(d)) return '—';
+  const y=d.getFullYear(), m=d.getMonth(); const last=new Date(y,m+1,0).getDate();
+  return `${MONTHS[m]} 01 – ${MONTHS[m]} ${last}, ${y}`;
+}
+function fmtDate(s){ const d=new Date(s); if(isNaN(d)) return s||'—'; return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`; }
+
+// Branding + auto-identify
+(async () => {
+  try{
+    const b = await (await fetch('/api/portal/public/branding')).json(); BRAND=b||{};
+    if(b){
+      const inner = b.logo ? `<img src="${esc(b.logo)}" alt="${esc(b.name||'')}">`
+                           : `<div class="bn">${esc((b.name||'KINGSLINK').toUpperCase())}</div><div class="bt">NETWORK AND DATA SOLUTION</div>`;
+      $('brand').innerHTML = inner;
+      if(b.name) document.title = b.name + ' — Payment Portal';
+    }
+  }catch(_){}
+  const autoSeq=_lookupSeq;
+  let identified=false;
+  try{
+    const d = await (await fetch('/api/portal/public/whoami')).json();
+    if(d.matched&&!_manualLookupStarted&&autoSeq===_lookupSeq){ render(d); identified=true; }
+  }catch(_){}
+  // SMS links use a fragment, not a query parameter. Fragments stay in the browser
+  // and never leak the subscriber account into HTTP access logs or proxy history.
+  if(!identified&&!_manualLookupStarted&&autoSeq===_lookupSeq&&location.hash.length>1){
+    let account='';
+    try{ account=decodeURIComponent(location.hash.slice(1)).trim(); }catch(_){}
+    if(/^[A-Za-z0-9_-]{4,64}$/.test(account)){
+      try{
+        const r=await fetch('/api/portal/public/lookup?q='+encodeURIComponent(account));
+        const d=await r.json().catch(()=>({}));
+        if(r.ok&&!_manualLookupStarted&&autoSeq===_lookupSeq){
+          history.replaceState(null,'',location.pathname+location.search);
+          render(d);
+        }
+      }catch(_){}
+    }
+  }
+})();
+
+async function lookup(){
+  const q=$('q').value.trim(), err=$('findErr'); err.style.display='none';
+  if(!q){ err.textContent='Please enter your account number or mobile.'; err.style.display='block'; return; }
+  if($('findBtn').disabled) return;
+  _manualLookupStarted=true;
+  const seq=++_lookupSeq;
+  $('findBtn').disabled=true; $('findBtn').textContent='Checking…';
+  try{
+    const r=await fetch('/api/portal/public/lookup?q='+encodeURIComponent(q));
+    const d=await r.json().catch(()=>({}));
+    if(seq!==_lookupSeq) return;
+    if(!r.ok){ err.textContent=d.error||'Account not found.'; err.style.display='block'; return; }
+    render(d);
+  }catch(e){ if(seq===_lookupSeq){ err.textContent='Network error. Please try again.'; err.style.display='block'; } }
+  finally{ if(seq===_lookupSeq){ $('findBtn').disabled=false; $('findBtn').textContent='Check Account'; } }
+}
+
+function resetProofState(){
+  IMG=null;
+  $('pImg').value=''; $('pPreview').removeAttribute('src'); $('pPreview').style.display='none';
+  $('pRef').value=''; $('uploadForm').classList.add('hidden');
+  $('proofErr').style.display='none'; $('proofOk').style.display='none';
+  $('proofBtn').disabled=false; $('proofBtn').textContent='Submit Proof of Payment';
+}
+
+function resetAdvanceState(){
+  _advQrSeq++; clearInterval(_qrTimer);
+  ADVANCE=null; ADVANCE_QRPH_INTENT=null; ADVANCE_QR_IMAGE=null; ADVANCE_QR_EXPIRES_AT=0; ADVANCE_QR_REUSED=false;
+  $('advOpen').textContent='—'; $('advFuture').textContent='—'; $('advRate').textContent='—'; $('advNext').textContent='—'; $('advTotal').textContent='—';
+  $('advQrBox').setAttribute('aria-busy','true');
+  $('advQrStatus').textContent='Preparing your automatic QR…';
+  $('advQrImg').replaceChildren(Object.assign(document.createElement('span'),{className:'small',textContent:'Calculating payment…'}));
+  $('advQrExpiry').textContent='⏱ QR is valid for 30 minutes'; $('advQrRef').textContent='Reference: —';
+  $('advBtn').dataset.mode=''; $('advBtn').disabled=true; $('advBtn').textContent='Preparing automatic QR…';
+  $('advErr').style.display='none';
+}
+
+function render(d){
+  clearTimeout(_pollTimer); _statusSeq++;
+  stopBalanceQr(true); resetAdvanceState(); resetProofState();
+  CLIENT=d.client; INVOICES=d.invoices||[]; TOTAL_DUE=Number(d.total_due)||0;
+  $('foundLine').classList.remove('hidden');
+  if(d.message) $('d-note').textContent = d.message;
+  // details
+  $('d-name').textContent = CLIENT.name || '—';
+  $('d-acct').textContent = CLIENT.account_no || CLIENT.account || '—';
+  $('d-plan').textContent = CLIENT.plan || '—';
+  const dueDates = INVOICES.map(i=>i.due_date).filter(Boolean).sort();
+  const earliest = dueDates[0] || null;
+  $('d-period').textContent = billingPeriod(earliest);
+  $('d-due').textContent = earliest ? fmtDate(earliest) : '—';
+  // amount + past due
+  $('d-amount').textContent = peso(TOTAL_DUE);
+  const overdue = earliest && (new Date(earliest) < new Date(new Date().toDateString()));
+  $('d-pastdue').classList.toggle('hidden', !(overdue && TOTAL_DUE>0));
+  // pay card
+  $('p-amount').textContent = peso(TOTAL_DUE);
+  $('p-account').textContent = CLIENT.account_no || CLIENT.account || '—';
+  $('pAmt').value = TOTAL_DUE ? TOTAL_DUE.toFixed(2) : '';
+  // reveal the rest of the steps once the account is found
+  const hasDue = TOTAL_DUE > 0.005;
+  $('card-details').classList.remove('hidden');
+  $('card-actions').classList.remove('hidden');
+  $('card-advance').classList.remove('hidden');
+  $('card-pay').classList.toggle('hidden', !hasDue);
+  $('card-status').classList.toggle('hidden', !hasDue);
+  if(hasDue){
+    _paymentMode='balance';
+    $('advanceChoice').classList.remove('hidden'); $('advanceControls').classList.add('hidden');
+    $('balanceModeBtn').classList.add('hidden');
+    setStatus('waiting'); $('card-receipt').classList.add('hidden');
+    prepareBalanceQr();
+  } else {
+    _paymentMode='advance';
+    $('advanceChoice').classList.add('hidden'); $('advanceControls').classList.remove('hidden');
+    $('balanceModeBtn').classList.add('hidden');
+    showReceipt(d, false); loadAdvancePreview();
+  }
+  $('card-details').scrollIntoView({behavior:'smooth'});
+}
+
+function balanceQrPlaceholder(message){
+  const box=$('balanceQrImg');
+  box.replaceChildren(Object.assign(document.createElement('span'),{className:'small',textContent:message}));
+}
+
+function stopBalanceQr(clearUi=false){
+  _balanceQrSeq++; clearTimeout(_balanceQrTimer); _balanceQrTimer=null;
+  if(_balanceQrAbort){ _balanceQrAbort.abort(); _balanceQrAbort=null; }
+  BALANCE_QRPH_INTENT=null; BALANCE_QR_IMAGE=null; BALANCE_QR_EXPIRES_AT=0; BALANCE_QR_REUSED=false; BALANCE_QR_SNAPSHOT=null;
+  if(clearUi&&$('balanceQrBox')){
+    $('balanceQrBox').setAttribute('aria-busy','false');
+    $('balanceQrStatus').textContent='Preparing your automatic QR…';
+    balanceQrPlaceholder('Generating secure QR…');
+    $('balanceQrExpiry').textContent='⏱ QR is valid for 30 minutes'; $('balanceQrRef').textContent='Reference: —';
+    $('balanceQrSave').classList.add('hidden'); $('balanceQrRetry').classList.add('hidden');
+    $('payBtn').disabled=false; $('payBtn').textContent='Open Secure Checkout Instead';
+    $('payErr').style.display='none';
+  }
+}
+
+function balanceQrIsCurrent(snapshot){
+  return !!CLIENT&&_paymentMode==='balance'&&snapshot.seq===_balanceQrSeq
+    && snapshot.account===qid()&&Math.abs(snapshot.amount-TOTAL_DUE)<=0.005;
+}
+
+function setBalanceQrImage(d,snapshot){
+  const box=$('balanceQrImg'); box.replaceChildren();
+  const alt='QR Ph code to pay '+peso(snapshot.amount);
+  if(d.qr_image){ appendQrImage(box,d.qr_image,alt); BALANCE_QR_IMAGE=d.qr_image; return true; }
+  if(d.qr_raw){ renderQRInto('balanceQrImg',d.qr_raw); const svg=box.querySelector('svg'); if(svg) svg.setAttribute('aria-label',alt); return !!svg; }
+  balanceQrPlaceholder('QR image unavailable.'); return false;
+}
+
+function updateBalanceQrExpiry(){
+  const el=$('balanceQrExpiry');
+  if(!Number.isFinite(BALANCE_QR_EXPIRES_AT)||BALANCE_QR_EXPIRES_AT<=0){ el.textContent='⏱ QR is valid for up to 30 minutes'; return; }
+  const left=BALANCE_QR_EXPIRES_AT-Date.now();
+  if(left<=0){ el.textContent='⏱ QR expired — verifying payment status…'; return; }
+  const mins=Math.max(1,Math.ceil(left/60000));
+  const at=new Date(BALANCE_QR_EXPIRES_AT).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  el.textContent=`⏱ Expires at ${at} · ${mins} min left${BALANCE_QR_REUSED?' · safely reused':''}`;
+}
+
+async function prepareBalanceQr(){
+  if(!CLIENT||_paymentMode!=='balance'||!(TOTAL_DUE>0.005)) return;
+  clearTimeout(_balanceQrTimer);
+  if(_balanceQrAbort) _balanceQrAbort.abort();
+  const seq=++_balanceQrSeq;
+  const snapshot={seq,account:qid(),amount:+TOTAL_DUE.toFixed(2),polls:0};
+  BALANCE_QR_SNAPSHOT=snapshot;
+  BALANCE_QRPH_INTENT=null; BALANCE_QR_IMAGE=null; BALANCE_QR_EXPIRES_AT=0; BALANCE_QR_REUSED=false;
+  $('balanceQrBox').setAttribute('aria-busy','true'); $('payErr').style.display='none';
+  $('balanceQrStatus').textContent='Generating your QR automatically…';
+  balanceQrPlaceholder('Generating secure QR…');
+  $('balanceQrExpiry').textContent='⏱ QR is valid for 30 minutes'; $('balanceQrRef').textContent='Reference: —';
+  $('balanceQrSave').classList.add('hidden'); $('balanceQrRetry').classList.add('hidden');
+  $('payBtn').disabled=false; $('payBtn').textContent='Open Secure Checkout Instead';
+  const controller=new AbortController(); _balanceQrAbort=controller;
+  const timeout=setTimeout(()=>controller.abort(),15000);
+  try{
+    const r=await fetch('/api/portal/public/balance-qrph',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
+      body:JSON.stringify({account:snapshot.account,expected_total:snapshot.amount})});
+    const d=await r.json().catch(()=>({}));
+    if(!balanceQrIsCurrent(snapshot)) return;
+    if(r.status===409){
+      await checkStatus(false);
+      if(!balanceQrIsCurrent(snapshot)) return;
+      throw new Error(d.error||'The balance changed. Review the refreshed amount and retry.');
+    }
+    if(!r.ok) throw new Error(d.error||'Could not generate the payment QR.');
+    if(!Number.isFinite(Number(d.amount))||Math.abs(Number(d.amount)-snapshot.amount)>0.005)
+      throw new Error('The amount changed before the QR was created. Check the account and retry.');
+    if(!setBalanceQrImage(d,snapshot)) throw new Error('The payment gateway returned no QR image.');
+    BALANCE_QRPH_INTENT=d.intent_id||null; BALANCE_QR_EXPIRES_AT=Date.parse(d.expires_at||''); BALANCE_QR_REUSED=!!d.reused;
+    $('balanceQrStatus').textContent='Scan this QR to pay '+peso(snapshot.amount);
+    $('balanceQrRef').textContent='Reference: '+(d.reference||d.intent_id||'—');
+    $('balanceQrBox').setAttribute('aria-busy','false'); updateBalanceQrExpiry();
+    $('balanceQrSave').classList.remove('hidden');
+    if(BALANCE_QRPH_INTENT) queueBalanceQrPoll(BALANCE_QRPH_INTENT,snapshot,8000);
+  }catch(e){
+    if(!balanceQrIsCurrent(snapshot)) return;
+    $('balanceQrBox').setAttribute('aria-busy','false');
+    $('balanceQrStatus').textContent=e.name==='AbortError'?'QR generation took too long.':'Automatic QR is temporarily unavailable.';
+    balanceQrPlaceholder('Retry the QR or use secure checkout below.');
+    $('balanceQrRef').textContent=e.name==='AbortError'?'Please check your connection and retry.':e.message;
+    $('balanceQrRetry').classList.remove('hidden');
+  }finally{
+    clearTimeout(timeout); if(_balanceQrAbort===controller) _balanceQrAbort=null;
+  }
+}
+
+function queueBalanceQrPoll(intent,snapshot,delay){
+  clearTimeout(_balanceQrTimer);
+  if(!balanceQrIsCurrent(snapshot)||intent!==BALANCE_QRPH_INTENT) return;
+  _balanceQrTimer=setTimeout(()=>pollBalanceQr(intent,snapshot),delay);
+}
+
+async function pollBalanceQr(intent,snapshot){
+  if(!balanceQrIsCurrent(snapshot)||intent!==BALANCE_QRPH_INTENT||_balanceQrAbort) return;
+  if(document.visibilityState==='hidden'){ queueBalanceQrPoll(intent,snapshot,30000); return; }
+  updateBalanceQrExpiry(); snapshot.polls++;
+  const locallyExpired=Number.isFinite(BALANCE_QR_EXPIRES_AT)&&BALANCE_QR_EXPIRES_AT>0&&Date.now()>=BALANCE_QR_EXPIRES_AT;
+  if(locallyExpired){
+    balanceQrPlaceholder('This QR has expired. Checking before a fresh QR is created…');
+    $('balanceQrSave').classList.add('hidden'); $('balanceQrStatus').textContent='Checking the expired QR…';
+  }
+  const controller=new AbortController(); _balanceQrAbort=controller;
+  const timeout=setTimeout(()=>controller.abort(),12000);
+  try{
+    const r=await fetch('/api/portal/public/qrph-status?intent='+encodeURIComponent(intent),{signal:controller.signal});
+    const d=await r.json().catch(()=>({}));
+    if(!balanceQrIsCurrent(snapshot)||intent!==BALANCE_QRPH_INTENT) return;
+    if(!r.ok) throw new Error(d.error||'Payment status is temporarily unavailable.');
+    if(d.needs_review){
+      clearTimeout(_balanceQrTimer); $('balanceQrStatus').textContent='Payment received — allocation is under review';
+      $('balanceQrExpiry').textContent='✓ PayMongo confirmed the payment. Support has been notified.';
+      $('balanceQrSave').classList.add('hidden'); $('balanceQrRetry').classList.add('hidden');
+      $('payBtn').disabled=true; setStatus('review'); toast('Payment received. We are reviewing the account allocation.'); return;
+    }
+    if(d.paid){
+      clearTimeout(_balanceQrTimer); $('balanceQrStatus').textContent='Payment confirmed — thank you!';
+      $('balanceQrExpiry').textContent='✓ PayMongo confirmed the payment.';
+      $('balanceQrSave').classList.add('hidden'); $('balanceQrRetry').classList.add('hidden');
+      $('payBtn').disabled=true; setStatus('restored'); toast('Payment received — thank you!'); await checkStatus(false); return;
+    }
+    if(d.expired){
+      $('balanceQrStatus').textContent='QR expired — generating a fresh code…';
+      BALANCE_QRPH_INTENT=null; BALANCE_QR_IMAGE=null; BALANCE_QR_EXPIRES_AT=0; BALANCE_QR_REUSED=false;
+      setTimeout(()=>{ if(balanceQrIsCurrent(snapshot)) prepareBalanceQr(); },0); return;
+    }
+    if(snapshot.polls>=240){
+      $('balanceQrStatus').textContent='Payment has not been detected yet.';
+      $('balanceQrRetry').classList.remove('hidden'); return;
+    }
+    queueBalanceQrPoll(intent,snapshot,8000);
+  }catch(e){
+    if(!balanceQrIsCurrent(snapshot)||intent!==BALANCE_QRPH_INTENT) return;
+    if(locallyExpired){
+      $('balanceQrStatus').textContent='Could not verify the expired QR.';
+      $('balanceQrRef').textContent='Check your connection, then retry for a fresh code.';
+      $('balanceQrRetry').classList.remove('hidden');
+    } else {
+      $('balanceQrStatus').textContent='Connection interrupted — payment checking will retry.';
+      queueBalanceQrPoll(intent,snapshot,15000);
+    }
+  }finally{
+    clearTimeout(timeout); if(_balanceQrAbort===controller) _balanceQrAbort=null;
+  }
+}
+
+function downloadBalanceQr(){
+  let href=BALANCE_QR_IMAGE, revoke=null, ext='png';
+  if(!href){ const svg=$('balanceQrImg').querySelector('svg'); if(svg){ revoke=URL.createObjectURL(new Blob([svg.outerHTML],{type:'image/svg+xml'})); href=revoke; ext='svg'; } }
+  if(!href){ toast('QR image is not ready yet.'); return; }
+  const a=document.createElement('a'); a.href=href; a.download='kingslink-balance-payment-qr.'+ext; document.body.appendChild(a); a.click(); a.remove();
+  if(revoke) setTimeout(()=>URL.revokeObjectURL(revoke),1000);
+}
+
+function chooseAdvancePayment(){
+  if(!CLIENT) return;
+  _paymentMode='advance'; stopBalanceQr(true);
+  $('card-pay').classList.add('hidden'); $('card-status').classList.add('hidden');
+  $('advanceChoice').classList.add('hidden'); $('advanceControls').classList.remove('hidden');
+  $('balanceModeBtn').classList.toggle('hidden',!(TOTAL_DUE>0.005));
+  loadAdvancePreview(); $('card-advance').scrollIntoView({behavior:'smooth'});
+}
+
+function chooseBalancePayment(){
+  if(!CLIENT||!(TOTAL_DUE>0.005)) return;
+  resetAdvanceState(); _paymentMode='balance';
+  $('advanceControls').classList.add('hidden'); $('advanceChoice').classList.remove('hidden');
+  $('card-pay').classList.remove('hidden'); $('card-status').classList.remove('hidden');
+  setStatus('waiting'); prepareBalanceQr(); $('card-pay').scrollIntoView({behavior:'smooth'});
+}
+
+async function loadAdvancePreview(){
+  if(!CLIENT||_paymentMode!=='advance') return;
+  const seq=++_advQrSeq;
+  const err=$('advErr'); err.style.display='none'; ADVANCE=null; ADVANCE_QRPH_INTENT=null; ADVANCE_QR_IMAGE=null; ADVANCE_QR_EXPIRES_AT=0; ADVANCE_QR_REUSED=false;
+  clearInterval(_qrTimer);
+  $('advQrStatus').textContent='Preparing your automatic QR…';
+  $('advQrImg').replaceChildren(Object.assign(document.createElement('span'),{className:'small',textContent:'Calculating payment…'}));
+  $('advQrRef').textContent='Reference: —';
+  $('advQrExpiry').textContent='⏱ QR is valid for 30 minutes';
+  $('advBtn').dataset.mode=''; $('advBtn').disabled=true; $('advBtn').textContent='Preparing automatic QR…';
+  $('advQrBox').setAttribute('aria-busy','true');
+  try{
+    const r=await fetch('/api/portal/public/advance-preview?q='+encodeURIComponent(qid())+'&months='+encodeURIComponent($('advMonths').value));
+    const d=await r.json().catch(()=>({}));
+    if(seq!==_advQrSeq||_paymentMode!=='advance') return;
+    if(!r.ok){
+      if(/monthly plan|Free-service|Inactive|due day/i.test(d.error||'')){
+        if(TOTAL_DUE>0.005){ toast(d.error||'Advance payment is unavailable.'); chooseBalancePayment(); }
+        else $('card-advance').classList.add('hidden');
+        return;
+      }
+      throw new Error(d.error||'Advance payment is unavailable.');
+    }
+    ADVANCE=d;
+    $('advOpen').textContent=peso(d.outstanding_total);
+    $('advFuture').textContent=peso(d.advance_total);
+    $('advRate').textContent=peso(d.monthly_rate);
+    $('advNext').textContent=fmtDate(d.final_next_due_date);
+    $('advTotal').textContent=peso(d.total_amount);
+    $('card-advance').classList.remove('hidden');
+    await prepareAdvanceQr(seq);
+  }catch(e){
+    if(seq!==_advQrSeq||_paymentMode!=='advance') return;
+    $('advQrBox').setAttribute('aria-busy','false'); err.textContent=e.message; err.style.display='block';
+    $('advBtn').disabled=false; $('advBtn').dataset.mode='checkout'; $('advBtn').textContent='Open Secure Checkout Instead';
+  }
+}
+
+function setAdvanceQrImage(d){
+  const box=$('advQrImg'); box.replaceChildren();
+  if(d.qr_image){
+    appendQrImage(box,d.qr_image,'Scan this QR Ph code to pay');
+    ADVANCE_QR_IMAGE=d.qr_image;
+    return true;
+  }
+  if(d.qr_raw){ renderQRInto('advQrImg',d.qr_raw); return !!box.querySelector('svg'); }
+  box.appendChild(Object.assign(document.createElement('span'),{className:'small',textContent:'QR image unavailable'}));
+  return false;
+}
+
+function appendQrImage(box,src,alt){
+  box.replaceChildren();
+  const img=document.createElement('img'); img.alt=alt; img.src=src; box.appendChild(img);
+}
+
+function updateAdvanceQrExpiry(){
+  const el=$('advQrExpiry');
+  if(!Number.isFinite(ADVANCE_QR_EXPIRES_AT)||ADVANCE_QR_EXPIRES_AT<=0){ el.textContent='⏱ QR is valid for up to 30 minutes'; return; }
+  const left=ADVANCE_QR_EXPIRES_AT-Date.now();
+  if(left<=0){ el.textContent='⏱ QR expiry is being verified…'; return; }
+  const mins=Math.max(1,Math.ceil(left/60000));
+  const at=new Date(ADVANCE_QR_EXPIRES_AT).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  el.textContent=`⏱ Expires at ${at} · ${mins} min left${ADVANCE_QR_REUSED?' · safely reused':''}`;
+}
+
+async function prepareAdvanceQr(seq=_advQrSeq){
+  if(!CLIENT||!ADVANCE||_paymentMode!=='advance'||seq!==_advQrSeq) return;
+  const btn=$('advBtn');
+  $('advQrBox').setAttribute('aria-busy','true');
+  $('advQrStatus').textContent='Generating QR automatically…';
+  $('advQrImg').replaceChildren(Object.assign(document.createElement('span'),{className:'small',textContent:'Generating secure QR…'}));
+  btn.disabled=true; btn.dataset.mode=''; btn.textContent='Preparing automatic QR…';
+  try{
+    const r=await fetch('/api/portal/public/advance-qrph',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      account:qid(), months:Number($('advMonths').value), expected_total:ADVANCE.total_amount
+    })});
+    const d=await r.json();
+    if(seq!==_advQrSeq||_paymentMode!=='advance') return;
+    if(!r.ok) throw new Error(d.error||'Could not generate QR Ph code.');
+    if(!setAdvanceQrImage(d)) throw new Error('Payment gateway returned no QR image.');
+    ADVANCE_QRPH_INTENT=d.intent_id||null;
+    ADVANCE_QR_EXPIRES_AT=Date.parse(d.expires_at||'');
+    ADVANCE_QR_REUSED=!!d.reused;
+    $('advQrStatus').textContent='Scan this QR to pay '+peso(d.amount);
+    $('advQrRef').textContent='Reference: '+(d.reference||d.intent_id||'—');
+    $('advQrBox').setAttribute('aria-busy','false'); updateAdvanceQrExpiry();
+    btn.disabled=false; btn.dataset.mode='download'; btn.textContent='⬇ Save QR to Phone';
+    if(ADVANCE_QRPH_INTENT) pollAdvanceQr(ADVANCE_QRPH_INTENT,seq);
+  }catch(e){
+    if(seq!==_advQrSeq||_paymentMode!=='advance') return;
+    $('advQrBox').setAttribute('aria-busy','false');
+    $('advQrStatus').textContent='Automatic QR is temporarily unavailable';
+    $('advQrImg').replaceChildren(Object.assign(document.createElement('span'),{className:'small',textContent:'Use the secure checkout option below.'}));
+    $('advQrRef').textContent=e.message;
+    btn.disabled=false; btn.dataset.mode='checkout'; btn.textContent='Open Secure Checkout Instead';
+  }
+}
+
+function downloadAdvanceQr(){
+  let href=ADVANCE_QR_IMAGE, revoke=null, ext='png';
+  if(!href){
+    const svg=$('advQrImg').querySelector('svg');
+    if(svg){ revoke=URL.createObjectURL(new Blob([svg.outerHTML],{type:'image/svg+xml'})); href=revoke; ext='svg'; }
+  }
+  if(!href){ toast('QR image is not ready yet.'); return; }
+  const a=document.createElement('a'); a.href=href; a.download='kingslink-advance-payment-qr.'+ext; document.body.appendChild(a); a.click(); a.remove();
+  if(revoke) setTimeout(()=>URL.revokeObjectURL(revoke),1000);
+}
+
+function pollAdvanceQr(intent,seq){
+  clearInterval(_qrTimer); let n=0;
+  _qrTimer=setInterval(async()=>{
+    if(_paymentMode!=='advance'||seq!==_advQrSeq||intent!==ADVANCE_QRPH_INTENT){ clearInterval(_qrTimer); return; }
+    updateAdvanceQrExpiry();
+    n++;
+    try{
+      const r=await fetch('/api/portal/public/qrph-status?intent='+encodeURIComponent(intent));
+      const d=await r.json();
+      if(d&&d.needs_review){
+        clearInterval(_qrTimer); $('advQrStatus').textContent='Payment received — allocation is under review';
+        $('advQrExpiry').textContent='✓ PayMongo confirmed the payment. Support has been notified.';
+        $('advBtn').disabled=true; $('advBtn').textContent='Payment Received ✓';
+        toast('Payment received. We are reviewing the account allocation.'); return;
+      }
+      if(d&&d.paid){
+        clearInterval(_qrTimer); $('advQrStatus').textContent='Payment confirmed — thank you!';
+        $('advBtn').disabled=true; $('advBtn').textContent='Payment Confirmed ✓';
+        toast('Advance payment received — thank you!'); await checkStatus(false); return;
+      }
+      if(d&&d.expired){
+        clearInterval(_qrTimer); $('advQrStatus').textContent='QR expired — generating a fresh code…';
+        ADVANCE_QRPH_INTENT=null; ADVANCE_QR_IMAGE=null; ADVANCE_QR_EXPIRES_AT=0; ADVANCE_QR_REUSED=false; prepareAdvanceQr(seq); return;
+      }
+    }catch(_){}
+    if(n>=180){ clearInterval(_qrTimer); }
+  },10000);
+}
+
+async function payAdvance(){
+  if(!CLIENT||_paymentMode!=='advance') return;
+  if(!ADVANCE){ await loadAdvancePreview(); if(!ADVANCE) return; }
+  if($('advBtn').dataset.mode==='download'){ downloadAdvanceQr(); return; }
+  const err=$('advErr'); err.style.display='none';
+  $('advBtn').disabled=true; $('advBtn').textContent='Opening secure checkout…';
+  try{
+    const r=await fetch('/api/portal/public/advance-paylink',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      account:qid(), months:Number($('advMonths').value), expected_total:ADVANCE.total_amount
+    })});
+    const d=await r.json();
+    if(!r.ok){ if(r.status===409) await loadAdvancePreview(); throw new Error(d.error||'Could not start advance payment.'); }
+    if(!d.checkout_url) throw new Error('Payment gateway returned no checkout page.');
+    window.location.href=d.checkout_url;
+  }catch(e){ err.textContent=e.message; err.style.display='block'; $('advBtn').disabled=false; $('advBtn').dataset.mode='checkout'; $('advBtn').textContent='Open Secure Checkout Instead'; }
+}
+
+function scrollPayments(){
+  const normal=$('card-pay'), advance=$('card-advance');
+  const target=!normal.classList.contains('hidden')?normal:advance;
+  if(target&&!target.classList.contains('hidden')) target.scrollIntoView({behavior:'smooth'});
+  else toast('Check your account first.');
+}
+
+function renderQRInto(id,url){
+  const box=$(id); if(!box) return;
+  try{
+    if(typeof qrcode!=='function') throw new Error('no lib');
+    const qr=qrcode(0,'M'); qr.addData(url); qr.make();
+    box.innerHTML=qr.createSvgTag({cellSize:4,margin:0,scalable:true});
+  }catch(e){ box.innerHTML='<span class="small">Tap “Pay Now” to open<br>your secure QR Ph checkout</span>'; }
+}
+
+async function payOnline(){
+  const err=$('payErr'); err.style.display='none';
+  if(!CLIENT||_paymentMode!=='balance'||!(TOTAL_DUE>0.005)){ err.textContent='No unpaid balance to pay.'; err.style.display='block'; return; }
+  stopBalanceQr(true);
+  const snapshot={seq:_balanceQrSeq,account:qid(),amount:+TOTAL_DUE.toFixed(2)};
+  const controller=new AbortController(); _balanceQrAbort=controller;
+  const timeout=setTimeout(()=>controller.abort(),15000); let navigating=false;
+  $('balanceQrStatus').textContent='Opening secure checkout…'; balanceQrPlaceholder('Switching safely from QR to checkout…');
+  $('balanceQrBox').setAttribute('aria-busy','true');
+  $('payBtn').disabled=true; $('payBtn').textContent='Opening secure checkout…';
+  try{
+    const r=await fetch('/api/portal/public/balance-paylink',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
+      body:JSON.stringify({account:snapshot.account,expected_total:snapshot.amount})});
+    const d=await r.json().catch(()=>({}));
+    if(_paymentMode!=='balance'||snapshot.account!==qid()||snapshot.seq!==_balanceQrSeq) return;
+    if(r.status===409){ await checkStatus(false); throw new Error(d.error||'The balance changed. Review the refreshed amount and try again.'); }
+    if(!r.ok||!d.checkout_url) throw new Error(d.error||'Online payment unavailable right now. Please upload your receipt instead.');
+    navigating=true; window.location.href=d.checkout_url;
+  }catch(e){
+    if(_paymentMode==='balance'&&snapshot.account===qid()&&snapshot.seq===_balanceQrSeq){
+      err.textContent=e.name==='AbortError'?'Secure checkout took too long. Check your connection and retry.':(e.message||'Could not start payment. Please try again.');
+      err.style.display='block'; $('balanceQrStatus').textContent='Secure checkout did not open.';
+      balanceQrPlaceholder('Retry the automatic QR or checkout.'); $('balanceQrRetry').classList.remove('hidden');
+    }
+  }finally{
+    clearTimeout(timeout); if(_balanceQrAbort===controller) _balanceQrAbort=null;
+    if(!navigating&&_paymentMode==='balance'&&snapshot.account===qid()&&snapshot.seq===_balanceQrSeq){
+      $('balanceQrBox').setAttribute('aria-busy','false'); $('payBtn').disabled=false; $('payBtn').textContent='Open Secure Checkout Instead';
+    }
+  }
+}
+function toggleUpload(force){
+  const f=$('uploadForm'); const show = force===true ? true : f.classList.contains('hidden');
+  f.classList.toggle('hidden', !show);
+  if(show){ $('card-pay').scrollIntoView({behavior:'smooth'}); }
+}
+function previewImg(){
+  const f=$('pImg').files[0]; if(!f) return;
+  if(f.size>6*1024*1024){ IMG=null; $('pPreview').removeAttribute('src'); $('pPreview').style.display='none'; toast('Image too large (max 6MB).'); $('pImg').value=''; return; }
+  const rd=new FileReader(); rd.onload=e=>{ IMG=e.target.result; const p=$('pPreview'); p.src=IMG; p.style.display='block'; }; rd.readAsDataURL(f);
+}
+async function uploadProof(){
+  const err=$('proofErr'), ok=$('proofOk'); err.style.display='none'; ok.style.display='none';
+  const amount=parseFloat($('pAmt').value);
+  if(!amount||amount<=0){ err.textContent='Enter the amount you paid.'; err.style.display='block'; return; }
+  if(!IMG){ err.textContent='Attach a photo/screenshot of your payment.'; err.style.display='block'; return; }
+  $('proofBtn').disabled=true; $('proofBtn').textContent='Submitting…';
+  try{
+    // The screen defaults to the account's aggregate balance. Let the server
+    // allocate an aggregate proof oldest-first instead of attaching the full
+    // amount to one invoice and accidentally creating an invoice overpayment.
+    const body={account:qid(), invoice_id:null, amount, method:$('pMethod').value, reference:$('pRef').value.trim(), image:IMG};
+    const r=await fetch('/api/portal/public/proof',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json();
+    if(!r.ok){ err.textContent=d.error||'Upload failed.'; err.style.display='block'; $('proofBtn').disabled=false; $('proofBtn').textContent='Submit Proof of Payment'; return; }
+    ok.textContent=d.message||'Submitted! Your payment is being verified.'; ok.style.display='block';
+    $('proofBtn').textContent='Submitted ✓';
+    setStatus('review'); autoPoll();
+  }catch(e){ err.textContent='Network error. Please try again.'; err.style.display='block'; $('proofBtn').disabled=false; $('proofBtn').textContent='Submit Proof of Payment'; }
+}
+
+// Show the payment details / receipt once the balance is cleared.
+function showReceipt(d, shouldScroll=true){
+  const pays=(d && d.payments)||[];
+  const p=pays[0]||{};
+  $('rc-name').textContent = (CLIENT&&CLIENT.name)||'—';
+  $('rc-acct').textContent = (CLIENT&&(CLIENT.account_no||CLIENT.account))||'—';
+  if(p.amount!=null){
+    $('rc-amount').textContent = peso(p.amount);
+    $('rc-method').textContent = String(p.method||'—').toUpperCase();
+    $('rc-ref').textContent = p.reference||'—';
+    $('rc-date').textContent = (p.date||'').slice(0,16)||'—';
+    $('rc-msg').textContent = 'Payment received — thank you! Your internet is active.';
+  } else {
+    $('rc-amount').textContent='—'; $('rc-method').textContent='—'; $('rc-ref').textContent='—'; $('rc-date').textContent='—';
+    $('rc-msg').textContent = 'No outstanding balance — your service is active.';
+  }
+  $('rc-history').innerHTML = pays.length ? ('<h2 style="margin:6px 0">Recent Payments</h2>' + pays.slice(0,5).map(x=>
+    `<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)"><div><div style="font-weight:700;color:var(--green2)">${peso(x.amount)}</div><div class="small">${esc((x.date||'').slice(0,16))} · ${esc(x.method||'')}${x.reference?' · '+esc(x.reference):''}</div></div><span style="font-size:11px;font-weight:700;color:#15803d;align-self:center">received</span></div>`).join('')) : '';
+  if(d&&d.latest_advance&&d.latest_advance.final_next_due_date){
+    $('rc-history').innerHTML += `<div class="statusbox st-ok" style="margin-top:10px">✓ <span>Advance payment recorded. Next bill: <b>${esc(fmtDate(d.latest_advance.final_next_due_date))}</b></span></div>`;
+  }
+  $('card-pay').classList.add('hidden');
+  $('card-status').classList.add('hidden');
+  $('card-receipt').classList.remove('hidden');
+  if(shouldScroll) $('card-receipt').scrollIntoView({behavior:'smooth'});
+}
+
+// Status stepper: 'waiting' | 'review' | 'restored'
+function setStatus(state){
+  const box=$('statusBox'); const steps=[...document.querySelectorAll('#stepper .sp')];
+  steps.forEach(s=>s.classList.remove('active','done'));
+  const activate=(doneUpto,activeIdx)=>{ steps.forEach((s,i)=>{ if(i<doneUpto) s.classList.add('done'); else if(i===activeIdx) s.classList.add('active'); }); };
+  if(state==='restored'){
+    box.className='statusbox st-ok'; box.innerHTML='✅ <span>Payment confirmed — your internet is restored. Try browsing now.</span>';
+    steps.forEach(s=>s.classList.add('done'));
+  } else if(state==='settled'){
+    box.className='statusbox st-ok'; box.innerHTML='✅ <span>No outstanding balance — your service is active.</span>';
+    steps.forEach(s=>s.classList.add('done'));
+  } else if(state==='review'){
+    box.className='statusbox st-review'; box.innerHTML='🔎 <span>Payment under review — we’re verifying your receipt.</span>';
+    activate(2,2);
+  } else {
+    box.className='statusbox st-wait'; box.innerHTML='⏳ <span>Waiting for payment — no payment received yet.</span>';
+    activate(0,0);
+  }
+}
+
+async function checkStatus(manual){
+  if(!CLIENT){ if(manual) toast('Find your account first.'); return; }
+  const account=qid(), seq=++_statusSeq;
+  try{
+    const r=await fetch('/api/portal/public/status?q='+encodeURIComponent(account));
+    const d=await r.json().catch(()=>({}));
+    if(seq!==_statusSeq||account!==qid()) return;
+    if(r.ok){
+      const previousTotal=TOTAL_DUE;
+      INVOICES=d.invoices||[];
+      TOTAL_DUE=Number(d.total_due)||0;
+      $('d-amount').textContent=peso(TOTAL_DUE); $('p-amount').textContent=peso(TOTAL_DUE); $('pAmt').value=TOTAL_DUE?TOTAL_DUE.toFixed(2):'';
+      if(d.restored){ stopBalanceQr(false); showReceipt(d); if(manual) toast('Payment confirmed — thank you!'); }
+      else if($('statusBox').classList.contains('st-review')){ if(manual) toast('Still under review — please wait a moment.'); }
+      else {
+        setStatus('waiting');
+        if(_paymentMode==='balance'&&Math.abs(previousTotal-TOTAL_DUE)>0.005) prepareBalanceQr();
+        if(manual) toast('No payment received yet. If you just paid, wait a moment and check again.');
+      }
+    }
+  }catch(_){ if(manual) toast('Network error, please try again.'); }
+}
+function autoPoll(){
+  clearTimeout(_pollTimer); let n=0;
+  const tick=async()=>{ n++; await checkStatus(false); if(n<8&&CLIENT) _pollTimer=setTimeout(tick,10000); };
+  _pollTimer=setTimeout(tick,10000);
+}
+// When the client returns to the portal (after paying in GCash/Maya or on the
+// PayMongo page), immediately re-check so the ✅ confirmation shows right away.
+function _recheckOnReturn(){
+  if(CLIENT&&!document.getElementById('card-receipt').classList.contains('hidden')) return;
+  if(CLIENT){
+    checkStatus(false); autoPoll();
+    if(_paymentMode==='balance'&&BALANCE_QRPH_INTENT&&BALANCE_QR_SNAPSHOT&&!_balanceQrAbort){
+      clearTimeout(_balanceQrTimer); pollBalanceQr(BALANCE_QRPH_INTENT,BALANCE_QR_SNAPSHOT);
+    }
+  }
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') _recheckOnReturn(); });
+window.addEventListener('focus', _recheckOnReturn);
+window.addEventListener('pageshow', _recheckOnReturn);
+
+// Home → back to the account-check step (fresh start).
+function goHome(){
+  clearTimeout(_pollTimer); _lookupSeq++; _statusSeq++; stopBalanceQr(true); resetAdvanceState(); resetProofState();
+  CLIENT=null; INVOICES=[]; TOTAL_DUE=0; _paymentMode='balance';
+  ['card-details','card-pay','card-advance','card-status','card-receipt','card-actions'].forEach(id=>$(id).classList.add('hidden'));
+  $('foundLine').classList.add('hidden');
+  $('q').value=''; $('findErr').style.display='none'; $('findBtn').disabled=false; $('findBtn').textContent='Check Account';
+  window.scrollTo({top:0,behavior:'smooth'});
+  setTimeout(()=>{ try{ $('q').focus(); }catch(_){} }, 300);
+}
+// Contact Support → create a support ticket for this account.
+async function contactSupport(){
+  if(!CLIENT){ toast('Please check your account first, then contact support.'); goHome(); return; }
+  const message = prompt('Describe your concern and our team will get back to you:');
+  if(message===null) return;
+  if(!String(message).trim()){ toast('Please enter a message.'); return; }
+  try{
+    const r=await fetch('/api/portal/public/support-ticket',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ account:qid(), subject:'Support request — '+(CLIENT.name||''), message:String(message).trim() })});
+    const d=await r.json();
+    if(!r.ok) throw new Error(d.error||'Failed to create ticket');
+    toast('✅ Ticket #'+d.id+' created — our team will get back to you.');
+  }catch(e){ toast('Could not create ticket: '+e.message); }
+}
+function paymentGuide(){
+  location.href='/how-to-pay';
+}
+</script>
+<script src="/pwa-install.js" data-scope="/pay"></script>
+</body>
+</html>

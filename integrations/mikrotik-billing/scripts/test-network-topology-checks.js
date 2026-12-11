@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {inspect,ipKey}=require('../public/network-topology-checks');
+const nodes=[{id:'a',type:'router',label:'Core',ip:'10.0.0.1/24'},{id:'b',type:'switch',label:'Switch',ip:'10.0.0.1'},{id:'c',type:'onu',label:'ONU'},{id:'r',type:'rack',label:'Rack'},{id:'n',type:'note',label:'Note'}];
+const edges=[{id:'e1',source:'a',target:'b'},{id:'e2',source:'b',target:'a'}];
+const original=JSON.stringify({nodes,edges});
+assert.deepEqual(inspect(nodes,edges).map(i=>i.kind),['duplicate-ip','parallel-links','unconnected']);
+assert.deepEqual(inspect(nodes,edges)[2].ids,['c']);
+assert.equal(JSON.stringify({nodes,edges}),original);
+assert.equal(ipKey('2001:db8::1/64'),ipKey('2001:0db8:0:0:0:0:0:1'));
+assert.equal(ipKey('999.1.1.1'),'');assert.equal(ipKey('Core router'),'');
+assert.deepEqual(inspect([],[]),[]);
+assert(inspect(nodes,[{id:'bad',source:'a',target:'missing'}]).some(i=>i.kind==='missing-endpoint'));
+console.log('PASS: duplicate IP normalization, IPv6, parallel links, disconnected-device exclusions, missing endpoints and non-mutating checks');

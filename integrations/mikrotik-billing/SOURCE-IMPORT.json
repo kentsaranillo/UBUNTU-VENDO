@@ -1,0 +1,917 @@
+{
+  "project": "mikrotik-billing",
+  "source_repository": "https://github.com/kentsaranillo/billing-v1.git",
+  "source_commit": "b009369f9a32213cf4e9654d95a80122b60f1cf4",
+  "includes_local_source_changes": true,
+  "imported_at": "2026-12-11T23:25:30.937Z",
+  "excluded": [
+    "live database and WAL/SHM",
+    "config and secrets",
+    ".env",
+    "uploads",
+    "backups",
+    "logs",
+    "output",
+    "tmp",
+    "Runtime public data; licensed static geography and device references are retained",
+    "node_modules",
+    "dist",
+    "OS launchers and recovered configuration"
+  ],
+  "files": [
+    {
+      "path": "package.json",
+      "bytes": 924,
+      "sha256": "1a146c5cf04e7be5160efb0ab9a3f675d1f6ceeda9e2c5d5557777ebfd9bf7bc"
+    },
+    {
+      "path": "package-lock.json",
+      "bytes": 44310,
+      "sha256": "a35ada2de20b5c6d8ca3f44a6cf18c5d5de6efef0e550d0603e9b441a7b1bf64"
+    },
+    {
+      "path": "server.js",
+      "bytes": 81395,
+      "sha256": "e6aa411b8a70fef0d6c8c2bffcac04361976627ec6ddd40072139874f0cde17f"
+    },
+    {
+      "path": "README.md",
+      "bytes": 4492,
+      "sha256": "c076fca09e69c86d848f358200267f65ae14262a5f6f5d91ea0283ebc9513d4f"
+    },
+    {
+      "path": "AGENTS.md",
+      "bytes": 17969,
+      "sha256": "2079dce7106e1fc575fe8f0cb955a42920dbc4d2f7b966e10b9a40b4368cfff4"
+    },
+    {
+      "path": "CLAUDE.md",
+      "bytes": 19461,
+      "sha256": "45203f0b0886e7cd7f22e09a019c16cebaf98fabcfa652d0e8a4f595b699c4ce"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 590,
+      "sha256": "83faaebe32c4de0193a4b8868a52ab39a142306c9e7f5ea3f9084e8ebe2627c0"
+    },
+    {
+      "path": "lib/access.js",
+      "bytes": 7466,
+      "sha256": "e256ce1b16568a93f12e6f539bdd9634e90679327d6557658651e52da4fb5713"
+    },
+    {
+      "path": "lib/areas.js",
+      "bytes": 6679,
+      "sha256": "a72c954fb9a602b1333b24fc85337b581fc511f59d312b9c17b27ef362e0989c"
+    },
+    {
+      "path": "lib/auth.js",
+      "bytes": 14937,
+      "sha256": "d9d520371da7b09255e2cd25b1ecfe7d81c268929dd116dba156c67572609505"
+    },
+    {
+      "path": "lib/backup-safety.js",
+      "bytes": 4832,
+      "sha256": "af530a326e6ca0dc29fdb1e5593171114f3e210e9f85f82ce6f9c7c2ac105b3d"
+    },
+    {
+      "path": "lib/chat.js",
+      "bytes": 12761,
+      "sha256": "82e3c97d9bf9702c4d77bcd328bec8f7fb5414fb5a9be4ca04472dfd1127f8f9"
+    },
+    {
+      "path": "lib/client-activation.js",
+      "bytes": 5148,
+      "sha256": "93edf539043ed20719adc2d59cb3b8b7af66c3f5590d247d424e4b67982968c7"
+    },
+    {
+      "path": "lib/company.js",
+      "bytes": 3433,
+      "sha256": "14c9f01b92c19559231b9758e14ed1e157ebf52b2f36db354b1b3759c0e5af6c"
+    },
+    {
+      "path": "lib/custchat.js",
+      "bytes": 6807,
+      "sha256": "3be55dd443725463d4029c8e9fc20026c38d5e4b23ebf3634163aa91066c951b"
+    },
+    {
+      "path": "lib/dates.js",
+      "bytes": 927,
+      "sha256": "b7542c9022f4a868922e4fa0ec54eb8a7728675562cb644b3665d2febf3688b4"
+    },
+    {
+      "path": "lib/env.js",
+      "bytes": 1042,
+      "sha256": "43414644ad0dd8669e1eebceecd030b3340771b137decf882ae666214b251e83"
+    },
+    {
+      "path": "lib/ftth-planner.js",
+      "bytes": 9646,
+      "sha256": "bc551ebcb91a604b0341437ea44b4b56d9cf808a50a176fefb7de4888f4906a4"
+    },
+    {
+      "path": "lib/gps-tracking.js",
+      "bytes": 15148,
+      "sha256": "d8c481d4d2d72c1f9918ad0eb3458a29b4efda34e337d1856a49376daaaf0a1a"
+    },
+    {
+      "path": "lib/imagestore.js",
+      "bytes": 5166,
+      "sha256": "7b7d59c3cff7c73dd150b80709d20eb54225f1e375f3a081cca2772ccbd461b3"
+    },
+    {
+      "path": "lib/improve-detectors.js",
+      "bytes": 31218,
+      "sha256": "6b07b30ae758ead7bd966619204fd82b01c2c7ca153f97994dd736f6f621126d"
+    },
+    {
+      "path": "lib/improve-engine.js",
+      "bytes": 40299,
+      "sha256": "d3f6b2c47afb0ac9846ec98f27d504f7584294743c0b2060c91a2e83795680d9"
+    },
+    {
+      "path": "lib/inventory-valuation.js",
+      "bytes": 3986,
+      "sha256": "13d1294adadb39224dea0fce46ad985042621edb6823a9140a6d06cff15e11ae"
+    },
+    {
+      "path": "lib/leave-policy.js",
+      "bytes": 3039,
+      "sha256": "5f587b56bbb3009a622f0936c726b5c1a0984d4a24987f0e1ebc12a771cd41ec"
+    },
+    {
+      "path": "lib/libreqos.js",
+      "bytes": 8314,
+      "sha256": "6d2b4f4db78db2b7d4de16f700af925db44250107dfab6ca9fbc0e66c330f4ea"
+    },
+    {
+      "path": "lib/live-events.js",
+      "bytes": 807,
+      "sha256": "e08f34191b390796ec5cef7fb57ba192ba6147be2bb9411fc84814f1a07489a7"
+    },
+    {
+      "path": "lib/logger.js",
+      "bytes": 1307,
+      "sha256": "85353b8ebe72fe370e2beb5e264d413a891e8badae122f1cd5a2e51ff28b112c"
+    },
+    {
+      "path": "lib/olt-config.js",
+      "bytes": 5504,
+      "sha256": "0cde0dd4925e5f9548d302dfabd0e629624df6b8f971f1263b43e4df8a935cb4"
+    },
+    {
+      "path": "lib/olt-discovery.js",
+      "bytes": 7734,
+      "sha256": "2a88d2ad23edccc2710ccdea501c215b25c95c116ce4fbff328509f5fcb51a5b"
+    },
+    {
+      "path": "lib/olt-snmp.js",
+      "bytes": 5443,
+      "sha256": "cf12b478c97a7ae44634fb349419f63d3c9daa0e66d0366193415f944e508e6d"
+    },
+    {
+      "path": "lib/onu-identity.js",
+      "bytes": 1024,
+      "sha256": "5a0b347925eee27ab35efa5cc850b2e14f49ff45db0881c1e946d9bc710de42c"
+    },
+    {
+      "path": "lib/ops-health.js",
+      "bytes": 1731,
+      "sha256": "782be9b236f3b902d11acb4d2d356e61b5f38b08fe33a15144fad1f94b0919b3"
+    },
+    {
+      "path": "lib/paylink.js",
+      "bytes": 2266,
+      "sha256": "c66b0369571488b5e53bb8fb73ec8fbcb744b25a77cd24011e88241afd8f90e9"
+    },
+    {
+      "path": "lib/payments.js",
+      "bytes": 45546,
+      "sha256": "466537e66fce063d11367af05b1128898e2e7a23b4e172402216149500dc0d74"
+    },
+    {
+      "path": "lib/pending-restore.js",
+      "bytes": 1048,
+      "sha256": "3385b04e5e39051ebd141941552407c7f86a9fb085653c751527db9e17d1f14a"
+    },
+    {
+      "path": "lib/portalid.js",
+      "bytes": 2034,
+      "sha256": "8a6ab2213ef9168796abcc7b49bb97760863bfa2b7bef689ca4c5e28f519e974"
+    },
+    {
+      "path": "lib/ratelimit.js",
+      "bytes": 1430,
+      "sha256": "d1b12e7811d59af3654dedf43ec7de2952201fd5527f6c5469f6d5f1ac163e46"
+    },
+    {
+      "path": "lib/routeros.js",
+      "bytes": 15522,
+      "sha256": "a832b949c6f3d935a58d3f3d134adb59db00b41593e53e378b5e591d05aa9f14"
+    },
+    {
+      "path": "lib/scheduler.js",
+      "bytes": 11327,
+      "sha256": "34fb50560810ee63061c09eeaee70a6c2adf4d4f986d1e6edb0963b63cae3ddd"
+    },
+    {
+      "path": "lib/secretbox.js",
+      "bytes": 3386,
+      "sha256": "3867bff1d75e62e647dde181ea15da6c51fcf8861a8afd54c3e36a8ddc536f28"
+    },
+    {
+      "path": "lib/session-cookie.js",
+      "bytes": 1332,
+      "sha256": "503fca62bc1b32d5d79ae06bd8f188c679867b63a118d48e15b830d35a1d77f8"
+    },
+    {
+      "path": "lib/settings.js",
+      "bytes": 6979,
+      "sha256": "811ca8bfb2072f1e59d047b0e7058bcd23e248312144c0e7e8354cf29a6344e6"
+    },
+    {
+      "path": "lib/sms.js",
+      "bytes": 57208,
+      "sha256": "77572945a3da4c509510b3cc264ee2344c9e4a2be8a06f2f475b065a45924952"
+    },
+    {
+      "path": "lib/support-ops.js",
+      "bytes": 33949,
+      "sha256": "228b4fe4044437b8ccab55ea65cc49974c1f01990377a392a9f210b312a4e845"
+    },
+    {
+      "path": "lib/watchdog.js",
+      "bytes": 11418,
+      "sha256": "4d0bc15946909a758386327261f900643d80d990e1bfa57303e76730d7c71381"
+    },
+    {
+      "path": "lib/webpush.js",
+      "bytes": 7259,
+      "sha256": "a8faf93e77dae9d37142a0aa5ea69c69e0bcce9bbbbf99c531e5ea64a83d401e"
+    },
+    {
+      "path": "lib/zkteco.js",
+      "bytes": 16146,
+      "sha256": "2cfed7754c9a2af38561bf3d074b42956ba29f6c485c0bd2e116818a3eacb2ed"
+    },
+    {
+      "path": "routes/access.js",
+      "bytes": 3269,
+      "sha256": "d594f2bea6dc0676b76877be1f2c99d0549ba74022d8ff4b0dd04b2af72725de"
+    },
+    {
+      "path": "routes/accounting.js",
+      "bytes": 98058,
+      "sha256": "299cc221768b160f7e0e740bd4aab86fdf996dd48aaf29803151a85288f8cc04"
+    },
+    {
+      "path": "routes/admin-panel.js",
+      "bytes": 26002,
+      "sha256": "f15da6d4860f21c4b4bd7ad07f5347ed05fa23f2a6b3c0a7fbc2c21f6a337373"
+    },
+    {
+      "path": "routes/adms.js",
+      "bytes": 25422,
+      "sha256": "49bcb00870307e2a93df19a0db58748cc021a638c079a990c38c20c393513597"
+    },
+    {
+      "path": "routes/analytics.js",
+      "bytes": 25734,
+      "sha256": "b57574e6546c940da5a6092af4f99498ea63c90dc61182fbc5f470391b8171af"
+    },
+    {
+      "path": "routes/assets.js",
+      "bytes": 10705,
+      "sha256": "bc63fbbaa038c7f200489e2f03136c9dbc95d91a85d222e6f3f4449be85b22e8"
+    },
+    {
+      "path": "routes/chat.js",
+      "bytes": 5677,
+      "sha256": "34d7186da869b8e7fdd625c3cee98e3ba384fa9a7969d91f0d702d6e3269accb"
+    },
+    {
+      "path": "routes/clients.js",
+      "bytes": 62642,
+      "sha256": "50cd296b6ab91cfe6dac2c8bfcee41e771965ec3b99f70f6066dd665e151cb21"
+    },
+    {
+      "path": "routes/collection-portal.js",
+      "bytes": 30851,
+      "sha256": "0564ce332e6004e49bb657c5f4856b38c2c31e2372c1d8e023b18ed493977a05"
+    },
+    {
+      "path": "routes/collections.js",
+      "bytes": 10077,
+      "sha256": "ba9175e0d7569c26efcfa7fcf2c6c850bfa051569c2840fd240cba447fb83ead"
+    },
+    {
+      "path": "routes/commissions.js",
+      "bytes": 27356,
+      "sha256": "b67cdfaae95cc705f4f53230286b28888aaf97b297bc82ea76af027866e00ffe"
+    },
+    {
+      "path": "routes/construction.js",
+      "bytes": 13848,
+      "sha256": "f654a40b61bea2d1e8dc74351b4d3b8d03522065844b5e24bf343e27f6c7d81e"
+    },
+    {
+      "path": "routes/custchat.js",
+      "bytes": 26937,
+      "sha256": "a5489b5fa54ea5191ec2af765b3b0c3c6bbf4553efa125d88648c3c22761fdd8"
+    },
+    {
+      "path": "routes/customer-assets.js",
+      "bytes": 8649,
+      "sha256": "bdc5cb4b9a057ba4ba89126fbe177e5fdb672db91961baabed3d2bc5359ad1a6"
+    },
+    {
+      "path": "routes/customer-portal.js",
+      "bytes": 26706,
+      "sha256": "b10161ff6cbd6c968e7f6e191072701f22e42201ab748a0be84e0ba56faa471c"
+    },
+    {
+      "path": "routes/deploy.js",
+      "bytes": 23201,
+      "sha256": "1b79956bf40fb7274ff35e64587930bd461eb46200098b04edca5897d6281093"
+    },
+    {
+      "path": "routes/employee-portal.js",
+      "bytes": 123611,
+      "sha256": "67df5c61ee043f3f8669a01942dae8d780c7e54a8054e03cfec86c2e9ec2ca82"
+    },
+    {
+      "path": "routes/fiber.js",
+      "bytes": 23060,
+      "sha256": "e80bee7aed56422020d4c86de2bd772a6e4b91e9fe56eb430999f8fb59702cde"
+    },
+    {
+      "path": "routes/gateway.js",
+      "bytes": 17867,
+      "sha256": "a0ba6b731e5756a73225e4278f3a7d720adb266f0630ff356f44672a73073362"
+    },
+    {
+      "path": "routes/improve.js",
+      "bytes": 24576,
+      "sha256": "8491f4e2573fc95c783fcdc7d873aa3fe2169a834157ffb428cc833d197fdd3b"
+    },
+    {
+      "path": "routes/inventory-hub.js",
+      "bytes": 7767,
+      "sha256": "a4a275dd16eedc898e82a6156a4293cc6695ab0c7f4e7ca15ca97100d3bbee1a"
+    },
+    {
+      "path": "routes/inventory-reports.js",
+      "bytes": 43166,
+      "sha256": "04201f8742b8db201d7e1d0976fd47240f23ffb0fad65c7d45be5f3b60275156"
+    },
+    {
+      "path": "routes/inventory.js",
+      "bytes": 120878,
+      "sha256": "c756e69a75d9ed7d8738efad460b8b7788aaa55a500c63ca66ba504fec3ec40b"
+    },
+    {
+      "path": "routes/invoices.js",
+      "bytes": 24485,
+      "sha256": "4f59764ccbcd4ecabdb0ebb976848a999fd4f4b29227444f973d53020d7f3fef"
+    },
+    {
+      "path": "routes/mikrotik.js",
+      "bytes": 29674,
+      "sha256": "3caf2a0c522573d0e0ed5c3519f692c96092223d68bc949bfd0707190dda80f0"
+    },
+    {
+      "path": "routes/monitoring.js",
+      "bytes": 121112,
+      "sha256": "4eddc2cb9d45c19c72efaa5fd9466f0a26fb569e9a94ea07c5b910580f114f3c"
+    },
+    {
+      "path": "routes/network.js",
+      "bytes": 47829,
+      "sha256": "d1cb779e1ad2133c1076191a6f94f64bea21902c17669cc944cc452f2c85bc00"
+    },
+    {
+      "path": "routes/olt.js",
+      "bytes": 22545,
+      "sha256": "146c032f22193f87b458c8027959eba3cc198d540fb4ea0dea8944382a478d7a"
+    },
+    {
+      "path": "routes/osp.js",
+      "bytes": 18963,
+      "sha256": "2e93d0233e03023f33eba9a2e272e1d955aa2f710bdcb1e2161bb58b974310b0"
+    },
+    {
+      "path": "routes/partner-portal.js",
+      "bytes": 12955,
+      "sha256": "60ffec068769f3c5d51a7eb9d43a5bb17dd9c232c7de1a85d1ffd00cda975ee2"
+    },
+    {
+      "path": "routes/partners.js",
+      "bytes": 38785,
+      "sha256": "f27da9703e1186fc8185c0b11b97cf576a55c60d966811ea7bbeca4cbd7e7faf"
+    },
+    {
+      "path": "routes/paymongo.js",
+      "bytes": 47472,
+      "sha256": "5722f821b31350e283051d838c03f78e0b21ee5a8c8ae51e36d10c2591bf86d7"
+    },
+    {
+      "path": "routes/payroll.js",
+      "bytes": 228792,
+      "sha256": "ffb595310c634ac1e5490fd7f542f64891ba8ec1619b07e9cd8957e5a374a83b"
+    },
+    {
+      "path": "routes/ph-compliance.js",
+      "bytes": 10133,
+      "sha256": "08ece414b6467aeb1901aef855a4f12af5512deeb58170e5b4f8e62a134584de"
+    },
+    {
+      "path": "routes/plans.js",
+      "bytes": 11872,
+      "sha256": "c55cd728a8885cdaf2eb1561cb8558b6fab019bee54bc786074241edd7b95fee"
+    },
+    {
+      "path": "routes/portal-pay.js",
+      "bytes": 48579,
+      "sha256": "d593a06f159f613c6f7950203fa746788e35e501d264ccb412a91bf504877e48"
+    },
+    {
+      "path": "routes/pos.js",
+      "bytes": 19127,
+      "sha256": "576cf567f5d51a6ba18b91331affa20b85a33d31ad2a1d5961ee9e6ae16671f7"
+    },
+    {
+      "path": "routes/procurement.js",
+      "bytes": 19930,
+      "sha256": "029f26a5e48112832c60401b06a7756eda3bd4802ca12b020646141c60553fcf"
+    },
+    {
+      "path": "routes/projects.js",
+      "bytes": 17616,
+      "sha256": "03362cc61b637774cbfec0aa6977e0be90fa08bc05aef1c93f4f94197965a2f6"
+    },
+    {
+      "path": "routes/repairs.js",
+      "bytes": 10701,
+      "sha256": "c5e447e1508989dca987294439319a20885ddd65f0960c0fe9e381fa5f4e8b51"
+    },
+    {
+      "path": "routes/settings.js",
+      "bytes": 1290,
+      "sha256": "e68308e46872ccca8614363c706041def64383ed04bb08bd9d7aaae5ad719a81"
+    },
+    {
+      "path": "routes/setup.js",
+      "bytes": 5433,
+      "sha256": "bfd4f13d68d8ce5e7e99781a70eb0eaf3788ee58558e4a35b19bafd61ce52dc0"
+    },
+    {
+      "path": "routes/sms.js",
+      "bytes": 38860,
+      "sha256": "d773a77ae6f4c91f48071512eb5362934bbf3b25fd4a6cad2cb31c8e0a5653c9"
+    },
+    {
+      "path": "routes/support-ops.js",
+      "bytes": 42521,
+      "sha256": "28d2a5dba554c433dd6d69a6da9ffa3accb0b367fef5dcc970ee65991bef9bdf"
+    },
+    {
+      "path": "routes/tickets.js",
+      "bytes": 176045,
+      "sha256": "498afc46be6877def8c057223d8137e7b4a99f567cda4f24bd52724e0d7dbe38"
+    },
+    {
+      "path": "routes/topology.js",
+      "bytes": 6736,
+      "sha256": "49af84cce85454d7d9fcfdb03206ac7a5f0a40115251b2d365f2567f7b4822a2"
+    },
+    {
+      "path": "routes/users.js",
+      "bytes": 4731,
+      "sha256": "74e17521ef99182f9e6d4aad3f047c984951ab497fafb2757a9a1b1c8e1ade59"
+    },
+    {
+      "path": "routes/vendo.js",
+      "bytes": 153281,
+      "sha256": "e8d67fe18ae8284bea8b5285605613c095cfd5982a954f925879591cdac23542"
+    },
+    {
+      "path": "routes/warehouses.js",
+      "bytes": 13078,
+      "sha256": "fe6019670ce1874524ff8b200020690392b9dcfdf204594189e4b357a3fdd3f3"
+    },
+    {
+      "path": "db/database.js",
+      "bytes": 47214,
+      "sha256": "0ea3f64fae94cc0cd1894559bee5065ecc55f9c1b67dfeda8b530d71d45e190c"
+    },
+    {
+      "path": "public/404.html",
+      "bytes": 1485,
+      "sha256": "132d59852058e660b7cd5f48f30def8f0ec29d6bb4f4fc12b95e47feb639a4ef"
+    },
+    {
+      "path": "public/admin-integrations.js",
+      "bytes": 2072,
+      "sha256": "03685b8c8db04774dd97160c878452686cc24a2e7bda9d8e27482fc1723ff472"
+    },
+    {
+      "path": "public/admin-panel.html",
+      "bytes": 25256,
+      "sha256": "f587c78b4688614f11ed0e2724166a043853db9c71ae6f9f52614838c655914f"
+    },
+    {
+      "path": "public/app-icon-192.png",
+      "bytes": 2338,
+      "sha256": "af7a88ecafa685b89b9202713ff646f41676d55343880e10fb9924b0f97cd408"
+    },
+    {
+      "path": "public/app-icon-512.png",
+      "bytes": 9393,
+      "sha256": "b2a26047a1f2efaa11777cd55f77d5b9f62ba3aa3a448ae1bca25dbdf9ed5d40"
+    },
+    {
+      "path": "public/app-icon.svg",
+      "bytes": 870,
+      "sha256": "d039e2a7e225a7bb528aea6d5eb37de3434b2fe0dc27112599e2dc28745648b5"
+    },
+    {
+      "path": "public/collect.html",
+      "bytes": 28207,
+      "sha256": "ce793957e62c9a29085a25b4da043b55e9878c44b9ee340075099b080dc244ce"
+    },
+    {
+      "path": "public/customer.html",
+      "bytes": 31020,
+      "sha256": "8c44bd35e82c062b3788db92f9a8c97677efa1990c64e84d2f5aba257ed7dc1e"
+    },
+    {
+      "path": "public/employee.html",
+      "bytes": 328883,
+      "sha256": "aa34744bc54b980e384987e80b87e63d9c138b58e62a85eccdeee8fed16e6b7f"
+    },
+    {
+      "path": "public/fiber-login.html",
+      "bytes": 9161,
+      "sha256": "38f22943c461f43f18b1e03a64e32b4518d74c9e38d93736845e5af9550d881b"
+    },
+    {
+      "path": "public/fiber-offline.js",
+      "bytes": 6126,
+      "sha256": "e1ebccfe2c21b642ac27bdd7cdf46a2763fc479e1ac8ead335eb5a25fae28f8d"
+    },
+    {
+      "path": "public/field-photo.js",
+      "bytes": 8443,
+      "sha256": "4ba9dfea20c698e97df52e97ba968b0b145a71b1533cb04f697d46840b9cbfc3"
+    },
+    {
+      "path": "public/home.html",
+      "bytes": 26582,
+      "sha256": "bc5f4494853ab481db3dfd8f770aeafab9426adbe8057f992bac1c40a0f878ff"
+    },
+    {
+      "path": "public/how-to-pay.html",
+      "bytes": 6030,
+      "sha256": "8446b763f6181561b2f7983557a1bc56555f15d10f31022991bf2137921bb1c8"
+    },
+    {
+      "path": "public/index.html",
+      "bytes": 2617820,
+      "sha256": "a7696af817c30674f3d49ae760d99fe3e2920b56488742b93ef0d5460e23af08"
+    },
+    {
+      "path": "public/kingslink-logo.png",
+      "bytes": 262675,
+      "sha256": "a9e3b97f1df6eb5dcbf2703273e62b7ae3d94958c7a52b95e1f728d1fa26d7cc"
+    },
+    {
+      "path": "public/manifest-customer.webmanifest",
+      "bytes": 415,
+      "sha256": "1717eb8a623a5f77d748d61204bfdb8738a0d238e3a9d11eac38427419dae6b3"
+    },
+    {
+      "path": "public/manifest-fiber.webmanifest",
+      "bytes": 721,
+      "sha256": "856bbc715faf313945631b75119c56e2be900a136d3676203c37e0a77fd65a38"
+    },
+    {
+      "path": "public/manifest-partner.webmanifest",
+      "bytes": 399,
+      "sha256": "6973e805437b47fc0f0abec3bf503424947ab574d00087b3dbaa9922c1b21590"
+    },
+    {
+      "path": "public/manifest-pay.webmanifest",
+      "bytes": 384,
+      "sha256": "3fdec658eb9dda35f7b777dd0f89219125f46e0688826f4021dd12d1031720c2"
+    },
+    {
+      "path": "public/manifest.webmanifest",
+      "bytes": 415,
+      "sha256": "7d6df5c9ad4ccc59db5495ca7ae8a8818ca93902f8a4148d0e2e4f0dd6e38496"
+    },
+    {
+      "path": "public/network-device-defaults.js",
+      "bytes": 27847,
+      "sha256": "1b61fd5efcd35a183ac08208de9b4d2d8588bfd6821f4c1ab73fcf7dd6b6da03"
+    },
+    {
+      "path": "public/network-maker.css",
+      "bytes": 8450,
+      "sha256": "83d03912eeeef15a2adb13c03856372d4f15a06211ffea4572f03354c9429042"
+    },
+    {
+      "path": "public/network-maker.js",
+      "bytes": 33905,
+      "sha256": "8c8b0b40661543134e7c4cdd02ae925ed800ec34b1ab65757296804f118844bc"
+    },
+    {
+      "path": "public/network-rack-editor.css",
+      "bytes": 2534,
+      "sha256": "89c194a3df7098eef8e3de0046890acb98eea22d4a694366d9b87ac310a3a467"
+    },
+    {
+      "path": "public/network-rack-editor.js",
+      "bytes": 10535,
+      "sha256": "100b6a359282f793810306460d858dbc18795e6bce7c8fa90ac2aa858ad3cf80"
+    },
+    {
+      "path": "public/network-rack-rules.js",
+      "bytes": 1515,
+      "sha256": "e60fe77858914402e47b82134e7f6bae3671408a1f80b46e7ffc90f23a9a2202"
+    },
+    {
+      "path": "public/network-topology-checks.js",
+      "bytes": 2060,
+      "sha256": "568b4ed4293d393eb3f6fe4f21399f4bb5a294c06db0e3813a518606c28bff44"
+    },
+    {
+      "path": "public/olt-manager.css",
+      "bytes": 4395,
+      "sha256": "13435083199d63a0702fae840f6c5d9434966215f856f3b4a1d05486c772996e"
+    },
+    {
+      "path": "public/olt-manager.js",
+      "bytes": 25127,
+      "sha256": "cf7c33b76ec535fafc93d2dd5de67cf8b49fcde37afe78fe6e1d17c3994ab325"
+    },
+    {
+      "path": "public/partner.html",
+      "bytes": 14696,
+      "sha256": "31e4467af3b2c17b8b98f6340134daf94ee150a98086f9dfa88e2c3bb1d29908"
+    },
+    {
+      "path": "public/pay.html",
+      "bytes": 59273,
+      "sha256": "99d32b2a4e34a10366d993827af1e82c3afe2cff5ae5b2f24150af6a94a4ede4"
+    },
+    {
+      "path": "public/pole-geography.js",
+      "bytes": 1774,
+      "sha256": "68caa1ffc9ae343a074bfbe550764100ab9360ef9e0a239d0c6bb73c14669489"
+    },
+    {
+      "path": "public/pole-map-report.js",
+      "bytes": 14993,
+      "sha256": "6d5a2495ff46f4af7957c680d0e690766a509a071a5837de8d126f8ae7df86e2"
+    },
+    {
+      "path": "public/pole-studio.css",
+      "bytes": 11774,
+      "sha256": "66a901a0e5b0d4fd83d4168772f4ddde9bd8428c496af6387e2cb6da439f2670"
+    },
+    {
+      "path": "public/pole-studio.js",
+      "bytes": 6069,
+      "sha256": "bc8cf75379cd7297977b1edde7c4d9c85d582ffb3b028e3fbcf7d7b8d34413c8"
+    },
+    {
+      "path": "public/pole-workspace.css",
+      "bytes": 5323,
+      "sha256": "094d056962093814fbee3893b127d9a2078e74900f1fe6ab085c2310556a33eb"
+    },
+    {
+      "path": "public/pole-workspace.js",
+      "bytes": 26529,
+      "sha256": "26668fe2eec889a7b31de0e107f91b4fd18e4fd53961494f5da301081ba69bf1"
+    },
+    {
+      "path": "public/product.html",
+      "bytes": 27061,
+      "sha256": "6f49341f276a8d64fe525c10ffacaeab82556f4c3955d4b7144be761a450db72"
+    },
+    {
+      "path": "public/pwa-install.js",
+      "bytes": 4542,
+      "sha256": "09c157474d5e1e6e548c90cc66958375f11efd6bfbb2d60cf38533ea609c3a02"
+    },
+    {
+      "path": "public/qrcode.min.js",
+      "bytes": 20434,
+      "sha256": "703bc0e763c7e13d06987c71085b90ba116b5552d6daa9b6ecd52a00fe233a56"
+    },
+    {
+      "path": "public/schematic-studio.css",
+      "bytes": 16662,
+      "sha256": "d72fff952aae82a6753f7bd5918df4759cbb834ccf153d30b77a452559a9a7c1"
+    },
+    {
+      "path": "public/schematic-studio.js",
+      "bytes": 9019,
+      "sha256": "7c95e43f139d4c4d2634150a3318554ed6c712df2baf8098f0e77affcde5c830"
+    },
+    {
+      "path": "public/setup.html",
+      "bytes": 15576,
+      "sha256": "076777848f15d22093539518420860b14940398fd4e2acd74a9d3abf8181eef3"
+    },
+    {
+      "path": "public/sw.js",
+      "bytes": 17646,
+      "sha256": "3964e69fb019c5eb49d8cedb210622fcbdc1745d9dc150be2f7d0b5e6ef42d22"
+    },
+    {
+      "path": "public/theme.css",
+      "bytes": 10824,
+      "sha256": "4ab49cd3fd15b13ee598dd91a46580a9c649d49f862b4f9eb6dbf7a37c7912ce"
+    },
+    {
+      "path": "scripts/build-installer.js",
+      "bytes": 6563,
+      "sha256": "039e3add26333400ac70cfa2aab405443d1f6892d998f9f1f4caa7484174a68e"
+    },
+    {
+      "path": "scripts/build-release.js",
+      "bytes": 4948,
+      "sha256": "cfa1c34a6b1d78f4aabbcc257f0bed6bb55551a13c23a38ce19adfe23c559da4"
+    },
+    {
+      "path": "scripts/init-db.js",
+      "bytes": 2721,
+      "sha256": "0c62b8e77ae5666bbaa5e9afbfa9d737884bdc74f7376461d702426f5fa77588"
+    },
+    {
+      "path": "scripts/test-api.js",
+      "bytes": 416451,
+      "sha256": "27f45e5996763027ad55a754ba4cf5d398a71f33e7e8be3ea6117448209ee421"
+    },
+    {
+      "path": "scripts/test-listener-failure.js",
+      "bytes": 1601,
+      "sha256": "a8f00a40abfebb11e6f4a1fcde23e1da7fc331d266462c0f7f0e74f4d49a18a6"
+    },
+    {
+      "path": "scripts/test-network-maker.js",
+      "bytes": 1577,
+      "sha256": "664fd74be32f227e19bf0e128499a4b0fc37941579a9847463c1508877a31844"
+    },
+    {
+      "path": "scripts/test-network-racks.js",
+      "bytes": 934,
+      "sha256": "4f55515de2322e3685325d019ef51e87fd2adc57710232b2c9c50af0ef66bf64"
+    },
+    {
+      "path": "scripts/test-network-topology-checks.js",
+      "bytes": 1112,
+      "sha256": "2cf041dd91499860c800337aa920473b3eb9dc8a23fed2bfe16221d332a09e5d"
+    },
+    {
+      "path": "scripts/test-olt-config.js",
+      "bytes": 2387,
+      "sha256": "d83dc7f4e630bd464b653afb999f07ca3b957c1786316db6001a9c3a5c38d837"
+    },
+    {
+      "path": "scripts/test-olt-discovery.js",
+      "bytes": 2850,
+      "sha256": "6204e0ad23329bb6cb153c089d69351ac1048733ac9884c9c8cc2a6788ca9a3c"
+    },
+    {
+      "path": "scripts/test-olt-snmp.js",
+      "bytes": 2912,
+      "sha256": "ffe94de8bed5a5b9b156c7bbedeaed67495150f4e7784cdba7e564747988832a"
+    },
+    {
+      "path": "scripts/test-olt.js",
+      "bytes": 12727,
+      "sha256": "7d85ed835cbde8ce4123eefcc4f65718f3c3438eedc7f63ff78a8933ebfe7a0a"
+    },
+    {
+      "path": "scripts/test-pole-geography.js",
+      "bytes": 1391,
+      "sha256": "47dfc925d5970dd6168554f26c34bebfa372c99fc8b66b251662542ebf3fa45b"
+    },
+    {
+      "path": "public/data/pole-barangays.geojson",
+      "bytes": 1643052,
+      "sha256": "6761d42ce27e96e3b50b754c2fc7a11e44ca3ddb76d7254f0418d2caa458f189",
+      "purpose": "Static geography or device reference; not customer records"
+    },
+    {
+      "path": "public/data/pole-barangays-LICENSE.txt",
+      "bytes": 1067,
+      "sha256": "7bca66447821ccfa0420dab40653def7da5ea7aae295c8a6da858d2cbe31fabe",
+      "purpose": "Static geography or device reference; not customer records"
+    },
+    {
+      "path": "public/data/network-device-library.json",
+      "bytes": 11349924,
+      "sha256": "45e63073c3ec9110b02e33d878d8e4bb3e5ce157d53fbdd60d51e3fd99554890",
+      "purpose": "Static geography or device reference; not customer records"
+    },
+    {
+      "path": "public/data/network-device-library-source.txt",
+      "bytes": 425,
+      "sha256": "d17b634e7619cc012e83deb5ac8b835c73d22b322432bf5374f15333d8fa14ff",
+      "purpose": "Static geography or device reference; not customer records"
+    },
+    {
+      "path": "mobile/employee-android/app/build.gradle",
+      "bytes": 756,
+      "sha256": "44ee476523a62bf30b554906b295ec51aff0636d2e77833e149c635c35f0afa4"
+    },
+    {
+      "path": "mobile/employee-android/app/src/main/AndroidManifest.xml",
+      "bytes": 1655,
+      "sha256": "a9f2e571e6d21a17531e6513078af80aed41bce6585b4b70ea8fa5f7ea8cea23"
+    },
+    {
+      "path": "mobile/employee-android/app/src/main/java/uk/kingslink/employee/BootReceiver.java",
+      "bytes": 702,
+      "sha256": "73615fd24a557ca40f585359744b53d1ffd1485dd3c969a40402e67fd99d709b"
+    },
+    {
+      "path": "mobile/employee-android/app/src/main/java/uk/kingslink/employee/GpsQueueDb.java",
+      "bytes": 1719,
+      "sha256": "374c08f9638ac4562f2d414338afe9edccd6146b72eb16c12d31a87c74ef0511"
+    },
+    {
+      "path": "mobile/employee-android/app/src/main/java/uk/kingslink/employee/MainActivity.java",
+      "bytes": 5779,
+      "sha256": "bd8319d3dd89f4167e3d1590abc233ba96684926f28b699d9d9f15f81f881a91"
+    },
+    {
+      "path": "mobile/employee-android/app/src/main/java/uk/kingslink/employee/TrackingService.java",
+      "bytes": 7811,
+      "sha256": "368d297ddf45d9b2856277e3f6bd662e42b32756598b9a3479ef4a1e51853086"
+    },
+    {
+      "path": "mobile/employee-android/app/src/main/res/values/styles.xml",
+      "bytes": 415,
+      "sha256": "5edf251466301959979c7037481b4f1aa4247211db209bba75cfe40735171f9b"
+    },
+    {
+      "path": "mobile/employee-android/build.gradle",
+      "bytes": 73,
+      "sha256": "c3c0cf04da0fc239f391c774554d97d890018ab6e37e87cc62f6070d0c8c9909"
+    },
+    {
+      "path": "mobile/employee-android/README.md",
+      "bytes": 907,
+      "sha256": "924f0707fc2e4c300b3d5c5ac6ec9d4a4220c72b0dd2b5b6a9bd57ad1ea2b456"
+    },
+    {
+      "path": "mobile/employee-android/settings.gradle",
+      "bytes": 278,
+      "sha256": "24d9ce37b0d36302b224a3fca1ae2b96ddccb88bc81a37ee6c29820cc158f4de"
+    },
+    {
+      "path": "public/vendor/bootstrap-icons.min.css",
+      "bytes": 85875,
+      "sha256": "e8c36e8eb75b57467b4bddbb3f350c5ce98c2f090a76c743ed7225ff0f3d1cc4"
+    },
+    {
+      "path": "public/vendor/bootstrap.bundle.min.js",
+      "bytes": 80663,
+      "sha256": "82f64f62bb03c1bc1824b0f9c9e05f70dba33e146818e63cdf5c306c8cf3dedd"
+    },
+    {
+      "path": "public/vendor/bootstrap.min.css",
+      "bytes": 232948,
+      "sha256": "3017df4a76db5f01c2b99b603d88b03106df13bcfe18e67b7c13c2341d3a67df"
+    },
+    {
+      "path": "public/vendor/fonts/bootstrap-icons.woff",
+      "bytes": 176200,
+      "sha256": "4d4572ef314e1b734cdd6485f913b0396d81bedf4d216a47cfde0cdf32a9316e"
+    },
+    {
+      "path": "public/vendor/fonts/bootstrap-icons.woff2",
+      "bytes": 130608,
+      "sha256": "bacd70afda7da1deac2bbd49b5717a4dd133bcd59c379525d705b8492f678e95"
+    },
+    {
+      "path": "public/vendor/fonts/inter-latin.woff2",
+      "bytes": 48256,
+      "sha256": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62"
+    },
+    {
+      "path": "public/vendor/inter.css",
+      "bytes": 973,
+      "sha256": "91f03f1589983b353e4379b5ea29a300344fb71760794ab2960d0a574eee189c"
+    },
+    {
+      "path": "public/vendor/JsBarcode.all.min.js",
+      "bytes": 60817,
+      "sha256": "52e032534c3f98976ad95cb8c20baf80ed0cc83d42590602a8cf1db16e2e22ed"
+    }
+  ]
+}

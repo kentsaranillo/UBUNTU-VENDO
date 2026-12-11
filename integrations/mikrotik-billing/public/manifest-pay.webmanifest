@@ -1,0 +1,14 @@
+{
+  "name": "Payment Portal",
+  "short_name": "Pay",
+  "description": "Settle your internet bill online.",
+  "start_url": "/pay",
+  "scope": "/pay",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef4f0",
+  "theme_color": "#0aa05a",
+  "icons": [
+    { "src": "/app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

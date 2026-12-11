@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My Account — Customer Portal</title>
+<link rel="manifest" href="/manifest-customer.webmanifest">
+<meta name="theme-color" content="#0aa05a">
+<link rel="apple-touch-icon" href="/app-icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.1/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+  :root{--g:#0aa05a;--g2:#12c46a;--gd:#064e3b;--ink:#0d1f17;--mut:#7c8b83;--bg:#eef4f0;--card:#fff;--line:#e6efe9;
+    --red:#e11d48;--amber:#e07b1a;--r:22px;--sh:0 8px 24px rgba(10,110,60,.07);--shg:0 14px 32px rgba(10,160,90,.30)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Plus Jakarta Sans',system-ui,-apple-system,Arial,sans-serif;color:var(--ink);background:var(--bg);
+    min-height:100vh;-webkit-font-smoothing:antialiased}
+  .hidden{display:none!important}
+  .small{font-size:12.5px;color:var(--mut)}
+  input,select,textarea{width:100%;padding:13px 14px;border:1px solid #dbe6df;border-radius:14px;font-size:16px;
+    font-family:inherit;background:#f7faf8;color:var(--ink);margin-bottom:12px;transition:.15s}
+  input:focus,select,textarea:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 4px rgba(10,160,90,.13);background:#fff}
+  select:focus{outline:none}
+  label{font-size:12.5px;font-weight:700;color:var(--mut);display:block;margin-bottom:6px}
+  .btn{border:none;border-radius:15px;padding:14px 18px;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit}
+  .btn-primary{background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;width:100%;box-shadow:var(--shg)}
+  .btn-primary:active{transform:translateY(1px)}
+  .err{color:var(--red);font-size:13px;margin-bottom:10px;display:none}
+
+  /* Login */
+  .login-shell{max-width:420px;margin:0 auto;padding:9vh 20px}
+  .glass{background:var(--card);border-radius:26px;padding:30px;box-shadow:var(--sh);text-align:center}
+  .login-logo{width:74px;height:74px;border-radius:22px;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;font-size:32px;box-shadow:var(--shg);overflow:hidden}
+  .login-logo img{width:100%;height:100%;object-fit:cover}
+
+  /* App shell */
+  /* 108px clears the fixed .nav (bottom:16px + height:66px = 82px). The phone's gesture bar
+     is NOT part of that, so add it — without env() the bar lifts the nav onto the content. */
+  .app{max-width:600px;margin:0 auto;min-height:100vh;padding:0 16px calc(108px + env(safe-area-inset-bottom));position:relative}
+  .head{display:flex;align-items:center;gap:12px;padding:calc(16px + env(safe-area-inset-top)) 2px 16px}
+  .av{width:48px;height:48px;border-radius:16px;background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;flex:0 0 auto;box-shadow:var(--shg)}
+  .head .hi{font-size:12.5px;color:var(--mut);font-weight:600}
+  .head .nm{font-size:19px;font-weight:800;letter-spacing:-.4px}
+  .bell{margin-left:auto;width:46px;height:46px;border-radius:16px;background:var(--card);display:flex;align-items:center;
+    justify-content:center;color:var(--ink);font-size:19px;box-shadow:var(--sh);cursor:pointer}
+
+  /* Wallet balance card */
+  .wcard{border-radius:26px;padding:22px;color:#fff;margin-bottom:18px;position:relative;overflow:hidden;
+    background:linear-gradient(135deg,var(--gd),var(--g) 70%,var(--g2));box-shadow:var(--shg)}
+  .wcard::before{content:'';position:absolute;right:-30px;top:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.12)}
+  .wcard::after{content:'';position:absolute;right:24px;bottom:-60px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.07)}
+  .wcard .lbl{font-size:12px;font-weight:600;opacity:.9;text-transform:uppercase;letter-spacing:.6px;position:relative}
+  .wcard .bal{font-size:34px;font-weight:800;letter-spacing:-1px;margin:5px 0 2px;position:relative}
+  .wcard .meta{position:relative;display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12.5px}
+  .wcard .chip{background:rgba(255,255,255,.2);border-radius:99px;padding:5px 12px;font-weight:700;font-size:12px}
+
+  /* Quick actions */
+  .qa{display:flex;gap:12px;margin-bottom:24px}
+  .qi{flex:1;background:var(--card);border-radius:20px;padding:14px 6px;text-align:center;box-shadow:var(--sh);cursor:pointer}
+  .qi .ic{width:44px;height:44px;border-radius:15px;background:#e6f7ee;color:var(--g);display:flex;align-items:center;justify-content:center;margin:0 auto 8px;font-size:20px}
+  .qi.pri .ic{background:var(--g);color:#fff}
+  .qi .l{font-size:12px;font-weight:700}
+
+  .sec{font-size:17px;font-weight:800;margin:6px 2px 14px;letter-spacing:-.3px}
+  .card{background:var(--card);border-radius:22px;padding:20px;margin-bottom:16px;box-shadow:var(--sh)}
+  .card h2{font-size:16px;font-weight:800;margin-bottom:14px;letter-spacing:-.3px}
+
+  /* transaction / list rows */
+  .tx{display:flex;align-items:center;gap:13px;background:var(--card);border-radius:18px;padding:14px 15px;margin-bottom:11px;box-shadow:var(--sh)}
+  .tx .ti{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:19px;flex:0 0 auto}
+  .tx.inc .ti{background:#e6f7ee;color:var(--g)} .tx.due .ti{background:#fdf0e2;color:var(--amber)} .tx.urg .ti{background:#fdeaea;color:#dc2626}
+  .tx .tt{font-size:14.5px;font-weight:800}
+  .tx .ss{font-size:12px;color:var(--mut);margin-top:2px}
+  .tx .amt{margin-left:auto;font-weight:800;font-size:14.5px}
+  .tx .amt.g{color:var(--g)}
+  .tx .paybtn{margin-left:auto;background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;border:none;border-radius:12px;padding:9px 16px;font-weight:800;font-size:13px;cursor:pointer}
+  .tx .pill{margin-left:auto;font-size:10px;font-weight:800;padding:5px 11px;border-radius:99px}
+  .empty{text-align:center;color:var(--mut);font-size:13px;padding:26px 0}
+  .empty i{font-size:30px;display:block;margin-bottom:6px;color:#bcd3c6}
+
+  /* floating bottom nav */
+  .nav{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(568px,calc(100% - 32px));
+    background:var(--ink);border-radius:24px;height:66px;display:flex;justify-content:space-around;align-items:center;
+    padding:0 10px;box-shadow:0 18px 40px rgba(6,40,26,.4);z-index:40}
+  .ni{display:flex;flex-direction:column;align-items:center;gap:3px;color:#8fb3a3;font-size:10.5px;font-weight:700;
+    padding:7px 14px;border-radius:15px;cursor:pointer;position:relative}
+  .ni i{font-size:21px}
+  .ni.on{background:linear-gradient(135deg,var(--g),var(--g2));color:#fff}
+  .ni .nb{position:absolute;top:3px;right:9px;min-width:16px;height:16px;background:var(--red);color:#fff;border-radius:99px;font-size:10px;font-weight:800;display:none;align-items:center;justify-content:center;padding:0 4px}
+
+  .toast{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;
+    border-radius:14px;font-size:13.5px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90%;z-index:60}
+  .toast.show{opacity:1}
+</style>
+<link href="/theme.css?v=green1" rel="stylesheet">
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="view-login" class="login-shell">
+  <div class="glass">
+    <div class="login-logo" id="login-logo"><i class="bi bi-wifi"></i></div>
+    <h1 id="login-company" style="font-size:22px;font-weight:800">Customer Portal</h1>
+    <p class="small" style="margin:8px 0 20px">Sign in with your <b>account number</b> or the <b>mobile number</b> on your account</p>
+    <form onsubmit="return doLogin(event)" style="text-align:left">
+      <label>Account number or mobile number</label>
+      <input type="text" id="login-email" autocomplete="username" inputmode="text" placeholder="e.g. KL-7F3A9K2M or 09171234567" required autofocus>
+      <div class="err" id="login-err"></div>
+      <button class="btn btn-primary" id="login-btn">Sign In</button>
+    </form>
+    <p class="small" style="margin-top:18px">Just your <b>account number</b> or the <b>mobile number</b> on your account. Find your account number on your bill.</p>
+  </div>
+</div>
+
+<!-- PORTAL -->
+<div id="view-portal" class="hidden"><div class="app">
+  <div class="head">
+    <span id="brandLogo" class="av">📶</span>
+    <div><div class="hi">Welcome back</div><div class="nm" id="p-name">—</div></div>
+    <div class="bell" onclick="ctab('support')"><i class="bi bi-headset"></i></div>
+  </div>
+
+  <!-- HOME -->
+  <section id="tab-home">
+    <div class="wcard">
+      <div class="lbl">Outstanding balance</div>
+      <div class="bal" id="p-balance">₱0.00</div>
+      <div class="meta">
+        <span id="p-plan">Welcome back</span>
+        <span class="chip" id="p-statuspill">● Active</span>
+      </div>
+      <div class="meta" style="margin-top:6px;opacity:.9">
+        <span><i class="bi bi-calendar-event"></i> Next due: <b id="st-nextdue">—</b></span>
+        <span><b id="st-unpaid">0</b> unpaid</span>
+        <span id="p-conn" title="Your connection status"><i class="bi bi-wifi"></i> <b>checking…</b></span>
+      </div>
+    </div>
+    <div class="qa">
+      <div class="qi pri" onclick="ctab('bills')"><div class="ic"><i class="bi bi-lightning-charge"></i></div><div class="l">Pay now</div></div>
+      <div class="qi" onclick="ctab('bills')"><div class="ic"><i class="bi bi-receipt"></i></div><div class="l">Bills</div></div>
+      <div class="qi" onclick="ctab('support')"><div class="ic"><i class="bi bi-headset"></i></div><div class="l">Support</div></div>
+    </div>
+    <div class="sec">Recent payments</div>
+    <div id="p-payments"></div>
+  </section>
+
+  <!-- BILLS -->
+  <section id="tab-bills" class="hidden">
+    <div class="sec">Unpaid bills</div>
+    <div id="p-unpaid"></div>
+  </section>
+
+  <!-- SUPPORT -->
+  <section id="tab-support" class="hidden">
+    <div id="c-ann-wrap" class="hidden">
+      <div class="sec">Announcements</div>
+      <div id="c-announcements"></div>
+    </div>
+
+    <div class="sec">Chat with us</div>
+    <div class="card" style="padding:12px">
+      <div id="c-chat-body" style="max-height:46vh;min-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px 8px">
+        <div class="empty" id="c-chat-empty"><i class="bi bi-chat-dots"></i>Send us a message — we usually reply fast.</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:flex-end;margin-top:8px">
+        <textarea id="c-chat-input" rows="1" placeholder="Type a message…" style="flex:1;resize:none;min-height:44px" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat(this);}"></textarea>
+        <button class="btn btn-primary" style="width:auto;padding:11px 16px" onclick="sendChat()"><i class="bi bi-send"></i></button>
+      </div>
+    </div>
+
+    <div class="sec">Report a problem</div>
+    <div class="card">
+      <div id="ticket-msg" class="small" style="margin-bottom:8px"></div>
+      <label>What's the problem?</label>
+      <select id="tk-category">
+        <option value="no_connection">No internet connection</option>
+        <option value="slow">Slow connection</option>
+        <option value="intermittent">Intermittent / keeps dropping</option>
+        <option value="billing">Billing question</option>
+        <option value="relocation">Transfer / relocation</option>
+        <option value="other">Other</option>
+      </select>
+      <label>Details</label>
+      <textarea id="tk-desc" rows="2" placeholder="Describe what's happening (optional)"></textarea>
+      <button class="btn btn-primary" onclick="submitTicket(this)"><i class="bi bi-send"></i> Report a Problem</button>
+    </div>
+    <div class="sec">Your reports</div>
+    <div id="p-tickets"></div>
+  </section>
+
+  <!-- PROFILE -->
+  <section id="tab-profile" class="hidden">
+    <div class="wcard" style="text-align:center;padding-top:26px">
+      <div class="av" style="margin:0 auto 10px;width:64px;height:64px;border-radius:22px;font-size:22px;background:rgba(255,255,255,.22)"><i class="bi bi-person"></i></div>
+      <div style="font-size:19px;font-weight:800" id="pf-name">—</div>
+      <div class="lbl" style="margin-top:2px">Account <b id="st-acct">—</b></div>
+    </div>
+    <div class="card">
+      <h2>My Details</h2>
+      <div id="details-msg" class="small" style="margin-bottom:8px"></div>
+      <label>Mobile number</label>
+      <input type="tel" id="cd-contact" inputmode="numeric" placeholder="09xxxxxxxxx">
+      <label>Email</label>
+      <input type="email" id="cd-email" placeholder="you@email.com">
+      <label>Address</label>
+      <textarea id="cd-address" rows="2" placeholder="House no, street, barangay"></textarea>
+      <button class="btn btn-primary" onclick="saveDetails(this)">Save Details</button>
+      <div class="small" style="opacity:.7;margin-top:6px">If you change your mobile number, use the new number to log in next time.</div>
+    </div>
+    <div class="card">
+      <h2>Change Password</h2>
+      <label>Current password</label>
+      <input type="password" id="cp-cur" autocomplete="current-password">
+      <label>New password (min 6 characters)</label>
+      <input type="password" id="cp-new" autocomplete="new-password">
+      <button class="btn btn-primary" onclick="changePassword()">Update Password</button>
+    </div>
+    <button class="btn" onclick="doLogout()" style="width:100%;background:#fdeaea;color:var(--red)"><i class="bi bi-box-arrow-right"></i> Sign out</button>
+  </section>
+
+  <!-- bottom nav -->
+  <div class="nav">
+    <div class="ni on" data-tab="home" onclick="ctab('home')"><i class="bi bi-house-door"></i>Home</div>
+    <div class="ni" data-tab="bills" onclick="ctab('bills')"><i class="bi bi-receipt"></i>Bills<span class="nb" id="nav-bills-badge">0</span></div>
+    <div class="ni" data-tab="support" onclick="ctab('support')"><i class="bi bi-headset"></i>Support<span class="nb" id="nav-support-badge" style="display:none">0</span></div>
+    <div class="ni" data-tab="profile" onclick="ctab('profile')"><i class="bi bi-person"></i>Profile</div>
+  </div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const peso = v => '₱' + Number(v || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 });
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const shortDate = s => { const d=new Date(s); if(isNaN(d)) return s||'—'; return d.toLocaleDateString('en-PH',{month:'short',day:'numeric'}); };
+let _toastTimer;
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(_toastTimer); _toastTimer=setTimeout(()=>t.classList.remove('show'),3500); }
+
+function ctab(name){
+  ['home','bills','support','profile'].forEach(t=>$('tab-'+t).classList.toggle('hidden', t!==name));
+  document.querySelectorAll('.nav .ni').forEach(n=>n.classList.toggle('on', n.getAttribute('data-tab')===name));
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(name==='support') loadChat();
+}
+
+async function loadBranding(){
+  try{
+    const b = await (await fetch('/api/portal/public/branding')).json();
+    if(b && b.name && b.name.trim().toLowerCase()!=='your isp'){ $('login-company').textContent=b.name; document.title=b.name+' — Customer Portal'; }
+    if(b && b.logo){
+      $('login-logo').innerHTML=`<img src="${esc(b.logo)}" alt="">`;
+      $('brandLogo').innerHTML=`<img src="${esc(b.logo)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:16px">`;
+    }
+  }catch(_){}
+}
+
+async function api(path, method='GET', body=null){
+  const opts={ method, headers:{'Content-Type':'application/json'}, credentials:'same-origin' };
+  if(body) opts.body=JSON.stringify(body);
+  const r=await fetch('/api/customer'+path, opts);
+  const data=await r.json().catch(()=>({}));
+  if(r.status===401 && path!=='/login'){ show('login'); throw new Error('Please sign in'); }
+  if(!r.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+function show(view){ $('view-login').classList.toggle('hidden', view!=='login'); $('view-portal').classList.toggle('hidden', view!=='portal'); }
+
+async function doLogin(ev){
+  ev.preventDefault();
+  const btn=$('login-btn'), err=$('login-err'); btn.disabled=true; err.style.display='none';
+  try{ await api('/login','POST',{ username:$('login-email').value.trim() }); await loadPortal(); }
+  catch(e){ err.textContent=e.message; err.style.display='block'; }
+  finally{ btn.disabled=false; }
+  return false;
+}
+async function doLogout(){ try{ await api('/logout','POST'); }catch(_){} show('login'); }
+
+let _profile=null, _payments=[];
+// Self-service "am I online?" — reads last_online stamped by the Network Monitor.
+async function loadConnStatus(){
+  const el=$('p-conn'); if(!el) return;
+  let s; try{ s=await api('/status'); }catch(_){ el.style.display='none'; return; }
+  const ago=m=>m==null?'':(m<1?'just now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':Math.floor(m/1440)+'d ago');
+  const map={
+    online:   ['bi-wifi',           'Online',    '#bbf7d0'],
+    offline:  ['bi-wifi-off',       'Offline',   '#fecaca'],
+    suspended:['bi-pause-circle',   'Suspended', '#fed7aa'],
+    unknown:  ['bi-question-circle', 'Unknown',  '#e2e8f0'],
+  };
+  const [ic,label,col]=map[s.state]||map.unknown;
+  el.style.display='';
+  el.innerHTML=`<i class="bi ${ic}"></i> <b style="color:${col}">${label}</b>`+
+    (s.state==='offline'&&s.last_online?` <span style="opacity:.7">· seen ${ago(s.mins_ago)}</span>`:'');
+  el.title = s.state==='online' ? 'Your connection is up' :
+             s.state==='offline' ? ('Last seen online '+ago(s.mins_ago)+' — if this persists, contact support') :
+             s.state==='suspended' ? 'Service suspended — please settle your balance' : 'Status unavailable';
+}
+async function loadPortal(){
+  const profile=await api('/profile'); _profile=profile;
+  $('p-name').textContent=(profile.name||'My Account').split(' ')[0];
+  $('pf-name').textContent=profile.name||'My Account';
+  const [invData, payData]=await Promise.all([api('/invoices'), api('/payments')]);
+  const invoices=invData.invoices||[]; const payments=payData.payments||[]; _payments=payments;
+  const unpaid=invoices.filter(i=>i.status!=='paid');
+  const balance=unpaid.reduce((s,i)=>s+(i.amount||0),0);
+
+  $('p-balance').textContent=peso(balance);
+  const pl=profile.plan;
+  $('p-plan').textContent = pl ? `${pl.name} · ${pl.speed_down}/${pl.speed_up} Mbps` : (balance>0 ? 'Please settle soon' : 'All caught up 🎉');
+  if($('cd-contact')) $('cd-contact').value = profile.contact || '';
+  if($('cd-email')) $('cd-email').value = profile.email || '';
+  if($('cd-address')) $('cd-address').value = profile.address || '';
+
+  const dueDates=unpaid.map(i=>i.due_date).filter(Boolean).sort();
+  const overdue=dueDates[0] && new Date(dueDates[0]) < new Date(new Date().toDateString());
+  const pill=$('p-statuspill');
+  pill.textContent = balance<=0 ? '● Active' : (overdue ? '● Overdue' : '● Due soon');
+  pill.style.background = balance<=0 ? 'rgba(255,255,255,.22)' : (overdue ? 'rgba(244,63,94,.5)' : 'rgba(255,255,255,.22)');
+  $('st-unpaid').textContent=unpaid.length;
+  $('st-nextdue').textContent = dueDates[0] ? shortDate(dueDates[0]) : '—';
+  $('st-acct').textContent = profile.username || ('#'+profile.id);
+  const nb=$('nav-bills-badge'); if(nb){ nb.textContent=unpaid.length; nb.style.display=unpaid.length?'flex':'none'; }
+  loadConnStatus();
+
+  $('p-unpaid').innerHTML = unpaid.map(i=>`
+    <div class="tx due">
+      <div class="ti"><i class="bi bi-receipt"></i></div>
+      <div><div class="tt">${peso(i.amount)}</div><div class="ss">Due ${esc(i.due_date||'—')} · Bill #${i.id}</div></div>
+      <button class="paybtn" onclick="payInvoice(${i.id}, this)">Pay</button>
+    </div>`).join('') || `<div class="empty"><i class="bi bi-check2-circle"></i>No unpaid bills — you're all caught up!</div>`;
+
+  $('p-payments').innerHTML = payments.slice(0,8).map(p=>`
+    <div class="tx inc" onclick="printReceipt(${p.id})" style="cursor:pointer">
+      <div class="ti"><i class="bi bi-arrow-down-left"></i></div>
+      <div><div class="tt">Payment received</div><div class="ss">${shortDate(p.date)} · ${esc(p.method||'')} · tap for receipt</div></div>
+      <span class="amt g">+${peso(p.amount)}</span>
+    </div>`).join('') || `<div class="empty"><i class="bi bi-wallet2"></i>No payments yet</div>`;
+
+  show('portal');
+  loadTickets();
+  pollUnread();
+  if(_chatPoll) clearInterval(_chatPoll);
+  _chatPoll=setInterval(()=>{ if($('tab-support').classList.contains('hidden')) pollUnread(); else loadChat(); }, 12000);
+}
+
+const TK_STATUS={ new:['Received','#e07b1a','#fdf0e2'], assigned:['Assigned','#0aa05a','#e6f7ee'], ongoing:['In progress','#0aa05a','#e6f7ee'], completed:['Resolved','#0aa05a','#e6f7ee'], cancelled:['Cancelled','#94a3b8','#eef1f0'] };
+const TK_CAT={ no_connection:'No internet connection', slow:'Slow connection', intermittent:'Intermittent / drops', billing:'Billing question', relocation:'Transfer / relocation', other:'Support request' };
+const TK_ICON={ no_connection:'bi-wifi-off', slow:'bi-speedometer2', intermittent:'bi-reception-2', billing:'bi-receipt', relocation:'bi-truck', other:'bi-tools' };
+async function loadTickets(){
+  let d; try{ d=await api('/tickets'); }catch(_){ return; }
+  const list=d.tickets||[];
+  $('p-tickets').innerHTML = list.length
+    ? list.map(t=>{
+        const st=TK_STATUS[t.status]||[t.status,'#94a3b8','#eef1f0'];
+        const cls=t.status==='completed'?'inc':(t.priority==='urgent'?'urg':'due');
+        return `<div class="tx ${cls}"><div class="ti"><i class="bi ${TK_ICON[t.category]||'bi-tools'}"></i></div>
+          <div style="flex:1"><div class="tt">${esc(TK_CAT[t.category]||t.subject||'Report')}</div>
+          <div class="ss">${esc(t.ticket_no||('#'+t.id))} · ${shortDate(t.created_at)}${t.technician?' · '+esc(t.technician):''}</div>
+          ${t.resolution?`<div class="ss" style="margin-top:3px;color:#0a7a46"><i class="bi bi-check-circle"></i> ${esc(t.resolution)}</div>`:''}
+          ${t.status==='completed'?`<div style="display:flex;gap:6px;margin-top:7px"><button class="btn" style="width:auto;padding:5px 9px;font-size:11px" onclick="rateTicket(${t.id},${t.rating||0})"><i class="bi bi-star"></i> ${t.rating?esc(String(t.rating))+' / 5':'Rate service'}</button><button class="btn btn-outline" style="width:auto;padding:5px 9px;font-size:11px" onclick="reopenTicket(${t.id})"><i class="bi bi-arrow-counterclockwise"></i> Problem returned</button></div>`:''}</div>
+          <span class="pill" style="background:${st[2]};color:${st[1]}">${st[0]}</span></div>`;
+      }).join('')
+    : `<div class="empty"><i class="bi bi-clipboard-check"></i>No reports yet.</div>`;
+}
+async function rateTicket(id,current){
+  const raw=prompt('Rate our service from 1 to 5:',current||5); if(raw===null)return;
+  const rating=Number(raw); if(!Number.isInteger(rating)||rating<1||rating>5)return alert('Please enter a whole number from 1 to 5.');
+  const feedback=prompt('Optional comment — what went well or what should improve?',''); if(feedback===null)return;
+  try{ await api('/tickets/'+id+'/feedback','POST',{rating,feedback}); alert('Thank you for your feedback.'); loadTickets(); }
+  catch(e){ alert(e.message||'Could not save feedback'); }
+}
+async function reopenTicket(id){
+  const reason=prompt('Tell us what problem returned:'); if(reason===null)return;
+  if(reason.trim().length<3)return alert('Please describe the returning problem.');
+  try{ await api('/tickets/'+id+'/reopen','POST',{reason:reason.trim()}); alert('Your ticket has been reopened.'); loadTickets(); }
+  catch(e){ alert(e.message||'Could not reopen ticket'); }
+}
+async function submitTicket(btn){
+  const category=$('tk-category').value, description=$('tk-desc').value.trim();
+  btn.disabled=true;
+  try{
+    const r=await api('/tickets','POST',{ subject:TK_CAT[category]||'Support request', category, description });
+    $('tk-desc').value='';
+    $('ticket-msg').innerHTML='<span style="color:#0aa05a">✓ Reported — Ticket '+esc(r.ticket_no)+'. A technician will be assigned shortly.</span>';
+    loadTickets();
+  }catch(e){ $('ticket-msg').innerHTML='<span style="color:#e11d48">'+esc(e.message||'Failed to submit')+'</span>'; }
+  finally{ btn.disabled=false; }
+}
+
+// ── Live chat + announcements ────────────────────────────────────────────────
+let _chatLoaded=false, _chatPoll=null, _lastMsgId=0;
+function chatTime(s){ const d=new Date((s||'').replace(' ','T')); if(isNaN(d)) return ''; return d.toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}); }
+function renderChat(data){
+  const msgs=data.messages||[], anns=data.announcements||[];
+  // announcements
+  const aw=$('c-ann-wrap');
+  if(anns.length){
+    aw.classList.remove('hidden');
+    $('c-announcements').innerHTML=anns.map(a=>`
+      <div class="card" style="padding:12px;margin-bottom:8px;${a.is_read?'':'border-left:3px solid var(--g,#0aa05a)'}">
+        <div style="font-weight:800;display:flex;align-items:center;gap:6px"><i class="bi bi-megaphone-fill" style="color:#0aa05a"></i>${esc(a.title||'Announcement')}${a.is_read?'':'<span class="pill" style="background:#e6f7ee;color:#0aa05a;margin-left:auto">New</span>'}</div>
+        <div class="small" style="margin-top:4px;white-space:pre-wrap">${esc(a.body)}</div>
+        <div class="small" style="opacity:.6;margin-top:4px">${chatTime(a.created_at)}</div>
+      </div>`).join('');
+  } else aw.classList.add('hidden');
+  // messages
+  const body=$('c-chat-body');
+  if(!msgs.length){ body.innerHTML='<div class="empty" id="c-chat-empty"><i class="bi bi-chat-dots"></i>Send us a message — we usually reply fast.</div>'; return; }
+  body.innerHTML=msgs.map(m=>{
+    const mine=m.sender==='customer';
+    return `<div style="align-self:${mine?'flex-end':'flex-start'};max-width:80%">
+      <div style="background:${mine?'var(--g,#0aa05a)':'#eef1f0'};color:${mine?'#fff':'#111'};padding:9px 12px;border-radius:14px;${mine?'border-bottom-right-radius:4px':'border-bottom-left-radius:4px'};white-space:pre-wrap;word-break:break-word">${esc(m.body)}</div>
+      <div class="small" style="opacity:.55;margin-top:2px;text-align:${mine?'right':'left'}">${mine?'You':esc(m.staff_name||'Support')} · ${chatTime(m.created_at)}</div>
+    </div>`;
+  }).join('');
+  body.scrollTop=body.scrollHeight;
+  _lastMsgId=Math.max(0,...msgs.map(m=>m.id));
+}
+async function loadChat(markRead){
+  try{
+    const d=await api('/chat');
+    renderChat(d);
+    if(markRead!==false){ try{ await api('/chat/read','POST'); }catch(_){}; updateSupportBadge(0); }
+  }catch(_){}
+}
+async function sendChat(){
+  const el=$('c-chat-input'); const body=el.value.trim(); if(!body) return;
+  el.value=''; el.style.height='';
+  try{ await api('/chat','POST',{ body }); await loadChat(); }
+  catch(e){ toast(e.message||'Could not send'); el.value=body; }
+}
+function updateSupportBadge(n){
+  const b=$('nav-support-badge'); if(!b) return;
+  if(n>0){ b.textContent=n; b.style.display='flex'; } else b.style.display='none';
+}
+async function pollUnread(){
+  try{ const u=await api('/chat/unread'); if($('tab-support').classList.contains('hidden')) updateSupportBadge(u.total||0); }
+  catch(_){}
+}
+
+async function payInvoice(id, btn){
+  btn.disabled=true; btn.textContent='…';
+  try{ const r=await api('/pay/'+id,'POST',{}); if(r.checkout_url) window.location.href=r.checkout_url; else toast('Could not create payment link'); }
+  catch(e){ toast(e.message); }
+  finally{ btn.disabled=false; btn.textContent='Pay'; }
+}
+
+async function saveDetails(btn){
+  const contact=$('cd-contact').value.trim(), email=$('cd-email').value.trim(), address=$('cd-address').value.trim();
+  btn.disabled=true;
+  try{
+    await api('/profile','POST',{contact,email,address});
+    $('details-msg').innerHTML='<span style="color:#0aa05a">✓ Details updated.</span>';
+    if(_profile){ _profile.contact=contact; _profile.email=email; _profile.address=address; }
+  }catch(e){ $('details-msg').innerHTML='<span style="color:#e11d48">'+esc(e.message||'Failed')+'</span>'; }
+  finally{ btn.disabled=false; }
+}
+function printReceipt(payId){
+  const p=(_payments||[]).find(x=>x.id===payId); if(!p||!_profile) return;
+  const co=($('login-company')?.textContent)||'Receipt';
+  const w=window.open('','_blank','width=420,height=560'); if(!w) return toast('Allow pop-ups to print the receipt');
+  w.document.write(`<html><head><title>Receipt ${esc(String(p.reference||p.id))}</title>
+    <style>body{font-family:system-ui,Arial,sans-serif;color:#111;padding:24px;max-width:360px;margin:auto}
+    h1{font-size:18px;margin:0 0 2px}.muted{color:#666;font-size:12px}.big{font-size:26px;font-weight:800;color:#0a7d33;margin:14px 0}
+    table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}td{padding:5px 0;border-bottom:1px solid #eee}
+    td.r{text-align:right;color:#333}.foot{margin-top:18px;font-size:11px;color:#888;text-align:center}
+    .ok{display:inline-block;margin-top:8px;background:#dcfce7;color:#166534;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700}</style></head>
+    <body>
+      <h1>${esc(co)}</h1><div class="muted">Official Payment Receipt</div>
+      <div class="big">${peso(p.amount)}</div><span class="ok">● PAID</span>
+      <table>
+        <tr><td>Receipt No.</td><td class="r">${esc(String(p.reference||('PAY-'+p.id)))}</td></tr>
+        <tr><td>Date</td><td class="r">${esc(p.date||'')}</td></tr>
+        <tr><td>Method</td><td class="r">${esc(p.method||'—')}</td></tr>
+        <tr><td>Account</td><td class="r">${esc(_profile.name||'')}</td></tr>
+        ${_profile.plan?`<tr><td>Plan</td><td class="r">${esc(_profile.plan.name)}</td></tr>`:''}
+      </table>
+      <div class="foot">Thank you for your payment.<br>Generated ${new Date().toLocaleString('en-PH')}</div>
+      <script>window.onload=function(){window.print()}<\/script>
+    </body></html>`);
+  w.document.close();
+}
+async function changePassword(){
+  const cur=$('cp-cur').value, nw=$('cp-new').value;
+  if(!nw || nw.length<6) return toast('New password must be at least 6 characters');
+  try{ await api('/change-password','POST',{current_password:cur,new_password:nw}); $('cp-cur').value=$('cp-new').value=''; toast('Password updated ✓'); }
+  catch(e){ toast(e.message); }
+}
+
+loadBranding();
+(async()=>{ try{ await loadPortal(); }catch(_){ show('login'); } })();
+</script>
+<script src="/pwa-install.js" data-scope="/customer"></script>
+</body>
+</html>

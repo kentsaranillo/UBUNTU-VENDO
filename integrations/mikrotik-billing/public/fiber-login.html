@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#173f7a">
+  <title>Fiber Plant Access</title>
+  <style>
+    :root{--navy:#173f7a;--blue:#315aab;--green:#078c52;--orange:#f49a2c;--ink:#17233a;--muted:#66748c;--line:#dbe3ee;--bg:#f3f6fa}
+    *{box-sizing:border-box}
+    html,body{min-height:100%;margin:0}
+    body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);display:grid;place-items:center;padding:22px}
+    body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 12% 8%,rgba(49,90,171,.12),transparent 34%),radial-gradient(circle at 90% 92%,rgba(7,140,82,.1),transparent 32%)}
+    .shell{position:relative;width:min(940px,100%);min-height:560px;background:#fff;border:1px solid var(--line);border-radius:24px;box-shadow:0 24px 70px rgba(27,48,82,.16);display:grid;grid-template-columns:1.08fr .92fr;overflow:hidden}
+    .intro{position:relative;padding:56px 52px;background:linear-gradient(145deg,#133668 0%,#264f99 62%,#16745d 145%);color:#fff;display:flex;flex-direction:column;justify-content:space-between}
+    .intro:after{content:"";position:absolute;width:350px;height:350px;border:1px solid rgba(255,255,255,.14);border-radius:50%;right:-145px;bottom:-175px;box-shadow:0 0 0 46px rgba(255,255,255,.045),0 0 0 92px rgba(255,255,255,.025)}
+    .brand{display:flex;align-items:center;gap:14px;position:relative;z-index:1}
+    .brand-mark{width:54px;height:54px;border-radius:16px;background:#fff;display:grid;place-items:center;box-shadow:0 10px 25px rgba(0,0,0,.2);overflow:hidden}
+    .brand-mark img{width:100%;height:100%;object-fit:contain;padding:4px;display:none}
+    .brand-mark svg{width:30px;color:var(--navy)}
+    .brand-name{font-weight:800;font-size:17px;letter-spacing:.02em}.brand-sub{font-size:12px;opacity:.74;margin-top:2px}
+    .intro-copy{position:relative;z-index:1;margin:50px 0}
+    .eyebrow{text-transform:uppercase;letter-spacing:.16em;font-weight:700;font-size:11px;color:#9ee8c5;margin-bottom:14px}
+    h1{font-size:40px;line-height:1.08;margin:0 0 18px;letter-spacing:-.035em;max-width:450px}
+    .intro p{font-size:15px;line-height:1.65;margin:0;color:rgba(255,255,255,.78);max-width:430px}
+    .features{position:relative;z-index:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:12px;color:rgba(255,255,255,.84)}
+    .feature{display:flex;gap:8px;align-items:center}.check{width:19px;height:19px;border-radius:50%;background:rgba(115,239,177,.16);color:#9ee8c5;display:grid;place-items:center;font-weight:900}
+    .login{padding:54px 48px;display:flex;flex-direction:column;justify-content:center}
+    .login-head h2{font-size:26px;margin:0 0 8px;letter-spacing:-.025em}.login-head p{font-size:14px;color:var(--muted);line-height:1.5;margin:0 0 30px}
+    label{display:block;font-size:12px;font-weight:750;margin:0 0 7px;color:#344158}
+    .field{margin-bottom:18px}
+    input{width:100%;height:48px;border:1px solid #cbd5e2;border-radius:11px;padding:0 14px;font:inherit;font-size:14px;color:var(--ink);outline:none;background:#fff;transition:.18s}
+    input:focus{border-color:var(--blue);box-shadow:0 0 0 4px rgba(49,90,171,.11)}
+    button{width:100%;height:49px;border:0;border-radius:11px;background:linear-gradient(100deg,var(--navy),var(--blue));color:#fff;font:inherit;font-weight:750;cursor:pointer;box-shadow:0 8px 20px rgba(35,73,141,.24);transition:.18s}
+    button:hover{transform:translateY(-1px);box-shadow:0 11px 25px rgba(35,73,141,.3)}button:disabled{opacity:.65;cursor:wait;transform:none}
+    .error{display:none;margin:0 0 17px;padding:11px 13px;border-radius:10px;border:1px solid #f0b8bc;background:#fff0f1;color:#a62731;font-size:13px;line-height:1.4}
+    .security{margin:22px 0 0;padding-top:19px;border-top:1px solid var(--line);display:flex;gap:10px;color:var(--muted);font-size:11px;line-height:1.45}
+    .lock{flex:0 0 29px;height:29px;border-radius:9px;background:#eaf5ef;color:var(--green);display:grid;place-items:center;font-weight:900}
+    .links{display:flex;justify-content:space-between;gap:14px;margin-top:24px;font-size:12px}.links a{color:var(--blue);text-decoration:none;font-weight:650}.links a:hover{text-decoration:underline}
+    @media(max-width:760px){body{padding:0;background:#fff}.shell{min-height:100vh;border:0;border-radius:0;display:block}.intro{padding:28px 24px 32px;min-height:260px}.intro-copy{margin:34px 0 16px}h1{font-size:30px}.intro p{font-size:13px}.features{display:none}.login{padding:34px 24px 42px}.brand-mark{width:46px;height:46px}.login-head h2{font-size:23px}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="intro" aria-label="Fiber Plant portal information">
+      <div class="brand">
+        <div class="brand-mark"><img id="brand-logo" alt=""><svg id="brand-fallback" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V8m7 12V4m7 16v-9M2 20h20M3 8h4M10 4h4m3 7h4"/><circle cx="5" cy="6" r="2"/><circle cx="12" cy="2" r="1"/><circle cx="19" cy="9" r="2"/></svg></div>
+        <div><div class="brand-name" id="brand-name">KINGSLINK</div><div class="brand-sub">Network and Data Solution</div></div>
+      </div>
+      <div class="intro-copy">
+        <div class="eyebrow">Dedicated Operations Portal</div>
+        <h1>Fiber Plant survey, design and as-built records.</h1>
+        <p>Secure workspace for the OSP and survey team. Manage poles, routes, core assignments, GPS evidence, construction progress and printable plans.</p>
+      </div>
+      <div class="features">
+        <div class="feature"><span class="check">✓</span> GPS pole surveys</div>
+        <div class="feature"><span class="check">✓</span> FTTH route planning</div>
+        <div class="feature"><span class="check">✓</span> Core and splice ledger</div>
+        <div class="feature"><span class="check">✓</span> As-built printing</div>
+      </div>
+    </section>
+    <section class="login">
+      <div class="login-head"><h2>Fiber Plant sign in</h2><p>Use the account assigned to your Fiber Plant Team access group.</p></div>
+      <form id="login-form">
+        <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+        <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+        <div class="error" id="error" role="alert"></div>
+        <button id="submit" type="submit">Open Fiber Plant</button>
+      </form>
+      <div class="security"><div class="lock">⌁</div><div>Access is limited by your assigned group. Every saved change remains attributed to your staff account in the system audit log.</div></div>
+      <div class="links"><a href="/home">← Main website</a><a href="/admin">Staff administration</a></div>
+    </section>
+  </main>
+  <script>
+    const destination='/admin?page=fiber&fiber_portal=1';
+    async function hasFiberSession(){
+      try{const r=await fetch('/api/access/me',{credentials:'same-origin'});if(!r.ok)return false;const d=await r.json();return !!d.is_admin||!!(d.perms&&d.perms.fiber);}
+      catch(_){return false;}
+    }
+    async function loadBrand(){
+      try{const r=await fetch('/api/portal/public/branding');if(!r.ok)return;const b=await r.json();if(b.name)document.getElementById('brand-name').textContent=b.name;if(b.logo){const i=document.getElementById('brand-logo');i.src=b.logo;i.style.display='block';document.getElementById('brand-fallback').style.display='none';document.title='Fiber Plant · '+(b.name||'KINGSLINK');}}
+      catch(_){}
+    }
+    document.getElementById('login-form').addEventListener('submit',async e=>{
+      e.preventDefault();const btn=document.getElementById('submit'),err=document.getElementById('error');btn.disabled=true;btn.textContent='Checking access…';err.style.display='none';
+      try{const r=await fetch('/api/auth/fiber-login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.getElementById('username').value.trim(),password:document.getElementById('password').value})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Unable to sign in.');location.replace(d.redirect||destination);}
+      catch(x){err.textContent=x.message;err.style.display='block';btn.disabled=false;btn.textContent='Open Fiber Plant';document.getElementById('password').select();}
+    });
+    (async()=>{loadBrand();if(await hasFiberSession())location.replace(destination);else{if(new URLSearchParams(location.search).get('denied')==='1'){const e=document.getElementById('error');e.textContent='Your current staff account is not assigned to Fiber Plant. Sign in with an authorized account.';e.style.display='block';}document.getElementById('username').focus();}})();
+  </script>
+</body>
+</html>

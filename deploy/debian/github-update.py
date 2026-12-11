@@ -30,7 +30,7 @@ ALLOWED = {'install.sh', 'server.js', 'system-updates.js', 'postgres-db.js', 'po
            'postgres-reads.js', 'postgres-schema.js', 'postgres-finance.js', 'postgres-store.js',
            'coin-updates.js', 'interface-telemetry.js', 'package.json', 'package-lock.json',
            'access-sync.js', 'multiwan-sync.js', 'vlan-sync.js', 'staff-portals.js',
-           'public', 'erp', 'deploy', 'docs', 'tools', 'test', 'README.md', '.gitignore', '.gitattributes'}
+           'public', 'erp', 'deploy', 'docs', 'tools', 'test', 'integrations', 'README.md', '.gitignore', '.gitattributes'}
 ERP_FILES = ('erp/index.html', 'erp/app.js', 'erp/style.css')
 
 
@@ -118,6 +118,19 @@ def extract(archive, destination, commit):
                 raise ValueError('Archive links and special files are forbidden.')
             if len(name.parts) < 2 or name.parts[1] not in ALLOWED:
                 continue
+            if name.parts[1] == 'integrations':
+                parts = name.parts[2:]
+                if not parts:
+                    continue
+                if parts[0] != 'mikrotik-billing':
+                    continue
+                tail = parts[1:]
+                if any(p in {'config', 'backups', 'uploads', 'node_modules', 'logs', 'tmp', 'output', 'dist'} for p in tail) or any(p.startswith('.env') for p in tail) or (tail and Path(tail[-1]).suffix.lower() in {'.db', '.sqlite', '.sqlite3', '.key', '.pem', '.log'}):
+                    raise ValueError('Runtime data or credentials are forbidden in imported source.')
+                if 'data' in tail and not (len(tail) == 3 and tail[:2] == ('public', 'data') and tail[-1] in {'pole-barangays.geojson', 'pole-barangays-LICENSE.txt', 'network-device-library.json', 'network-device-library-source.txt'}):
+                    if member.isdir() and tail == ('public', 'data'):
+                        continue
+                    raise ValueError('Only public reference data is allowed in imported source.')
             relative = Path(*name.parts[1:])
             target = destination / relative
             size += member.size

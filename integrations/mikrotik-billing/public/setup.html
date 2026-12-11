@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setup — MikroTik Billing</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+  :root{ --g:#0aa05a; --g2:#12c46a; --gd:#064e3b; --ink:#0f172a; --muted:#64748b; --line:#e5e9e7; }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:linear-gradient(135deg,#0aa05a11,#12c46a08),#f6f9f7;color:var(--ink);min-height:100vh}
+  .wrap{max-width:640px;margin:0 auto;padding:24px 16px 60px}
+  .brand{display:flex;align-items:center;gap:12px;justify-content:center;margin:18px 0 8px}
+  .brand .logo{width:44px;height:44px;border-radius:13px;background:linear-gradient(135deg,var(--g),var(--g2));display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px}
+  .brand h1{font-size:20px;margin:0;font-weight:800}
+  .sub{text-align:center;color:var(--muted);margin:0 0 18px;font-size:14px}
+  .steps{display:flex;gap:6px;margin:0 0 18px;justify-content:center;flex-wrap:wrap}
+  .dot{width:26px;height:6px;border-radius:6px;background:var(--line)}
+  .dot.on{background:var(--g)} .dot.done{background:var(--g2)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 8px 30px rgba(6,78,59,.06)}
+  h2{font-size:18px;margin:0 0 4px} .lead{color:var(--muted);font-size:13.5px;margin:0 0 16px}
+  label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+  .hint{color:var(--muted);font-weight:400;font-size:12px}
+  input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:11px;font-size:15px;outline:none;background:#fff}
+  input:focus,select:focus{border-color:var(--g);box-shadow:0 0 0 3px #0aa05a22}
+  .row{display:flex;gap:10px} .row>*{flex:1}
+  .opt{font-size:12px;color:var(--g);font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+  .nav{display:flex;justify-content:space-between;gap:10px;margin-top:22px}
+  .btn{border:none;border-radius:12px;padding:12px 20px;font-size:15px;font-weight:700;cursor:pointer}
+  .btn-primary{background:linear-gradient(135deg,var(--g),var(--g2));color:#fff}
+  .btn-primary:disabled{opacity:.6;cursor:default}
+  .btn-ghost{background:#eef2f0;color:var(--ink)}
+  .err{background:#fdecec;color:#c0392b;border-radius:10px;padding:9px 12px;font-size:13px;margin-top:12px;display:none}
+  .rev{font-size:14px;line-height:1.9} .rev b{display:inline-block;min-width:120px;color:var(--muted);font-weight:600}
+  .skip{background:#f0f9f4;border:1px dashed #bfe6cf;color:var(--gd);border-radius:10px;padding:8px 12px;font-size:12.5px;margin-bottom:10px}
+  .done-hero{text-align:center;padding:14px 0}
+  .done-hero .ic{width:64px;height:64px;border-radius:20px;background:#e6f7ee;color:var(--g);display:flex;align-items:center;justify-content:center;font-size:32px;margin:0 auto 12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><div class="logo"><i class="bi bi-hdd-network-fill"></i></div><h1>MikroTik Billing</h1></div>
+  <p class="sub">First-run setup — let's get your ISP system ready.</p>
+  <div class="steps" id="dots"></div>
+  <div class="card" id="card"></div>
+  <div class="err" id="err"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const STEPS = ['welcome','admin','company','router','payments','sms','review','done'];
+let step = 0;
+const data = { admin:{}, company:{}, router:{}, integrations:{} };
+
+function esc(s){ return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function showErr(m){ const e=$('err'); if(!m){ e.style.display='none'; return; } e.textContent=m; e.style.display='block'; }
+function dots(){ $('dots').innerHTML = STEPS.slice(0,7).map((_,i)=>`<div class="dot ${i<step?'done':''} ${i===step?'on':''}"></div>`).join(''); }
+
+function render(){
+  dots(); showErr('');
+  const s = STEPS[step];
+  if(s==='welcome') card_welcome();
+  else if(s==='admin') card_admin();
+  else if(s==='company') card_company();
+  else if(s==='router') card_router();
+  else if(s==='payments') card_payments();
+  else if(s==='sms') card_sms();
+  else if(s==='review') card_review();
+  else if(s==='done') card_done();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function nav(backLabel, nextLabel, onNext, opts={}){
+  return `<div class="nav">
+    ${step>0 && !opts.noBack ? `<button class="btn btn-ghost" onclick="prev()"><i class="bi bi-arrow-left"></i> ${backLabel||'Back'}</button>` : '<span></span>'}
+    <button class="btn btn-primary" id="nextBtn" onclick="(${onNext})()">${nextLabel||'Continue'} <i class="bi bi-arrow-right"></i></button>
+  </div>`;
+}
+function prev(){ if(step>0){ step--; render(); } }
+function go(){ step++; render(); }
+
+// ── Steps ─────────────────────────────────────────────────────────────────────
+function card_welcome(){
+  $('card').innerHTML = `<h2>Welcome 👋</h2>
+    <p class="lead">This quick wizard configures the essentials so you can start billing. You can change anything later in System settings. Only the <b>admin account</b> is required — everything else is optional.</p>
+    <ul class="lead" style="padding-left:18px;margin-top:-4px">
+      <li>Create your admin login (replaces the default)</li>
+      <li>Company name for invoices &amp; SMS</li>
+      <li>Optional: MikroTik router, online payments, SMS gateway</li>
+    </ul>
+    ${nav('', 'Get started', 'go', {noBack:true})}`;
+}
+function card_admin(){
+  const a=data.admin;
+  $('card').innerHTML = `<h2>Admin account</h2>
+    <p class="lead">This replaces the default <code>admin / admin123</code> login. Choose a strong password.</p>
+    <label>Username</label><input id="a_user" value="${esc(a.username||'')}" autocomplete="username" placeholder="e.g. admin">
+    <label>Password <span class="hint">(min 8 characters)</span></label><input id="a_pw" type="password" value="${esc(a.password||'')}" autocomplete="new-password">
+    <label>Confirm password</label><input id="a_pw2" type="password" value="${esc(a.password||'')}" autocomplete="new-password">
+    ${nav('Back','Continue','saveAdmin')}`;
+}
+function saveAdmin(){
+  const u=$('a_user').value.trim(), p=$('a_pw').value, p2=$('a_pw2').value;
+  if(u.length<3) return showErr('Username must be at least 3 characters.');
+  if(p.length<8) return showErr('Password must be at least 8 characters.');
+  if(p!==p2) return showErr('Passwords do not match.');
+  data.admin={username:u,password:p}; go();
+}
+function card_company(){
+  const c=data.company;
+  $('card').innerHTML = `<h2>Company profile</h2>
+    <p class="lead">Shown on invoices, receipts, the customer portal and SMS.</p>
+    <label>Business name</label><input id="c_name" value="${esc(c.name||'')}" placeholder="e.g. KINGSLINK Internet">
+    <label>Address <span class="hint">(optional)</span></label><input id="c_addr" value="${esc(c.address||'')}">
+    <div class="row"><div><label>Contact # <span class="hint">(optional)</span></label><input id="c_contact" value="${esc(c.contact||'')}"></div>
+      <div><label>Email <span class="hint">(optional)</span></label><input id="c_email" value="${esc(c.email||'')}"></div></div>
+    <label>Public app URL <span class="hint">(for pay links in SMS)</span></label><input id="c_url" value="${esc(c.app_url||'https://')}" placeholder="https://yourdomain">
+    ${nav('Back','Continue','saveCompany')}`;
+}
+function saveCompany(){
+  const name=$('c_name').value.trim();
+  if(!name) return showErr('Please enter your business name.');
+  data.company={ name, address:$('c_addr').value.trim(), contact:$('c_contact').value.trim(), email:$('c_email').value.trim(), app_url:$('c_url').value.trim() };
+  go();
+}
+function card_router(){
+  const r=data.router;
+  $('card').innerHTML = `<h2>MikroTik router <span class="opt">Optional</span></h2>
+    <div class="skip">No router yet? Skip this — you can add it later in the MikroTik module.</div>
+    <label>Name</label><input id="r_name" value="${esc(r.name||'Main Router')}">
+    <div class="row"><div><label>Host / IP</label><input id="r_host" value="${esc(r.host||'')}" placeholder="e.g. 192.168.88.1"></div>
+      <div style="max-width:120px"><label>API port</label><input id="r_port" value="${esc(r.port||'8728')}"></div></div>
+    <div class="row"><div><label>Username</label><input id="r_user" value="${esc(r.username||'admin')}"></div>
+      <div><label>Password</label><input id="r_pw" type="password" value="${esc(r.password||'')}"></div></div>
+    <label>Non-payment profile <span class="hint">(walled-garden PPPoE profile)</span></label><input id="r_np" value="${esc(r.nonpay_profile||'non-payment')}">
+    <div class="nav">
+      <button class="btn btn-ghost" onclick="prev()"><i class="bi bi-arrow-left"></i> Back</button>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" onclick="data.router={};go()">Skip</button>
+        <button class="btn btn-primary" onclick="saveRouter()">Continue <i class="bi bi-arrow-right"></i></button>
+      </div></div>`;
+}
+function saveRouter(){
+  const host=$('r_host').value.trim();
+  if(!host){ data.router={}; return go(); }
+  data.router={ name:$('r_name').value.trim(), host, port:$('r_port').value.trim(), username:$('r_user').value.trim(), password:$('r_pw').value, nonpay_profile:$('r_np').value.trim() };
+  go();
+}
+function card_payments(){
+  const g=data.integrations;
+  $('card').innerHTML = `<h2>Online payments <span class="opt">Optional</span></h2>
+    <div class="skip">Skip to accept cash/manual only. Add gateway keys later in Integrations.</div>
+    <label>Preferred gateway</label>
+    <select id="p_prov">
+      <option value="">None (skip)</option>
+      <option value="paymongo" ${g.PAYMENT_PROVIDER==='paymongo'?'selected':''}>PayMongo (GCash/Maya/cards)</option>
+      <option value="xendit" ${g.PAYMENT_PROVIDER==='xendit'?'selected':''}>Xendit</option>
+      <option value="auto" ${g.PAYMENT_PROVIDER==='auto'?'selected':''}>Auto (PayMongo, then Xendit)</option>
+    </select>
+    <div id="pm_fields" style="display:none">
+      <label>PayMongo secret key <span class="hint">(sk_...)</span></label><input id="p_pm_key" value="${esc(g.PAYMONGO_SECRET_KEY||'')}">
+      <label>PayMongo webhook secret <span class="hint">(whsk_... — prevents forged "paid")</span></label><input id="p_pm_wh" value="${esc(g.PAYMONGO_WEBHOOK_SECRET||'')}">
+    </div>
+    <div id="xn_fields" style="display:none">
+      <label>Xendit API key</label><input id="p_xn_key" value="${esc(g.XENDIT_API_KEY||'')}">
+      <label>Xendit callback token</label><input id="p_xn_cb" value="${esc(g.XENDIT_CALLBACK_TOKEN||'')}">
+    </div>
+    ${nav('Back','Continue','savePayments')}`;
+  const upd=()=>{ const v=$('p_prov').value; $('pm_fields').style.display=(v==='paymongo'||v==='auto')?'':'none'; $('xn_fields').style.display=(v==='xendit'||v==='auto')?'':'none'; };
+  $('p_prov').onchange=upd; upd();
+}
+function savePayments(){
+  const v=$('p_prov').value;
+  data.integrations.PAYMENT_PROVIDER = v;
+  if(v==='paymongo'||v==='auto'){ data.integrations.PAYMONGO_SECRET_KEY=$('p_pm_key').value.trim(); data.integrations.PAYMONGO_WEBHOOK_SECRET=$('p_pm_wh').value.trim(); }
+  if(v==='xendit'||v==='auto'){ data.integrations.XENDIT_API_KEY=$('p_xn_key').value.trim(); data.integrations.XENDIT_CALLBACK_TOKEN=$('p_xn_cb').value.trim(); }
+  go();
+}
+function card_sms(){
+  const g=data.integrations;
+  $('card').innerHTML = `<h2>SMS gateway <span class="opt">Optional</span></h2>
+    <div class="skip">Uses your self-hosted sms-gate.app server with your own Android phone + SIM. Deploy the bundled <b>sms-gateway</b> service first, or skip and configure it later under SMS &rarr; Send &rarr; SMS Gateway.</div>
+    <label>Gateway messages URL</label><input id="s_url" value="${esc(g.SMS_GATEWAY_URL||'')}" placeholder="http://your-gateway:8080/api/3rdparty/v1/messages">
+    <label>Gateway username <span class="hint">(from sms-gate.app)</span></label><input id="s_user" value="${esc(g.SMS_GATEWAY_USER||'')}" autocomplete="username">
+    <label>Gateway password</label><input id="s_pass" type="password" value="${esc(g.SMS_GATEWAY_PASS||'')}" autocomplete="new-password">
+    <label>Webhook signing key <span class="hint">(must match the Signing Key in sms-gate.app)</span></label><input id="s_wh" type="password" value="${esc(g.SMS_GW_WEBHOOK_SECRET||'')}" autocomplete="new-password">
+    ${nav('Back','Continue','saveSms')}`;
+}
+function saveSms(){
+  const url=$('s_url').value.trim(), user=$('s_user').value.trim(), pass=$('s_pass').value, secret=$('s_wh').value.trim();
+  for(const k of ['SMS_GATEWAY_URL','SMS_GATEWAY_USER','SMS_GATEWAY_PASS','SMS_GW_WEBHOOK_SECRET']) delete data.integrations[k];
+  if(url){
+    if(!user) return showErr('Enter the sms-gate.app gateway username.');
+    if(!secret) return showErr('Enter the webhook signing key from sms-gate.app.');
+    data.integrations.SMS_GATEWAY_URL=url;
+    data.integrations.SMS_GATEWAY_USER=user;
+    if(pass) data.integrations.SMS_GATEWAY_PASS=pass;
+    data.integrations.SMS_GW_WEBHOOK_SECRET=secret;
+  }
+  go();
+}
+function card_review(){
+  const d=data, g=d.integrations;
+  const line=(k,v)=> v ? `<div><b>${k}</b> ${esc(v)}</div>` : '';
+  $('card').innerHTML = `<h2>Review &amp; finish</h2>
+    <p class="lead">Confirm the essentials. You can change everything later in System settings.</p>
+    <div class="rev">
+      ${line('Admin user', d.admin.username)}
+      ${line('Company', d.company.name)}
+      ${line('App URL', d.company.app_url)}
+      ${line('Router', d.router.host ? (d.router.name+' @ '+d.router.host) : 'Not set (skipped)')}
+      ${line('Payments', g.PAYMENT_PROVIDER || 'Not set (skipped)')}
+      ${line('SMS', g.SMS_GATEWAY_URL ? 'sms-gate.app '+g.SMS_GATEWAY_URL : 'Not set (skipped)')}
+    </div>
+    ${nav('Back','Finish setup','finish')}`;
+}
+async function finish(){
+  const btn=$('nextBtn'); if(btn){ btn.disabled=true; btn.innerHTML='Saving…'; }
+  try{
+    const r = await fetch('/api/setup/complete',{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) });
+    const out = await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(out.error||'Setup failed');
+    step = STEPS.indexOf('done'); render();
+  }catch(e){ showErr(e.message); if(btn){ btn.disabled=false; btn.innerHTML='Finish setup <i class="bi bi-arrow-right"></i>'; } }
+}
+function card_done(){
+  $('dots').innerHTML='';
+  $('card').innerHTML = `<div class="done-hero"><div class="ic"><i class="bi bi-check-lg"></i></div>
+    <h2>You're all set!</h2>
+    <p class="lead">Your system is configured. Sign in with your new admin account to start.</p>
+    <button class="btn btn-primary" onclick="location.href='/admin'"><i class="bi bi-box-arrow-in-right"></i> Go to sign in</button></div>
+    <p class="lead" style="margin-top:16px;font-size:12.5px">Next steps: import your clients (with matching PPPoE usernames) and run a Full Sync from the MikroTik module. For secure public access, set up the Cloudflare Tunnel — see <b>Start Menu → MikroTik Billing → Public Access</b> (or <code>TUNNEL-SETUP-README.md</code>).</p>`;
+}
+
+// If setup is already done, don't allow re-running the wizard.
+(async ()=>{
+  try{ const s = await (await fetch('/api/setup/status')).json(); if(!s.needed){ location.href='/admin'; return; } }catch(_){}
+  render();
+})();
+</script>
+</body>
+</html>

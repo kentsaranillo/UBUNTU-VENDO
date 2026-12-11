@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Payment Collection</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0aa05a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Collect">
+<link rel="apple-touch-icon" href="/app-icon.svg">
+<!-- Same-origin vendored assets (Inter + Bootstrap + icons), matching the employee portal so the
+     two share one theme and both work offline. See public/vendor/. -->
+<link href="/vendor/inter.css" rel="stylesheet">
+<link href="/vendor/bootstrap.min.css" rel="stylesheet">
+<link href="/vendor/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+  /* KINGSLINK green theme — identical tokens to the employee portal. */
+  :root{
+    --accent:#0aa05a; --accent2:#12c46a; --accent-ink:#064e3b; --muted:#7c8b83; --line:rgba(15,40,25,.08);
+    --bs-primary:#0aa05a; --bs-primary-rgb:10,160,90; --bs-link-color:#0aa05a; --bs-link-hover-color:#087a45; }
+  body{ font-family:'Inter',-apple-system,'Segoe UI',Roboto,Arial,sans-serif; color:#0d1f17; letter-spacing:-.011em; -webkit-font-smoothing:antialiased;
+    background:
+      radial-gradient(1100px 520px at 100% -10%, rgba(18,196,106,.14), transparent 60%),
+      radial-gradient(900px 460px at -10% -5%, rgba(10,160,90,.10), transparent 55%),
+      linear-gradient(180deg,#f3faf6,#e7f3ec);
+    min-height:100vh; padding-bottom:env(safe-area-inset-bottom); }
+  .text-primary{ color:var(--accent)!important; }
+  .bg-primary{ background:var(--accent)!important; }
+  a{ color:var(--accent); }
+  .card{ border:1px solid var(--line); border-radius:16px; box-shadow:0 4px 24px rgba(16,24,40,.06); }
+  .btn-primary{ background:linear-gradient(135deg,var(--accent),var(--accent2)); border:none; box-shadow:0 10px 24px rgba(10,160,90,.28); font-weight:700; border-radius:12px; --bs-btn-hover-bg:var(--accent-ink); }
+  .btn-primary:hover{ filter:brightness(1.06); }
+  .btn-outline-primary{ color:var(--accent); border-color:var(--accent); border-radius:10px; }
+  .btn-outline-primary:hover{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .badge.bg-primary{ background:var(--accent)!important; }
+  .form-control,.form-select{ border-radius:11px; border-color:#dfe4f0; }
+  .form-control:focus,.form-select:focus{ border-color:var(--accent); box-shadow:0 0 0 4px rgba(10,160,90,.14); }
+  /* Bigger, thumb-friendly fields on a phone (and stop iOS zoom on focus). */
+  @media (max-width:576px){
+    .form-control,.form-select,.form-control-sm,.form-select-sm{ font-size:16px; }
+    input.form-control-sm,select.form-select-sm,input.form-control,select.form-select{ min-height:44px; }
+    .container{ padding-left:12px; padding-right:12px; }
+  }
+
+  /* Green hero header (dashboard app bar). */
+  .hero{ position:relative; overflow:hidden; color:#fff; border-radius:20px; padding:20px 22px;
+    background:linear-gradient(135deg,var(--accent-ink),var(--accent) 55%,var(--accent2)); box-shadow:0 18px 48px rgba(10,160,90,.22); }
+  .hero::after{ content:''; position:absolute; inset:0; background:radial-gradient(500px 220px at 92% -30%, rgba(255,255,255,.26), transparent 60%); pointer-events:none; }
+  .hero h1{ font-size:20px; font-weight:800; margin:0; }
+  .hero .meta{ font-size:13px; color:rgba(255,255,255,.88); margin-top:3px; }
+  .hero .pid{ display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.3);
+    border-radius:99px; padding:5px 12px; font-size:12px; font-weight:700; margin-top:12px; }
+  .hero-act{ background:rgba(255,255,255,.18); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:9px; padding:5px 11px; line-height:1; font-size:12.5px; font-weight:600; }
+  .hero-act:hover{ background:rgba(255,255,255,.32); color:#fff; }
+
+  /* Stat tiles. */
+  .stat{ background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px; text-align:center; box-shadow:0 1px 2px rgba(16,24,40,.05); }
+  .stat .v{ font-size:18px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .stat .l{ font-size:11px; color:var(--muted); margin-top:2px; }
+
+  /* Glass login. */
+  .login-logo{ width:70px; height:70px; border-radius:20px; display:flex; align-items:center; justify-content:center; margin:0 auto 12px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; font-size:30px; box-shadow:0 14px 30px rgba(10,160,90,.4); }
+  .glass{ background:rgba(255,255,255,.74); backdrop-filter:blur(18px) saturate(1.4); -webkit-backdrop-filter:blur(18px) saturate(1.4);
+    border:1px solid rgba(255,255,255,.6); border-radius:22px; box-shadow:0 18px 48px rgba(10,160,90,.16); }
+
+  /* Client search results + invoice cards. */
+  .result{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 13px; border:1px solid var(--line); border-radius:12px; margin-top:8px; cursor:pointer; background:#fff; }
+  .result:hover{ border-color:var(--accent); box-shadow:0 4px 14px rgba(10,160,90,.10); }
+  .result .nm{ font-weight:700; }
+  .money{ font-variant-numeric:tabular-nums; }
+  .table thead th{ font-size:11px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-view" class="d-flex align-items-center justify-content-center" style="min-height:100vh">
+  <div class="glass p-4" style="width:390px;max-width:94vw">
+    <div class="text-center mb-3">
+      <div class="login-logo"><i class="bi bi-cash-coin"></i></div>
+      <h5 class="mb-0 fw-bold">Payment Collection</h5>
+      <div class="text-muted small">Sign in to accept client payments</div>
+    </div>
+    <div id="login-error" class="alert alert-danger py-2 small d-none"></div>
+    <div class="mb-2"><label class="form-label small fw-semibold">Agent ID</label><input type="text" class="form-control" id="lg-user" autocomplete="username" inputmode="numeric" placeholder="Your 6-digit Agent ID"></div>
+    <div class="mb-2"><label class="form-label small fw-semibold">Password</label><input type="password" class="form-control" id="lg-pass" autocomplete="current-password" inputmode="numeric" placeholder="Same as your ID by default" onkeydown="if(event.key==='Enter')login()"></div>
+    <button class="btn btn-primary w-100" id="login-btn" onclick="login()"><i class="bi bi-box-arrow-in-right me-1"></i>Sign In</button>
+    <div class="text-muted small text-center mt-3">Default login: your <b>6-digit Agent ID</b> is both the username and the password.</div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app-view" class="container py-3 d-none" style="max-width:640px">
+  <!-- hero -->
+  <div class="hero mb-3">
+    <div class="d-flex justify-content-between align-items-start position-relative" style="z-index:1">
+      <div>
+        <h1 id="a-name">—</h1>
+        <div class="meta" id="a-comm"></div>
+        <span class="pid"><i class="bi bi-person-badge"></i> ID <span id="a-pid"></span></span>
+      </div>
+      <button class="hero-act" onclick="logout()"><i class="bi bi-box-arrow-right me-1"></i>Sign out</button>
+    </div>
+  </div>
+
+  <!-- stats -->
+  <div class="row g-2 mb-2" id="stat-cards"></div>
+  <div id="remit-banner" class="alert alert-warning py-2 px-3 small mb-3" style="display:none;border-radius:14px"></div>
+
+  <!-- collect -->
+  <div class="card mb-3"><div class="card-body">
+    <div class="fw-bold mb-2"><i class="bi bi-cash-stack me-1 text-primary"></i>Collect a payment</div>
+    <label class="form-label small fw-semibold">Find the client</label>
+    <input id="q" class="form-control" placeholder="Account no, name, PPPoE user or number" oninput="onSearch()">
+    <div id="results"></div>
+    <div id="client-view" class="d-none"></div>
+    <div id="c-msg" class="small mt-2"></div>
+  </div></div>
+
+  <!-- my collections -->
+  <div class="card"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <div class="fw-bold"><i class="bi bi-clock-history me-1 text-primary"></i>My collections</div>
+      <a class="small" role="button" onclick="loadCollections()">Refresh</a>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>When</th><th>Client</th><th class="text-end">Amount</th><th class="text-end">Comm.</th></tr></thead>
+        <tbody id="col-body"><tr><td colspan="4" class="text-center text-muted py-3">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div></div>
+</div>
+
+<script src="/vendor/bootstrap.bundle.min.js"></script>
+<script>
+(function(){
+  var el=function(id){return document.getElementById(id);};
+  var agent=null, searchTimer=null, curClient=null;
+  function api(path,opts){ return fetch(path, Object.assign({ headers:{'Content-Type':'application/json'} }, opts||{})).then(function(r){ return r.json().catch(function(){return{};}).then(function(b){ return {status:r.status, body:b}; }); }); }
+  function peso(v){ return '₱'+Number(v||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function err(msg){ var e=el('login-error'); e.textContent=msg; e.classList.remove('d-none'); }
+
+  window.login=function(){
+    var u=(el('lg-user').value||'').trim(), p=(el('lg-pass').value||'').trim();
+    el('login-error').classList.add('d-none');
+    if(!u||!p){ err('Enter your ID and password.'); return; }
+    el('login-btn').disabled=true;
+    api('/api/collection-portal/login',{method:'POST',body:JSON.stringify({username:u,password:p})}).then(function(r){
+      el('login-btn').disabled=false;
+      if(r.status===200 && r.body.ok){ showApp(); }
+      else { err(r.body.error||'Sign in failed.'); }
+    }).catch(function(){ el('login-btn').disabled=false; err('Network error.'); });
+  };
+  window.logout=function(){ api('/api/collection-portal/logout',{method:'POST'}).finally(function(){ location.reload(); }); };
+
+  function showApp(){
+    el('login-view').classList.add('d-none'); el('app-view').classList.remove('d-none');
+    loadSummary(); loadCollections();
+  }
+  function tile(v,l,c){ return '<div class="col-3"><div class="stat"><div class="v" style="color:'+(c||'#0d1f17')+'">'+v+'</div><div class="l">'+l+'</div></div></div>'; }
+  function loadSummary(){
+    api('/api/collection-portal/summary').then(function(r){
+      if(r.status!==200) return;
+      agent=r.body; var st=r.body.stats||{}, a=r.body.agent||{};
+      el('a-name').textContent=a.name; el('a-pid').textContent=a.portal_id;
+      var comm=(a.commission_type==='flat')?(peso(a.commission_rate)+' per collection'):((a.commission_rate||0)+'% of amount');
+      el('a-comm').textContent='Commission '+comm;
+      el('stat-cards').innerHTML=
+        tile(peso(st.today&&st.today.collected),'Today')+
+        tile(peso(st.month&&st.month.collected),'This month')+
+        tile(peso(st.outstanding),'To remit', st.outstanding>0?'#dc2626':'var(--muted)')+
+        tile(peso(st.commission_owed),'Comm. owed','#d97706');
+      // Cash the agent is still holding — the amount they owe the office.
+      var rb=el('remit-banner');
+      if(rb){
+        if(st.outstanding>0){
+          rb.style.display='';
+          rb.innerHTML='<b>'+peso(st.outstanding)+'</b> to hand over to the office'+
+            (st.remitted?(' <span style="opacity:.75">· '+peso(st.remitted)+' already remitted'+(st.last_remit?', last '+esc(st.last_remit):'')+'</span>'):'');
+        } else { rb.style.display='none'; }
+      }
+    });
+  }
+
+  window.onSearch=function(){
+    var q=(el('q').value||'').trim();
+    el('client-view').classList.add('d-none'); curClient=null;
+    if(searchTimer) clearTimeout(searchTimer);
+    if(q.length<2){ el('results').innerHTML=''; return; }
+    searchTimer=setTimeout(function(){
+      api('/api/collection-portal/lookup?q='+encodeURIComponent(q)).then(function(r){
+        if(r.status!==200){ el('results').innerHTML='<div class="text-danger small mt-2">'+esc((r.body&&r.body.error)||'Error')+'</div>'; return; }
+        var rows=r.body||[];
+        el('results').innerHTML = rows.length ? rows.map(function(c){ return '<div class="result" onclick="openClient('+c.id+')">'+
+          '<div><div class="nm">'+esc(c.name)+'</div><div class="text-muted small">'+esc(c.account_no||c.pppoe_username||'')+' · '+(c.unpaid||0)+' unpaid</div></div>'+
+          '<div class="fw-bold money" style="color:'+(c.balance>0?'#dc2626':'var(--muted)')+'">'+peso(c.balance)+'</div></div>'; }).join('')
+          : '<div class="text-muted small mt-2">No match. Try the account number or full name.</div>';
+      });
+    }, 250);
+  };
+
+  window.openClient=function(id){
+    el('results').innerHTML=''; el('q').value='';
+    api('/api/collection-portal/client/'+id).then(function(r){
+      if(r.status!==200){ el('c-msg').className='small mt-2 text-danger'; el('c-msg').textContent=(r.body&&r.body.error)||'Error'; return; }
+      curClient=r.body; renderClient();
+    });
+  };
+  function badge(st){ var m={unpaid:'danger',partial:'warning',paid:'success'}; return '<span class="badge bg-'+(m[st]||'secondary')+'">'+st+'</span>'; }
+  // last_online is stamped in LOCAL time by the network monitor (every ~5 min); within ~12 min = online.
+  function fmtOnline(s){
+    if(!s) return {txt:'No data', on:false};
+    var d=new Date(String(s).replace(' ','T')); if(isNaN(d)) return {txt:esc(s), on:false};
+    var mins=(Date.now()-d.getTime())/60000;
+    if(mins<12) return {txt:'Online now', on:true};
+    return {txt:'Seen '+d.toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}), on:false};
+  }
+  function statusStrip(c){
+    var st=(c.status||'active');
+    var col={active:'success','non-payment':'danger',suspended:'danger',inactive:'secondary',pending:'warning'}[st]||'secondary';
+    var speed=(c.speed_down||c.speed_up)?((c.speed_down||'?')+'/'+(c.speed_up||'?')+' Mbps'):'';
+    var on=fmtOnline(c.last_online), chips=[];
+    chips.push('<span class="badge bg-'+col+'">'+esc(st)+'</span>');
+    if(c.plan_name||speed) chips.push('<span class="badge bg-light text-dark border"><i class="bi bi-wifi me-1"></i>'+esc(c.plan_name||'')+(speed?' · '+speed:'')+'</span>');
+    chips.push('<span class="badge '+(on.on?'bg-success':'bg-light text-dark border')+'"><i class="bi bi-'+(on.on?'broadcast':'reception-4')+' me-1"></i>'+esc(on.txt)+'</span>');
+    if(c.next_due_date) chips.push('<span class="badge bg-light text-dark border"><i class="bi bi-calendar-event me-1"></i>Due '+esc(c.next_due_date)+'</span>');
+    return '<div class="d-flex flex-wrap gap-1 mt-2">'+chips.join('')+'</div>';
+  }
+  function renderClient(){
+    var d=curClient, c=d.client;
+    var invs=(d.invoices||[]).map(function(i){
+      return '<div class="border rounded-3 p-3 mt-2" style="background:#fbfefc">'+
+        '<div class="d-flex justify-content-between"><div><span class="fw-bold money">'+peso(i.balance)+'</span> '+badge(i.status)+'</div><div class="text-muted small">due '+esc(i.due_date||'')+'</div></div>'+
+        (i.notes?'<div class="text-muted small mt-1">'+esc(i.notes)+'</div>':'')+
+        '<div class="row g-2 mt-1">'+
+          '<div class="col-7"><label class="form-label small mb-1">Amount to collect</label><input type="number" class="form-control form-control-sm" id="amt'+i.id+'" value="'+i.balance+'" min="0" step="0.01"></div>'+
+          '<div class="col-5"><label class="form-label small mb-1">Method</label><select class="form-select form-select-sm" id="mth'+i.id+'"><option value="cash">Cash</option><option value="gcash">GCash</option><option value="maya">Maya</option><option value="bank">Bank</option></select></div>'+
+        '</div>'+
+        '<div class="d-flex gap-2 mt-2">'+
+          '<button class="btn btn-primary btn-sm flex-grow-1" onclick="collect('+i.id+')"><i class="bi bi-check2-circle me-1"></i>Collect payment</button>'+
+          '<button class="btn btn-outline-primary btn-sm" onclick="payLink('+i.id+')"><i class="bi bi-link-45deg"></i> Pay link</button>'+
+        '</div>'+
+        '<div class="small mt-2" id="im'+i.id+'"></div>'+
+      '</div>';
+    }).join('');
+    el('client-view').innerHTML=
+      '<div class="mt-3 pt-3 border-top">'+
+      '<div class="d-flex justify-content-between align-items-start"><div><div class="fw-bold">'+esc(c.name)+'</div>'+
+        '<div class="text-muted small">'+esc(c.account_no||c.pppoe_username||'')+(c.address?' · '+esc(c.address):'')+'</div></div>'+
+        '<a class="small" role="button" onclick="closeClient()">✕ Close</a></div>'+
+      statusStrip(c)+
+      '<div class="small mt-2">Total owed: <b class="text-danger money">'+peso(d.balance)+'</b></div>'+
+      (invs || '<div class="text-muted small pt-3">No open invoices — use <b>Pay without invoice</b> below for an advance or other payment.</div>')+
+      // Pay without an invoice (advance / other) — always available.
+      '<div class="border rounded-3 p-3 mt-3" style="background:#f6fbf8;border-style:dashed!important">'+
+        '<div class="fw-semibold small mb-2"><i class="bi bi-plus-circle me-1 text-primary"></i>Pay without invoice <span class="text-muted fw-normal">— advance / other</span></div>'+
+        '<div class="row g-2">'+
+          '<div class="col-7"><label class="form-label small mb-1">Amount</label><input type="number" class="form-control form-control-sm" id="adhoc-amt" value="'+(c.monthly_amount||'')+'" min="0" step="0.01" placeholder="0.00"></div>'+
+          '<div class="col-5"><label class="form-label small mb-1">Method</label><select class="form-select form-select-sm" id="adhoc-mth"><option value="cash">Cash</option><option value="gcash">GCash</option><option value="maya">Maya</option><option value="bank">Bank</option></select></div>'+
+          '<div class="col-12"><label class="form-label small mb-1">Note</label><input class="form-control form-control-sm" id="adhoc-note" maxlength="120" placeholder="e.g. Advance for August"></div>'+
+        '</div>'+
+        '<button class="btn btn-primary btn-sm w-100 mt-2" onclick="collectAdhoc()"><i class="bi bi-cash-coin me-1"></i>Record payment</button>'+
+        '<div class="small mt-2" id="adhoc-msg"></div>'+
+      '</div>'+
+      // Payment history — lazy-loaded on tap.
+      '<div class="mt-3"><button class="btn btn-outline-primary btn-sm w-100" onclick="loadHistory('+c.id+')"><i class="bi bi-clock-history me-1"></i>View payment history</button><div id="history-box" class="mt-2"></div></div>'+
+      '</div>';
+    el('client-view').classList.remove('d-none'); el('c-msg').textContent='';
+  }
+  window.closeClient=function(){ curClient=null; el('client-view').classList.add('d-none'); };
+
+  window.loadHistory=function(id){
+    var box=el('history-box'); if(!box) return;
+    box.innerHTML='<div class="text-muted small py-2">Loading…</div>';
+    api('/api/collection-portal/client/'+id+'/history').then(function(r){
+      if(r.status!==200){ box.innerHTML='<div class="text-danger small">'+esc((r.body&&r.body.error)||'Error')+'</div>'; return; }
+      var rows=r.body||[];
+      box.innerHTML = rows.length ? '<div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Date</th><th>Method</th><th class="text-end">Amount</th></tr></thead><tbody>'+
+        rows.map(function(p){ return '<tr><td class="small">'+esc((p.date||'').slice(0,10))+'</td><td class="small text-uppercase">'+esc(p.method||'')+'</td><td class="text-end money">'+peso(p.amount)+'</td></tr>'; }).join('')+
+        '</tbody></table></div>' : '<div class="text-muted small py-2">No payments on record yet.</div>';
+    });
+  };
+
+  // A confirmation panel after a collection, with the thermal Print button. Kept on screen (we do NOT
+  // auto-reopen the client) so the agent can print before moving on.
+  function paymentDone(rc, clientId){
+    window.__rc = rc || null;
+    var bal = rc ? rc.balance_after : 0;
+    el('client-view').innerHTML=
+      '<div class="text-center py-3 mt-3 border-top">'+
+      '<div style="font-size:40px">✅</div>'+
+      '<div class="fw-bold">Payment recorded</div>'+
+      '<div class="fs-4 fw-bold money my-1">'+peso(rc?rc.amount:0)+'</div>'+
+      '<div class="text-muted small">'+esc(rc?rc.client_name:'')+' · '+esc(String(rc?rc.method:'').toUpperCase())+'</div>'+
+      (bal>0?'<div class="small mt-1">Remaining balance: <b class="text-danger">'+peso(bal)+'</b></div>':'<div class="small mt-1 text-success">Account fully paid ✓</div>')+
+      '<div class="d-flex gap-2 mt-3 justify-content-center">'+
+        (rc?'<button class="btn btn-primary btn-sm" onclick="printReceipt(window.__rc)"><i class="bi bi-printer me-1"></i>Print receipt</button>':'')+
+        '<button class="btn btn-outline-primary btn-sm" onclick="openClient('+clientId+')"><i class="bi bi-arrow-left me-1"></i>Back to client</button>'+
+      '</div></div>';
+    el('client-view').classList.remove('d-none');
+  }
+
+  // Company profile (name/address/receipt size) — fetched once, reused for every receipt.
+  var _company=null;
+  function getCompany(){ return _company ? Promise.resolve(_company) : api('/api/collection-portal/company').then(function(r){ _company=(r.status===200&&r.body)||{}; return _company; }); }
+
+  // Thermal (58/80mm) provisional receipt — same paper size + company header as the POS receipt.
+  window.printReceipt=function(rc){
+    if(!rc){ return; }
+    getCompany().then(function(cp){
+      var SIZES={ '38mm':{w:'36mm',pad:'3mm 1mm',fs:9,tot:11}, '58mm':{w:'54mm',pad:'3mm 2mm',fs:11,tot:14}, '80mm':{w:'72mm',pad:'4mm 2mm',fs:12,tot:15} };
+      var sz=SIZES[cp.cp_receipt_size]||SIZES['58mm'];
+      var money=function(v){ return Number(v||0).toLocaleString('en-PH',{minimumFractionDigits:2}); };
+      var sm=Math.max(8,sz.fs-2);
+      var win=window.open('','_blank','width='+(parseInt(sz.w)*4+60)+',height=640');
+      if(!win){ alert('Allow pop-ups so the receipt can print.'); return; }
+      var when=String(rc.datetime||'').replace('T',' ').slice(0,16);
+      win.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Receipt '+esc(String(rc.ref||''))+'</title><style>'+
+        'body{font-family:\'Courier New\',monospace;font-size:'+sz.fs+'px;width:'+sz.w+';margin:0 auto;padding:'+sz.pad+'}'+
+        '.c{text-align:center}.r{text-align:right}.b{font-weight:bold}'+
+        'table{width:100%;border-collapse:collapse}td{padding:1px 0;font-size:'+sz.fs+'px;vertical-align:top}'+
+        'hr{border:none;border-top:1px dashed #000;margin:4px 0}.total{font-size:'+sz.tot+'px;font-weight:bold}'+
+        '@media print{body{width:auto}}'+
+        '</style></head><body>'+
+        '<div class="c b">'+esc(cp.cp_name||'KINGSLINK')+'</div>'+
+        (cp.cp_address?'<div class="c">'+esc(cp.cp_address)+'</div>':'')+
+        (cp.cp_phone?'<div class="c">'+esc(cp.cp_phone)+'</div>':'')+
+        (cp.cp_tin?'<div class="c">TIN: '+esc(cp.cp_tin)+'</div>':'')+
+        '<hr><div class="c b">PROVISIONAL RECEIPT</div>'+
+        '<div class="c" style="font-size:'+sm+'px">Acknowledgement of payment — not an official receipt</div><hr>'+
+        '<table>'+
+        '<tr><td>Ref</td><td class="r">'+esc(String(rc.ref||''))+'</td></tr>'+
+        '<tr><td>Date</td><td class="r">'+esc(when)+'</td></tr>'+
+        '<tr><td>Client</td><td class="r">'+esc(rc.client_name||'')+'</td></tr>'+
+        (rc.account_no?'<tr><td>Account</td><td class="r">'+esc(rc.account_no)+'</td></tr>':'')+
+        '<tr><td>For</td><td class="r">'+esc(rc.description||'')+'</td></tr>'+
+        '</table><hr>'+
+        '<table>'+
+        '<tr class="total"><td class="b">AMOUNT</td><td class="r b total">₱'+money(rc.amount)+'</td></tr>'+
+        '<tr><td>Method</td><td class="r">'+esc(String(rc.method||'').toUpperCase())+'</td></tr>'+
+        '<tr><td>Balance</td><td class="r">₱'+money(rc.balance_after)+'</td></tr>'+
+        '</table><hr>'+
+        '<div>Received by: '+esc(rc.agent||'')+'</div>'+
+        '<div class="c" style="margin-top:6px">'+esc(cp.cp_receipt_footer||'Thank you po! Salamat!')+'</div>'+
+        '<div class="c" style="font-size:'+sm+'px">Keep this slip. The official receipt is issued by the office.</div>'+
+        '<script>window.onload=function(){window.print()}<\/script>'+
+        '</body></html>');
+      win.document.close();
+    });
+  };
+
+  window.collect=function(invId){
+    var amt=el('amt'+invId).value, mth=el('mth'+invId).value, m=el('im'+invId);
+    if(!(+amt>0)){ m.className='small mt-2 text-danger'; m.textContent='Enter an amount.'; return; }
+    if(!confirm('Record '+peso(amt)+' ('+mth+') for '+curClient.client.name+'?')) return;
+    m.className='small mt-2 text-muted'; m.textContent='Recording…';
+    api('/api/collection-portal/collect',{method:'POST',body:JSON.stringify({invoice_id:invId, amount:+amt, method:mth})}).then(function(r){
+      if(r.status===200 && r.body.ok){
+        loadSummary(); loadCollections(); paymentDone(r.body.receipt, curClient.client.id);
+      } else { m.className='small mt-2 text-danger'; m.textContent=(r.body&&r.body.error)||'Could not record.'; }
+    }).catch(function(){ m.className='small mt-2 text-danger'; m.textContent='Network error.'; });
+  };
+
+  window.collectAdhoc=function(){
+    var amt=el('adhoc-amt').value, mth=el('adhoc-mth').value, note=(el('adhoc-note').value||'').trim(), m=el('adhoc-msg');
+    if(!(+amt>0)){ m.className='small mt-2 text-danger'; m.textContent='Enter an amount.'; return; }
+    if(!confirm('Record '+peso(amt)+' ('+mth+') for '+curClient.client.name+' with no invoice?'+(note?'\n\nNote: '+note:''))) return;
+    m.className='small mt-2 text-muted'; m.textContent='Recording…';
+    api('/api/collection-portal/collect-adhoc',{method:'POST',body:JSON.stringify({client_id:curClient.client.id, amount:+amt, method:mth, note:note})}).then(function(r){
+      if(r.status===200 && r.body.ok){
+        loadSummary(); loadCollections(); paymentDone(r.body.receipt, curClient.client.id);
+      } else { m.className='small mt-2 text-danger'; m.textContent=(r.body&&r.body.error)||'Could not record.'; }
+    }).catch(function(){ m.className='small mt-2 text-danger'; m.textContent='Network error.'; });
+  };
+
+  window.payLink=function(invId){
+    var m=el('im'+invId); m.className='small mt-2 text-muted'; m.textContent='Generating link…';
+    api('/api/collection-portal/paylink',{method:'POST',body:JSON.stringify({invoice_id:invId})}).then(function(r){
+      if(r.status===200 && r.body.ok && r.body.url){
+        m.className='small mt-2 text-success'; m.innerHTML='Pay link: <a href="'+esc(r.body.url)+'" target="_blank">open</a> — copied for the client.';
+        try{ navigator.clipboard && navigator.clipboard.writeText(r.body.url); }catch(e){}
+      } else { m.className='small mt-2 text-danger'; m.textContent=(r.body&&r.body.error)||'No gateway configured.'; }
+    }).catch(function(){ m.className='small mt-2 text-danger'; m.textContent='Network error.'; });
+  };
+
+  window.loadCollections=function(){
+    api('/api/collection-portal/collections?limit=50').then(function(r){
+      var tb=el('col-body'); if(r.status!==200){ tb.innerHTML='<tr><td colspan="4" class="text-danger">'+esc((r.body&&r.body.error)||'Error')+'</td></tr>'; return; }
+      var rows=r.body||[];
+      tb.innerHTML = rows.length ? rows.map(function(x){ return '<tr>'+
+        '<td class="small text-muted">'+esc((x.created_at||'').slice(5,16))+'</td>'+
+        '<td>'+esc(x.client_name||'—')+'</td>'+
+        '<td class="text-end money">'+peso(x.amount)+'</td>'+
+        '<td class="text-end money text-success">'+peso(x.commission)+'</td></tr>'; }).join('')
+        : '<tr><td colspan="4" class="text-center text-muted py-3">No collections yet.</td></tr>';
+    });
+  };
+
+  // If already signed in, jump straight to the app.
+  api('/api/collection-portal/summary').then(function(r){ if(r.status===200) showApp(); });
+})();
+</script>
+</body>
+</html>

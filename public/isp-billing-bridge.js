@@ -1,0 +1,30 @@
+'use strict';
+(() => {
+ const params=new URLSearchParams(location.search),branch=params.get('branch')||'',token=()=>localStorage.getItem('vendo_admin_token')||sessionStorage.getItem('vendo_staff_token')||'';
+ const openNative=(view,customer)=>{if(parent!==window)parent.postMessage({type:'vendoos-billing-navigation',branch,view,customer},location.origin);else location.href='/isp#'+(view==='signout'?'overview':view)+(customer?'/'+customer:'');};
+ async function request(path,method='GET',body=null){
+  if(path==='/auth/logout'){openNative('signout');return {ok:true};}
+  if(method!=='GET'&&method!=='HEAD')throw Error('Use the VendoOS client actions to make changes. This connected source workspace is read-only.');
+  const auth=token(),r=await fetch('/api/admin/isp/imported-billing?branch='+encodeURIComponent(branch)+'&path='+encodeURIComponent(path),{headers:{authorization:'Bearer '+auth},cache:'no-store'}),data=await r.json();if(auth!==token())throw Error('The workspace session changed');if(!r.ok){const e=Error(data.error||'The billing workspace could not load');e.status=r.status;throw e;}return data;
+ }
+ window.addEventListener('storage',event=>{if(event.key===null||['vendo_admin_token','vendo_staff_token'].includes(event.key)){window.VendoPrint?.clear();document.getElementById('main')?.replaceChildren();if(parent!==window)openNative('billing');else location.replace('/isp#billing/billing-workspace');}});
+ window.VendoOsBridge=Object.freeze({request,openNative});
+ document.addEventListener('DOMContentLoaded',()=>{
+  const allowed=new Set(['clients','plans','invoices']);
+  const apply=window.applyAccessControl;window.applyAccessControl=async()=>{await apply();document.querySelectorAll('[data-page]').forEach(el=>{if(!allowed.has(el.dataset.page))el.style.display='none';});};
+  const navigate=window.navigateTo;window.navigateTo=page=>navigate(allowed.has(page)?page:'invoices');
+  window.showLogin=()=>{if(parent!==window)openNative('billing');else location.replace('/admin?return=isp');};
+  window.ensureClientLiveStream=()=>{};
+  window.applyPageWriteGuard=()=>{};
+  window.openClient360=async id=>{try{const c=(await request('/clients')).find(c=>c.id===id);if(c)openNative('customers',c.vendoos_id);}catch(e){window.toast(e.message,'danger');}};
+  const readable=new Set(['filterClients','setClientFilter','setClientSortOption','loadClients','refreshOnlineStatus','sortClients','loadInvoices','invoicePeriodChanged','renderInvoices','printInvoicesList','exportInvoicesCsv','openSOAModal','loadSOA','printSOA','printTempReceipt','openClient360','navigateTo']);
+  function cleanControls(){document.querySelectorAll('#page-clients button[onclick],#page-plans button[onclick],#page-invoices button[onclick],#page-invoices a[onclick]').forEach(el=>{const fn=(el.getAttribute('onclick')||'').match(/^\s*([\w$]+)\(/)?.[1];if(!readable.has(fn))el.hidden=true;});document.querySelectorAll('#page-clients input[type=checkbox],#page-invoices input[type=checkbox]').forEach(el=>{el.hidden=true;});const main=document.getElementById('main');if(main&&parent!==window)parent.postMessage({type:'vendoos-billing-height',branch,height:Math.ceil(main.getBoundingClientRect().height+(document.querySelector('.vendoos-source-bar')?.getBoundingClientRect().height||0)+24)},location.origin);}
+  new MutationObserver(cleanControls).observe(document.getElementById('main'),{childList:true,subtree:true});window.addEventListener('resize',cleanControls);setTimeout(cleanControls,0);
+  window.loadBillingHealth=async()=>{const el=document.getElementById('billing-health');if(el)el.innerHTML='<div class="alert alert-info py-2">Connected to VendoOS PostgreSQL. Monthly billing, payments and gateway activation continue through the VendoOS worker.</div>';};
+  window._printReportDoc=async(title,subtitle,cards,table,note)=>{const c=await request('/settings/company');window.VendoPrint.print({kind:'view',title,branch:{name:c.branch},note:subtitle+(note?' · '+note:''),html:(cards||'')+(table||'')});};
+  window.printTempReceipt=async id=>{try{const r=await request('/invoices/'+id);window.VendoPrint.print(r.__document);}catch(e){window.toast(e.message,'danger');}};
+  window.printSOA=async()=>{try{const id=document.getElementById('soa-client-sel').value;if(!id)throw Error('Select a client first');const r=await request('/invoices/soa/'+id);window.VendoPrint.print(r.__document);}catch(e){window.toast(e.message,'danger');}};
+  const bar=document.createElement('div');bar.className='vendoos-source-bar';bar.innerHTML='<strong>Billing workspace</strong><span>Existing interface · VendoOS login and PostgreSQL · Read-only</span><div>'+['invoices','clients','plans'].map(p=>'<button type="button" data-source-page="'+p+'">'+p[0].toUpperCase()+p.slice(1)+'</button>').join('')+'<button type="button" id="sourceNativeBilling">Manage billing in VendoOS</button></div>';bar.addEventListener('click',e=>{const b=e.target.closest('[data-source-page]');if(b)window.navigateTo(b.dataset.sourcePage);if(e.target.closest('#sourceNativeBilling'))openNative('billing');});document.body.prepend(bar);document.body.classList.add('vendoos-source-mode');
+  const css=document.createElement('style');css.textContent='.vendoos-source-bar{padding:12px 16px;background:#eff7f6;border-bottom:1px solid #bcd9d4;color:#153e43;font:13px Arial}.vendoos-source-bar>span{display:block;margin:4px 0 10px;font-size:11px}.vendoos-source-bar button{padding:6px 10px;margin:2px;border:1px solid #bcd9d4;background:white;border-radius:4px;color:#153e43}.vendoos-source-mode #sidebar,.vendoos-source-mode #sidebar-backdrop,.vendoos-source-mode #topbar,.vendoos-source-mode .topbar{display:none!important}.vendoos-source-mode #main{margin-left:0!important;min-height:0!important}.vendoos-source-mode #bottom-nav,.vendoos-source-mode .ro-banner{display:none!important}.vendoos-source-mode [hidden]{display:none!important}.vendoos-source-mode{min-height:0!important;height:auto!important}.vendoos-source-mode .content{padding:12px!important}';document.head.append(css);
+ });
+})();

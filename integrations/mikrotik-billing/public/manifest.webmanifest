@@ -1,0 +1,14 @@
+{
+  "name": "KINGSLINK Field",
+  "short_name": "Field",
+  "description": "Technician field portal — jobs, attendance, chat.",
+  "start_url": "/employee",
+  "scope": "/employee",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3faf6",
+  "theme_color": "#0aa05a",
+  "icons": [
+    { "src": "/app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

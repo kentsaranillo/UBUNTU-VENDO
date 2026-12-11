@@ -1,0 +1,97 @@
+html #page-fiber:has(#fiber-tab-schematic.schematic-studio.active){width:100%;max-width:none!important;margin:0!important;padding:4px!important}
+html.fiber-portal-mode #page-fiber:has(#fiber-tab-schematic.schematic-studio.active) #fiber-main-tabs{margin:0!important;padding-top:0}
+#fiber-tab-schematic.schematic-studio{color:#e6e8ee;background:#25272b;border:1px solid #18191c;border-radius:3px;overflow:hidden}
+#fiber-tab-schematic.schematic-studio .sch-workspace{height:var(--schematic-height,calc(100dvh - 110px));display:grid;grid-template-columns:90px minmax(0,1fr) clamp(230px,20vw,320px);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:'menu menu menu' 'options options options' 'rail canvas inspector' 'status status status';gap:0}
+.schematic-menu{grid-area:menu;display:flex;align-items:center;gap:10px;padding:6px 10px;background:#202226;border-bottom:1px solid #484b53}.schematic-brand{display:grid;place-items:center;width:30px;height:30px;color:#a8cdff;background:#16273f;border:1px solid #659eef;font-size:17px;font-weight:bold}.schematic-menu strong{font-size:13px}.schematic-panels-button{margin-left:auto}
+#fiber-tab-schematic.schematic-studio .btn{color:#e6e8ee;border-color:#5b616d;border-radius:4px}#fiber-tab-schematic.schematic-studio .btn:hover{background:#434953;color:#fff}#fiber-tab-schematic.schematic-studio .btn-primary,#fiber-tab-schematic.schematic-studio .btn-check:checked+.btn{background:#315b91;border-color:#7aa6e2;color:white}#fiber-tab-schematic.schematic-studio .btn-success{background:#216b49;border-color:#37855f}#fiber-tab-schematic.schematic-studio .btn-outline-danger{color:#ffb4ad}
+#fiber-tab-schematic.schematic-studio .sch-command-card{grid-area:options;padding:5px 10px;border:0;border-radius:0;background:#303238;box-shadow:none;border-bottom:1px solid #484b53}#fiber-tab-schematic.schematic-studio .sch-toolbar-main{display:flex;gap:10px;align-items:center}#fiber-tab-schematic.schematic-studio .sch-design-picker{width:min(340px,50%);min-width:100px}#fiber-tab-schematic.schematic-studio .sch-view-actions{margin-left:auto;overflow:visible;gap:5px}#fiber-tab-schematic.schematic-studio .sch-primary-actions{width:auto;gap:5px;justify-content:flex-start}
+#fiber-tab-schematic.schematic-studio .form-control,#fiber-tab-schematic.schematic-studio .form-select{background-color:#202226;color:#e6e8ee;border-color:#565c67}#fiber-tab-schematic.schematic-studio :focus-visible{outline:2px solid #8bbcff;outline-offset:2px}#fiber-tab-schematic.schematic-studio .text-muted{color:#bbc4d2!important}
+.schematic-rail{grid-area:rail;background:#303238;border-right:1px solid #484b53;padding:5px;overflow:auto}#fiber-tab-schematic.schematic-studio .sch-quickbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;width:100%;flex-wrap:unset}#fiber-tab-schematic.schematic-studio .sch-device-btn{width:100%;height:auto;min-width:0;min-height:54px;padding:5px 1px;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center}#fiber-tab-schematic.schematic-studio .sch-device-btn span{font-size:10px}#fiber-tab-schematic.schematic-studio .foa-device-symbol{width:22px;height:22px;stroke:currentColor}
+#fiber-tab-schematic.schematic-studio .sch-canvas-row{grid-area:canvas;min-height:0;height:100%;padding:8px;margin:0;background:#1b1d21;overflow:hidden}#fiber-tab-schematic.schematic-studio #sch-canvas-wrap{min-height:0;height:100%;width:100%;border-color:#515866;border-radius:3px;background:white}#fiber-tab-schematic.schematic-studio .sch-empty-hint{color:#273449}#fiber-tab-schematic.schematic-studio .sch-empty-hint .text-muted{color:#667085!important}#fiber-tab-schematic.schematic-studio .sch-nav-hint{font-size:10px;color:#334155}
+.schematic-inspector{grid-area:inspector;min-width:0;overflow:auto;background:#303238;border-left:1px solid #484b53;padding:10px;font-size:12px}.schematic-inspector header{display:flex;align-items:center;justify-content:space-between;font-size:10px;letter-spacing:1px;border-bottom:1px solid #484b53;margin-bottom:12px;padding-bottom:6px}.schematic-inspector dl{margin:10px 0}.schematic-inspector dt{color:#aeb7c4;font-size:10px;font-weight:normal}.schematic-inspector dd{margin-bottom:8px;overflow-wrap:anywhere}.schematic-inspector details{border-top:1px solid #484b53;padding:12px 0;margin-top:12px}.schematic-inspector summary{cursor:pointer;font-weight:600}.schematic-canvas-tools{display:flex;flex-wrap:wrap;gap:5px;padding-top:10px;align-items:center}.schematic-guide{color:#aeb7c4;font-size:11px;margin-top:16px}#fiber-tab-schematic.schematic-studio #sch-tia-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:transparent;color:#e6e8ee;border:0;padding:12px 0}
+.schematic-statusbar{grid-area:status;background:#202226;padding:5px 10px;border-top:1px solid #484b53}#fiber-tab-schematic.schematic-studio #sch-status{display:block!important;margin:0!important;font-size:11px}
+#fiber-tab-schematic.schematic-studio .sch-tools-menu{position:relative}#fiber-tab-schematic.schematic-studio .sch-tools-menu>summary{width:auto;height:32px;padding:5px 8px;font-size:11px}#fiber-tab-schematic.schematic-studio .sch-tools-popover{top:calc(100% + 6px);right:0;left:auto;bottom:auto;width:300px;max-width:calc(100vw - 20px);max-height:65dvh;overflow:auto;background:#303238;border-color:#606775;z-index:1020;padding:10px;box-shadow:0 5px 20px #0008}
+@media(min-width:768px){#fiber-tab-schematic.schematic-studio.schematic-panels-hidden .sch-workspace{grid-template-columns:90px minmax(0,1fr);grid-template-areas:'menu menu' 'options options' 'rail canvas' 'status status'}.schematic-panels-hidden .schematic-inspector{display:none}}
+@media(max-width:767px){
+ #fiber-tab-schematic.schematic-studio .sch-workspace{display:flex;flex-direction:column;padding-bottom:94px;min-height:0}
+ .schematic-menu{padding:4px;gap:5px;flex-shrink:0}.schematic-menu strong{display:none}.schematic-menu .btn{font-size:11px}.schematic-brand{width:26px;height:26px;font-size:14px}#fiber-tab-schematic.schematic-studio .sch-primary-actions{gap:3px}#fiber-tab-schematic.schematic-studio .sch-primary-actions>.btn{width:30px;min-height:30px}
+ #fiber-tab-schematic.schematic-studio .sch-command-card{flex-shrink:0;padding:4px}#fiber-tab-schematic.schematic-studio .sch-design-picker{width:auto;flex:1}#fiber-tab-schematic.schematic-studio .sch-view-actions{flex-shrink:0}
+ #fiber-tab-schematic.schematic-studio .sch-canvas-row{flex:1;min-height:0;height:auto;padding:4px}#fiber-tab-schematic.schematic-studio #sch-canvas-wrap{height:100%;min-height:0}.schematic-statusbar{display:none}
+ .schematic-rail{position:fixed;left:4px;right:4px;bottom:0;z-index:1001;border:1px solid #484b53;border-radius:8px 8px 0 0;padding:4px 4px calc(4px + env(safe-area-inset-bottom));width:auto!important}#fiber-tab-schematic.schematic-studio .sch-quickbar{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}#fiber-tab-schematic.schematic-studio .sch-device-btn{min-height:39px;flex-direction:row;gap:5px;padding:3px}
+ .schematic-inspector{display:none;position:fixed;right:4px;top:var(--schematic-panel-top,100px);bottom:94px;z-index:1002;width:min(310px,calc(100vw - 8px))!important;box-shadow:0 3px 24px #0009}.schematic-panels-open .schematic-inspector{display:block}
+ #fiber-tab-schematic.schematic-studio .sch-tools-popover{position:fixed;top:var(--schematic-panel-top,100px);right:6px;left:auto;bottom:auto}
+}
+
+#fiber-tab-schematic.schematic-studio .sch-tools-menu>summary{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+@media(max-width:767px){#fiber-tab-schematic.schematic-studio .schematic-statusbar{display:block;flex-shrink:0;padding:3px 7px}#fiber-tab-schematic.schematic-studio #sch-status{font-size:9px}}
+
+
+/* All schematic commands live in the left dock. */
+#fiber-tab-schematic.schematic-studio .sch-workspace{display:grid;grid-template-columns:190px minmax(0,1fr) clamp(230px,20vw,320px);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:'menu menu menu' 'tools canvas inspector' 'status status status';padding-bottom:0}
+#fiber-tab-schematic.schematic-studio.schematic-panels-hidden .sch-workspace{grid-template-columns:190px minmax(0,1fr);grid-template-areas:'menu menu' 'tools canvas' 'status status'}
+.schematic-toolbox{grid-area:tools;background:#303238;border-right:1px solid #555b67;padding:7px;display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0;min-height:0;overflow:auto}
+.schematic-tool-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;flex-shrink:0}
+.schematic-mode-tools{align-self:stretch;flex-shrink:0;justify-content:center}
+.schematic-tool-panels{min-width:0;min-height:0;flex:1;overflow:auto}
+.schematic-tool-group{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0}
+.schematic-tool-group[hidden]{display:none!important}
+#fiber-tab-schematic.schematic-studio .schematic-tool-group .btn{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;height:auto;min-height:34px;font-size:11px;padding:5px 6px;white-space:normal}
+#fiber-tab-schematic.schematic-studio .schematic-toolbox .sch-quickbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;width:100%}
+#fiber-tab-schematic.schematic-studio .schematic-toolbox .sch-device-btn{flex-direction:column;min-width:0;min-height:55px}
+#fiber-tab-schematic.schematic-studio .schematic-tool-tabs .btn{font-size:11px;padding:5px 3px;white-space:normal}
+#fiber-tab-schematic.schematic-studio .schematic-menu .sch-design-picker{width:min(340px,40vw);min-width:80px;margin-left:auto}
+#fiber-tab-schematic.schematic-studio .schematic-panels-button{margin-left:0}
+@media(max-width:767px){
+ #fiber-tab-schematic.schematic-studio .sch-workspace,#fiber-tab-schematic.schematic-studio.schematic-panels-hidden .sch-workspace{display:grid;grid-template-columns:116px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:'menu menu' 'tools canvas' 'status status';padding-bottom:0}
+ .schematic-toolbox{padding:4px;gap:5px}
+ #fiber-tab-schematic.schematic-studio .schematic-tool-tabs .btn{font-size:9px;padding:4px 1px;min-height:30px}
+ #fiber-tab-schematic.schematic-studio .schematic-tool-group .btn{font-size:10px;padding:4px 2px}
+ #fiber-tab-schematic.schematic-studio .schematic-toolbox .sch-device-btn{min-height:47px;gap:2px}
+ #fiber-tab-schematic.schematic-studio .schematic-menu .sch-design-picker{flex:1;width:auto;max-width:none}
+ #fiber-tab-schematic.schematic-studio .schematic-inspector{bottom:4px}
+}
+@media(max-height:450px) and (max-width:767px){
+ #fiber-tab-schematic.schematic-studio .sch-workspace{grid-template-columns:150px minmax(0,1fr)}
+ #fiber-tab-schematic.schematic-studio .schematic-tool-tabs .btn{min-height:24px;font-size:9px;padding:2px}
+ #fiber-tab-schematic.schematic-studio .schematic-toolbox .sch-device-btn{flex-direction:row;min-height:27px;padding:2px;gap:3px}
+ #fiber-tab-schematic.schematic-studio .schematic-toolbox .foa-device-symbol{width:17px;height:17px}
+}
+@media(max-height:450px) and (max-width:767px){.schematic-tool-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}#fiber-tab-schematic.schematic-studio .schematic-tool-tabs .btn{font-size:8px;line-height:10px;min-height:25px}#fiber-tab-schematic.schematic-studio .schematic-toolbox .sch-quickbar{gap:3px}}
+/* Photoshop-inspired neutral chrome; diagram exports retain their original colors. */
+#fiber-tab-schematic.schematic-studio{background:#202020;border-color:#101010;border-radius:0;color:#dedede;font-family:Inter,Arial,sans-serif}
+#fiber-tab-schematic.schematic-studio .schematic-menu{background:#252525;border-bottom:1px solid #111;padding:5px 9px;box-shadow:inset 0 1px #ffffff09}
+#fiber-tab-schematic.schematic-studio .schematic-brand{background:#14283c;color:#84bdff;border:1px solid #476a91;border-radius:2px}
+#fiber-tab-schematic.schematic-studio .schematic-menu strong{font-weight:500;letter-spacing:.2px;color:#d0d0d0}
+#fiber-tab-schematic.schematic-studio .schematic-toolbox{background:#2d2d2d;border-right:1px solid #151515;box-shadow:inset -1px 0 #ffffff08;padding-top:8px}
+#fiber-tab-schematic.schematic-studio .schematic-toolbox::before{content:'TOOLS';font-size:9px;letter-spacing:1.6px;color:#a4a4a4;text-align:center}
+#fiber-tab-schematic.schematic-studio .btn{background:#383838;border:1px solid #505050;color:#dedede;border-radius:3px;box-shadow:inset 0 1px #ffffff06}
+#fiber-tab-schematic.schematic-studio .btn:hover{background:#494949;border-color:#737373;color:white}
+#fiber-tab-schematic.schematic-studio .btn-primary,#fiber-tab-schematic.schematic-studio .btn-check:checked+.btn{background:#385b7c;border-color:#659bd0;color:#fff;box-shadow:inset 3px 0 #83baff}
+#fiber-tab-schematic.schematic-studio .btn-outline-danger{color:#ffb4ae}
+#fiber-tab-schematic.schematic-studio .btn-success{background:#345944;border-color:#517760}
+#fiber-tab-schematic.schematic-studio .schematic-toolbox .sch-device-btn{color:#dedede!important;border-color:#484848!important;background:#333;box-shadow:none}
+#fiber-tab-schematic.schematic-studio .schematic-toolbox .sch-device-btn:hover{color:#fff!important;border-color:#8bbcff!important;background:#444}
+#fiber-tab-schematic.schematic-studio .schematic-tool-tabs{border-top:1px solid #454545;border-bottom:1px solid #181818;padding:6px 0}
+#fiber-tab-schematic.schematic-studio .form-select,#fiber-tab-schematic.schematic-studio .form-control{background-color:#1e1e1e;border-color:#4b4b4b;color:#dedede;border-radius:3px}
+#fiber-tab-schematic.schematic-studio .schematic-inspector{background:#2b2b2b;border-left:1px solid #111;color:#d0d0d0}
+#fiber-tab-schematic.schematic-studio .schematic-inspector header{background:#252525;margin:-10px -10px 14px;padding:9px 10px;border-bottom:1px solid #111;color:#bdbdbd}
+#fiber-tab-schematic.schematic-studio .schematic-inspector details{border-top-color:#484848}
+#fiber-tab-schematic.schematic-studio .schematic-inspector dt,#fiber-tab-schematic.schematic-studio .schematic-guide{color:#a7a7a7}
+#fiber-tab-schematic.schematic-studio .schematic-statusbar{background:#252525;color:#b5b5b5;border-top:1px solid #111}
+#fiber-tab-schematic.schematic-studio .sch-canvas-row{background:#191919;padding:10px}
+#fiber-tab-schematic.schematic-studio #sch-canvas-wrap{background:#202124;border:1px solid #111;border-radius:0;box-shadow:0 2px 9px #0007}
+#fiber-tab-schematic.schematic-studio #sch-svg{background-color:#202124!important;background-image:linear-gradient(#ffffff06 1px,transparent 1px),linear-gradient(90deg,#ffffff06 1px,transparent 1px)!important;background-size:24px 24px!important}
+#fiber-tab-schematic.schematic-studio #sch-svg [fill="#fff"],#fiber-tab-schematic.schematic-studio #sch-svg [fill="#ffffff"],#fiber-tab-schematic.schematic-studio #sch-svg [fill="#fffdf7"],#fiber-tab-schematic.schematic-studio #sch-svg [fill="white"]{fill:#30343b}
+#fiber-tab-schematic.schematic-studio #sch-svg text{fill:#e2e7ef}
+#fiber-tab-schematic.schematic-studio #sch-svg text[fill="#15803d"],#fiber-tab-schematic.schematic-studio #sch-svg text[fill="#047857"]{fill:#6de7a0}
+#fiber-tab-schematic.schematic-studio #sch-svg text[fill="#0891b2"],#fiber-tab-schematic.schematic-studio #sch-svg text[fill="#0369a1"]{fill:#67d4f5}
+#fiber-tab-schematic.schematic-studio #sch-svg text[fill="#64748b"]{fill:#b4bdcd}
+#fiber-tab-schematic.schematic-studio .sch-empty-hint{background:#292b30;border:1px solid #4b505a;color:#e4e7ed;box-shadow:0 8px 30px #0004}
+#fiber-tab-schematic.schematic-studio .sch-empty-hint .text-muted{color:#b4bdcd!important}
+#fiber-tab-schematic.schematic-studio .sch-nav-hint{background:#292b30;color:#c1c9d5;border-color:#4a4e57;box-shadow:none}
+#main:has(#fiber-tab-schematic.schematic-studio.active) #topbar{background:#252525;color:#dedede;border-bottom:1px solid #111}
+#page-fiber:has(#fiber-tab-schematic.schematic-studio.active){background:#202020}
+#page-fiber:has(#fiber-tab-schematic.schematic-studio.active) #fiber-main-tabs{background:#292929;border-color:#111}
+#page-fiber:has(#fiber-tab-schematic.schematic-studio.active) #fiber-main-tabs .nav-link{color:#bfbfbf;background:transparent;border-radius:0}
+#page-fiber:has(#fiber-tab-schematic.schematic-studio.active) #fiber-main-tabs .nav-link.active{color:#fff;background:#353535;border-bottom:2px solid #729bc4}
+@media(max-width:767px){#fiber-tab-schematic.schematic-studio .sch-canvas-row{padding:4px}#fiber-tab-schematic.schematic-studio .schematic-toolbox::before{display:none}#fiber-tab-schematic.schematic-studio .schematic-tool-tabs{padding:2px 0}}

@@ -41,6 +41,19 @@ def archive_file(path, version='0.22.1', assets=True, extra=None):
 
 
 class ErpPackaging(unittest.TestCase):
+    def test_imported_billing_source_excludes_runtime_data(self):
+        source = 'integrations/mikrotik-billing/'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive_file(root / 'ok.tgz', extra={source + 'public/index.html': '<title>Billing</title>', source + 'db/database.js': '// schema source', source + 'public/data/network-device-library.json': '{}'})
+            files = u.extract(root / 'ok.tgz', root / 'ok', SHA)
+            self.assertIn(source + 'public/index.html', files)
+            self.assertIn(source + 'db/database.js', files)
+            for i, name in enumerate(['db/billing.db', 'config/session-secret', '.env', 'uploads/private.jpg', 'public/data/customer.json']):
+                archive_file(root / ('bad' + str(i) + '.tgz'), extra={source + name: 'private'})
+                with self.assertRaisesRegex(ValueError, 'forbidden|public reference'):
+                    u.extract(root / ('bad' + str(i) + '.tgz'), root / ('bad' + str(i)), SHA)
+
     def test_version_gate_keeps_old_releases_compatible(self):
         for version in ('0.21.9', '0.5.9'):
             self.assertFalse(u.requires_erp(version))

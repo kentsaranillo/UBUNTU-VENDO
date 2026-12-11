@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),R=require('../public/network-rack-rules');
+const rack={id:'r',type:'rack',rackHeight:12,label:'Rack'};
+const a={id:'a',type:'server',rackId:'r',rackUnit:1,rackSize:2,label:'Server'};
+const b={id:'b',type:'switch',label:'Switch'};
+assert.equal(R.placement([rack,a,b],rack,b,3,1),'');assert(R.placement([rack,a,b],rack,b,2,2).includes('occupied'));
+assert(R.placement([rack,a,b],rack,b,12,2).includes('entirely'));
+assert.equal(R.placement([rack,a,b],rack,a,2,2),'');
+assert(R.placement([rack,a,b],rack,b,1.5,1));assert(R.placement([rack,a,b],rack,b,1,0));
+assert.equal(R.validate([rack,a,b]),'');assert(R.validate([{...rack,rackHeight:6},{...a,rackUnit:7},b]));
+assert(R.validate([rack,{...a,rackId:'missing'}]));
+assert.equal(R.rackHeight({type:'rack'}),42);
+console.log('PASS: rack boundaries, overlap, moving existing devices, dimensions, missing racks and legacy height');

@@ -1,0 +1,32 @@
+{
+  "name": "mikrotik-billing",
+  "version": "1.0.2",
+  "description": "MikroTik PPPoE Billing System - Inventory, Accounting, Vendo, Tickets, RouterOS API",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node scripts/test-api.js",
+    "dev": "nodemon server.js",
+    "init-db": "node scripts/init-db.js",
+    "init-db:fresh": "node scripts/init-db.js --fresh",
+    "clean-db": "node scripts/init-db.js --fresh",
+    "package": "node scripts/build-installer.js",
+    "release": "node scripts/build-release.js",
+    "pm2": "pm2 start ecosystem.config.js",
+    "pm2:stop": "pm2 stop mikrotik-billing",
+    "pm2:log": "pm2 logs mikrotik-billing"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.18.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.3"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "overrides": {
+    "qs": "6.16.0"
+  }
+}

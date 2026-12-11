@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),geo=require('../public/pole-geography');
+const data=JSON.parse(fs.readFileSync(path.join(__dirname,'../public/data/pole-barangays.geojson'),'utf8'));
+const result=geo.lookup(data,7.804287,122.768303,10);
+assert.equal(result.status,'verified');assert.equal(result.barangay,'Goodyear');assert.equal(result.municipality,'Kabasalan');
+assert.equal(geo.lookup(data,null,122).status,'invalid_gps');assert.equal(geo.lookup(data,7,0.0009).status,'outside_coverage');
+const ring=[[0,0],[2,0],[2,2],[0,2],[0,0]],hole=[[.8,.8],[1.2,.8],[1.2,1.2],[.8,1.2],[.8,.8]];
+const feature={properties:{barangay:'Test'},geometry:{type:'Polygon',coordinates:[ring,hole]}},fixture={features:[feature]};
+assert.equal(geo.lookup(fixture,1,1).status,'outside_coverage');assert.equal(geo.lookup(fixture,.5,.5).status,'verified');assert.equal(geo.lookup(fixture,.0001,.5).status,'boundary_review');
+assert.equal(geo.lookup({features:[feature,feature]},.5,.5).status,'overlapping_boundaries');
+assert.equal(geo.lookup({features:[{...feature,geometry:{type:'MultiPolygon',coordinates:[[ring,hole]]}}]},.5,.5).status,'verified');
+assert.equal(geo.lookup(fixture,.5,.5,100000).status,'boundary_review');
+console.log('PASS: Goodyear coordinates, invalid/outside GPS, holes, multipolygons, overlaps and accuracy/boundary review');

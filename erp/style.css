@@ -30,3 +30,7 @@ dialog{border:1px solid var(--line);border-radius:15px;padding:0;width:min(600px
 .soa-sheet h3{display:none}@media print{body[data-statement-print] .soa-sheet h3{display:block}}
 
 .directory-filters{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line);background:#fbfcfc}.directory-filters .directory-filter{display:grid;gap:5px;min-width:155px;font-size:.68rem;font-weight:600;color:var(--muted)}.directory-filters select{min-height:36px;max-width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 28px 6px 10px;background:white;color:var(--ink);font:inherit;font-size:.74rem}.directory-filters .client-action{min-height:36px}.directory-filters select:focus-visible{outline:2px solid var(--teal);outline-offset:2px}@media(max-width:720px){.directory-filters{padding:12px;gap:10px}.directory-filters .directory-filter{flex:1 1 135px;min-width:0}.directory-filters select,.directory-filters .client-action{min-height:40px}.directory-filters .client-action{flex:0 0 auto}}
+
+.workspace-tools{flex-wrap:wrap}.print-preview .vp-document{padding:12px}#printViewButton{min-height:36px;white-space:nowrap}
+
+.imported-billing-frame{display:block;width:100%;height:calc(100dvh - 240px);min-height:650px;border:1px solid var(--line);border-radius:10px;background:white}

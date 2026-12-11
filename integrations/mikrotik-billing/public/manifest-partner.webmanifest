@@ -1,0 +1,14 @@
+{
+  "name": "Partner Portal",
+  "short_name": "Partner",
+  "description": "Track your income share and payouts.",
+  "start_url": "/partner",
+  "scope": "/partner",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef4f0",
+  "theme_color": "#0aa05a",
+  "icons": [
+    { "src": "/app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

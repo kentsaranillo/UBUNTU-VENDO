@@ -1,0 +1,47 @@
+# ── Runtime data & secrets (NEVER commit / ship) ──
+db/*.db
+db/*.db-wal
+db/*.db-shm
+config/
+backups/
+logs/
+uploads/
+*.log
+
+# ── Environment ──
+.env
+.env.local
+
+# ── Dependencies & build output ──
+node_modules/
+dist/
+
+# ── OS / editor ──
+.DS_Store
+Thumbs.db
+
+# Self-hosted SMS gateway secrets
+sms-gateway/config.yml
+sms-gateway/docker-compose.yml
+
+# Cloudflare Tunnel secrets (keep the .example)
+cloudflared/config.yml
+cloudflared/*.json
+cloudflared/cert.pem
+
+# Google Drive File Stream upload staging (appears while backups sync off-site)
+.tmp.driveupload/
+
+config/
+output/
+tmp/
+artifacts/
+server.pid
+public/data/
+
+!public/data/
+public/data/*
+!public/data/pole-barangays.geojson
+!public/data/pole-barangays-LICENSE.txt
+!public/data/network-device-library.json
+!public/data/network-device-library-source.txt

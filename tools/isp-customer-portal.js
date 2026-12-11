@@ -97,6 +97,8 @@ function createApi({db,json,readBody,paymentConfig=async()=>({enabled:false}),st
    }
    const session=await authenticated(db,req),account=session.account;
    if(method==='POST')mutation(req,session);
+   if(pathname==='/api/customer/invoice-document'&&method==='GET')return reply(200,await require('./isp-documents').invoice(db,account.branch_id,(url||new URL(req.url,'http://localhost')).searchParams.get('invoice'),account.customer_id));
+   if(pathname==='/api/customer/statement'&&method==='GET'){const p=(url||new URL(req.url,'http://localhost')).searchParams;return reply(200,await require('./isp-documents').statement(db,account.branch_id,account.customer_id,p.get('from'),p.get('to')));}
    if(pathname==='/api/customer/summary'&&method==='GET'){const checkout=require('./isp-checkout'),orders=await checkout.status(db,account);return reply(200,{...await summary(db,account),user:{id:account.customer_id,login:account.login},csrfToken:session.csrfToken,expires_at:account.expires_at,checkout:checkout.available(await paymentConfig()),checkouts:orders.orders});}
    if(pathname==='/api/customer/checkout'&&method==='GET')return reply(200,await require('./isp-checkout').status(db,account,(url||new URL(req.url,'http://localhost')).searchParams.get('order')));
    if(pathname==='/api/customer/checkout'&&method==='POST')return reply(200,await require('./isp-checkout').create(db,account,await readBody(req),await paymentConfig()));

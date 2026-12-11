@@ -1,0 +1,79 @@
+/* Scoped, viewport-sized network design workspace. */
+#page-fiber:has(#fiber-tab-topology.active){max-width:none!important;width:100%;padding:6px!important}
+#fiber-tab-topology{color:#dce6f4;font:12px system-ui,sans-serif;--nm-height:calc(100dvh - 155px)}
+#fiber-tab-topology .nm-shell{height:var(--nm-height);display:flex;flex-direction:column;background:#20252e;border:1px solid #455064;border-radius:6px;overflow:hidden}
+#fiber-tab-topology header,#fiber-tab-topology .nm-options{display:flex;align-items:center;gap:6px;padding:7px;border-bottom:1px solid #454d5c;flex-shrink:0}
+#fiber-tab-topology header strong{white-space:nowrap;margin-right:8px}
+#fiber-tab-topology input,#fiber-tab-topology select{min-width:0;background:#171e28;border:1px solid #566176;border-radius:4px;color:#e4edf9;padding:7px;font:inherit}
+#fiber-tab-topology #nm-name{flex:1;max-width:450px;width:80px}
+#fiber-tab-topology button,#fiber-tab-topology summary{background:#303947;color:#e1eaf7;border:1px solid #566176;border-radius:4px;padding:7px 10px;font:inherit;cursor:pointer;white-space:nowrap;min-height:32px}
+#fiber-tab-topology button:hover,#fiber-tab-topology button.active{background:#285989;border-color:#78b9ff}
+#fiber-tab-topology button:disabled{opacity:.4;cursor:default}
+#fiber-tab-topology button:focus-visible,#fiber-tab-topology summary:focus-visible{outline:2px solid #fbbf24}
+#fiber-tab-topology details{position:relative}
+#fiber-tab-topology summary{list-style:none}
+#fiber-tab-topology .nm-file{position:absolute;right:0;top:38px;z-index:20;width:230px;padding:10px;display:grid;gap:7px;background:#222c3a;border:1px solid #64748b;box-shadow:0 12px 30px #0008}
+#fiber-tab-topology .nm-body{display:grid;grid-template-columns:85px minmax(0,1fr) 260px;flex:1;min-height:0;position:relative}
+#fiber-tab-topology .nm-palette{display:grid;grid-template-columns:1fr;align-content:start;gap:5px;padding:6px;overflow:auto;border-right:1px solid #455064}
+#fiber-tab-topology .nm-palette button{padding:5px 2px;white-space:normal;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#fiber-tab-topology .nm-palette b{font-size:21px;line-height:24px;color:#91ceff}
+#fiber-tab-topology .nm-palette span{font-size:10px}
+#fiber-tab-topology .nm-canvas{position:relative;min-width:0;min-height:0;background:#171e2b;overflow:hidden}
+#nm-svg{display:block;width:100%;height:100%;touch-action:none;user-select:none}
+#nm-svg .nm-node{cursor:move}#nm-svg .nm-edge{cursor:pointer}
+#fiber-tab-topology #nm-empty{position:absolute;pointer-events:none;top:35%;left:5%;right:5%;text-align:center;color:#93a9c4}
+#fiber-tab-topology #nm-empty strong{font-size:23px;color:#e4edf9}
+#fiber-tab-topology #nm-empty button{pointer-events:auto}
+#fiber-tab-topology .nm-inspector{overflow:auto;padding:14px;border-left:1px solid #455064}
+#fiber-tab-topology .nm-inspector h3{font-size:13px;text-transform:uppercase;letter-spacing:1px;margin-bottom:20px}
+#fiber-tab-topology .nm-inspector p{color:#a9b7cc;line-height:1.7}
+#fiber-tab-topology .nm-inspector form{display:grid;gap:12px}
+#fiber-tab-topology .nm-inspector label{display:grid;gap:5px;color:#b4c3d8}
+#fiber-tab-topology footer{padding:6px 10px;border-top:1px solid #455064;font-size:11px;flex-shrink:0;min-height:28px}
+@media(min-width:901px){#fiber-tab-topology.nm-show-panel .nm-body{grid-template-columns:85px minmax(0,1fr)}#fiber-tab-topology.nm-show-panel .nm-inspector{display:none}}
+@media(max-width:900px){
+#fiber-tab-topology header strong{display:none}
+#fiber-tab-topology header{gap:4px;padding:5px}
+#fiber-tab-topology button,#fiber-tab-topology summary{padding:6px;min-height:36px}
+#fiber-tab-topology .nm-options{gap:4px;padding:5px;justify-content:space-between}
+#fiber-tab-topology .nm-options button{font-size:11px;padding:5px}
+#fiber-tab-topology .nm-body{display:flex;flex-direction:column}
+#fiber-tab-topology .nm-canvas{flex:1;order:0}
+#fiber-tab-topology .nm-palette{order:1;grid-template-columns:repeat(6,minmax(0,1fr));flex-shrink:0;gap:3px;padding:4px;border-top:1px solid #455064;overflow:hidden}
+#fiber-tab-topology .nm-palette button{min-height:44px;padding:2px}
+#fiber-tab-topology .nm-palette b{font-size:17px;line-height:18px}
+#fiber-tab-topology .nm-inspector{display:none;position:absolute;top:0;bottom:0;right:0;width:min(285px,90%);background:#202b3b;z-index:5;box-shadow:-6px 0 20px #0006}
+#fiber-tab-topology.nm-show-panel .nm-inspector{display:block}
+#fiber-tab-topology .nm-file{position:fixed;right:8px;top:130px;max-height:calc(100dvh - 150px);overflow:auto}
+html.fiber-portal-mode #fiber-main-tabs>.nav-item{flex-basis:33.333%!important}
+}
+@media(max-height:500px) and (max-width:900px){#fiber-tab-topology .nm-palette{grid-template-columns:repeat(12,minmax(0,1fr))}#fiber-tab-topology .nm-palette button{min-height:37px}#fiber-tab-topology .nm-palette span{font-size:8px}#fiber-tab-topology footer{padding:2px 8px;min-height:20px}}
+
+#fiber-tab-topology .nm-picture-controls{display:grid;gap:10px;margin-top:18px;padding-top:14px;border-top:1px solid #566176}
+#fiber-tab-topology .nm-picture-controls small{color:#b4c3d8}
+#fiber-tab-topology #nm-picture-preview{background:#171e28;padding:8px;text-align:center;color:#b4c3d8;border-radius:6px}
+#fiber-tab-topology #nm-picture-preview img{max-width:100%;max-height:170px;object-fit:contain}
+#fiber-tab-topology #nm-picture-file{width:100%;font-size:11px}
+@media(min-width:901px){#fiber-tab-topology .nm-palette{grid-template-rows:repeat(12,minmax(0,1fr));gap:3px}#fiber-tab-topology .nm-palette button{min-height:0;padding:2px}#fiber-tab-topology .nm-palette b{font-size:19px;line-height:20px}}
+
+#fiber-tab-topology #nm-library{width:min(920px,calc(100vw - 20px));max-height:calc(100dvh - 30px);color:#e4edf9;background:#202b3b;border:1px solid #64748b;border-radius:10px;padding:16px;overflow:auto}
+#nm-library::backdrop{background:#000a}
+#fiber-tab-topology .nm-library-heading,#fiber-tab-topology .nm-library-filters{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+#fiber-tab-topology .nm-library-heading strong,#fiber-tab-topology #nm-library-search{flex:1;min-width:0}
+#fiber-tab-topology #nm-library-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:12px 0;max-height:58dvh;overflow:auto}
+#fiber-tab-topology #nm-library-items button{display:flex;flex-direction:column;align-items:center;gap:8px;white-space:normal;min-width:0;padding:10px}
+#fiber-tab-topology #nm-library-items img{width:100%;height:88px;object-fit:contain;background:#e6eaf0;border-radius:5px;padding:6px}
+#fiber-tab-topology #nm-library-items span{overflow-wrap:anywhere;font-size:12px}
+#fiber-tab-topology #nm-library-items small,#fiber-tab-topology .nm-library-credit{color:#b4c3d8;font-size:11px}
+#fiber-tab-topology .nm-library-credit a{color:#93c5fd}
+@media(max-width:600px){#fiber-tab-topology .nm-library-filters{flex-direction:column;align-items:stretch}#fiber-tab-topology #nm-library-items{grid-template-columns:repeat(2,minmax(0,1fr))}#fiber-tab-topology #nm-name{width:40px}#fiber-tab-topology #nm-library{padding:10px}}
+#fiber-tab-topology .nm-utility-dialog{width:min(650px,calc(100vw - 20px));max-height:calc(100dvh - 30px);overflow:auto;background:#202b3b;color:#e4edf9;border:1px solid #64748b;border-radius:10px;padding:16px}
+#fiber-tab-topology .nm-utility-dialog::backdrop{background:#0009}
+#fiber-tab-topology .nm-utility-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+#fiber-tab-topology #nm-nav-search{width:100%;margin-bottom:10px}
+#fiber-tab-topology #nm-nav-results{display:grid;gap:7px}
+#fiber-tab-topology #nm-nav-results button{text-align:left;white-space:normal;display:grid;gap:5px;overflow-wrap:anywhere}
+#fiber-tab-topology #nm-nav-results span,#fiber-tab-topology .nm-utility-dialog p{color:#b4c3d8;font-size:12px}
+#fiber-tab-topology #nm-review-results section{padding:14px 0;border-bottom:1px solid #566176}
+#fiber-tab-topology #nm-review-results button{margin:3px;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+@media(max-width:600px){#fiber-tab-topology .nm-options{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}#fiber-tab-topology .nm-options button{white-space:normal;padding:3px;min-height:30px}#fiber-tab-topology .nm-options #nm-select{font-size:10px}}

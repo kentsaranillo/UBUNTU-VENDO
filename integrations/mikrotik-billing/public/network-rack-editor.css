@@ -1,0 +1,24 @@
+#nr-dialog{width:min(1000px,calc(100vw - 20px));max-height:calc(100dvh - 24px);padding:16px;background:#202b3b;color:#e4edf9;border:1px solid #64748b;border-radius:9px;font:13px system-ui,sans-serif;overflow:auto}
+#nr-dialog::backdrop{background:#000a}
+#nr-dialog header,#nr-dialog .nr-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+#nr-dialog header{justify-content:space-between}
+#nr-dialog button,#nr-dialog input,#nr-dialog select{background:#303e52;color:#edf4ff;border:1px solid #64748b;border-radius:4px;padding:7px;font:inherit;max-width:100%;min-width:0}
+#nr-dialog button{cursor:pointer}#nr-dialog button:disabled{opacity:.45;cursor:default}
+#nr-dialog button:focus-visible{outline:2px solid #fbbf24}
+#nr-dialog label{display:grid;gap:5px;margin:8px 0;min-width:0}
+#nr-dialog h3{font-size:15px}#nr-dialog p{color:#b9c8dd;line-height:1.5}
+#nr-dialog .nr-columns{display:grid;grid-template-columns:minmax(220px,1fr) minmax(280px,1.5fr);gap:20px}
+#nr-dialog .nr-columns section{min-width:0}
+#nr-stock{display:grid;gap:5px;max-height:220px;overflow:auto;margin-bottom:12px}
+#nr-stock button{text-align:left;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+#nr-stock small{color:#b9c8dd}
+#nr-slots{border:5px solid #77879e;padding:4px;background:#111a27}
+#nr-dialog .nr-slot{display:grid;grid-template-columns:35px minmax(0,1fr) 65px;align-items:center;gap:6px;width:100%;height:33px;border-radius:0;border:1px solid #4c5b70;background:#182235;padding:3px;font-size:11px;text-align:left}
+#nr-dialog .nr-slot span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nr-dialog .nr-slot.nr-filled{background:#244767;border-color:#6da0c4}
+#nr-dialog .nr-slot img{width:60px;max-height:26px;object-fit:contain}
+#nr-message{position:sticky;bottom:-16px;background:#202b3b;border-top:1px solid #64748b;padding:10px;margin-bottom:0;min-height:36px}
+@media(max-width:650px){#nr-dialog{padding:10px}#nr-dialog .nr-columns{grid-template-columns:1fr}#nr-stock{max-height:130px}#nr-dialog .nr-slot{height:36px}#nr-message{bottom:-10px}}
+#nr-dialog .nr-mobile-tabs{display:none}
+@media(max-width:650px){#nr-dialog .nr-mobile-tabs{display:flex;gap:8px;margin:8px 0}#nr-dialog:not(.nr-view-elevation) .nr-elevation{display:none}#nr-dialog.nr-view-elevation .nr-equipment{display:none}#nr-dialog:not(.nr-view-elevation) #nr-show-equipment,#nr-dialog.nr-view-elevation #nr-show-elevation{background:#285989}}
+#nr-slots{max-height:60dvh;overflow-y:auto;overscroll-behavior:contain}

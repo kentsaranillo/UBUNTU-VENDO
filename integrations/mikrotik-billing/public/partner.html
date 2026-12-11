@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Partner Portal</title>
+<link rel="manifest" href="/manifest-partner.webmanifest">
+<meta name="theme-color" content="#0aa05a">
+<link rel="apple-touch-icon" href="/app-icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.1/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+  :root{--g:#0aa05a;--g2:#12c46a;--gd:#064e3b;--ink:#0d1f17;--mut:#7c8b83;--bg:#eef4f0;--card:#fff;--line:#e6efe9;
+    --red:#e11d48;--amber:#e07b1a;--r:22px;--sh:0 8px 24px rgba(10,110,60,.07);--shg:0 14px 32px rgba(10,160,90,.30)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Plus Jakarta Sans',system-ui,-apple-system,Arial,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh;-webkit-font-smoothing:antialiased}
+  .hidden{display:none!important}
+  .small{font-size:12.5px;color:var(--mut)}
+  input{width:100%;padding:13px 14px;border:1px solid #dbe6df;border-radius:14px;font-size:16px;font-family:inherit;background:#f7faf8;color:var(--ink);margin-bottom:12px}
+  input:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 4px rgba(10,160,90,.13);background:#fff}
+  label{font-size:12.5px;font-weight:700;color:var(--mut);display:block;margin-bottom:6px}
+  .btn{border:none;border-radius:15px;padding:14px 18px;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit}
+  .btn-primary{background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;width:100%;box-shadow:var(--shg)}
+  .err{color:var(--red);font-size:13px;margin-bottom:10px;display:none}
+
+  .login-shell{max-width:420px;margin:0 auto;padding:9vh 20px}
+  .glass{background:var(--card);border-radius:26px;padding:30px;box-shadow:var(--sh);text-align:center}
+  .login-logo{width:74px;height:74px;border-radius:22px;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;font-size:32px;box-shadow:var(--shg);overflow:hidden}
+  .login-logo img{width:100%;height:100%;object-fit:cover}
+
+  /* 108px clears the fixed .nav (bottom:16px + height:66px = 82px). The phone's gesture bar
+     is NOT part of that, so add it — without env() the bar lifts the nav onto the content. */
+  .app{max-width:600px;margin:0 auto;min-height:100vh;padding:0 16px calc(108px + env(safe-area-inset-bottom));position:relative}
+  .head{display:flex;align-items:center;gap:12px;padding:calc(16px + env(safe-area-inset-top)) 2px 16px}
+  .av{width:48px;height:48px;border-radius:16px;background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;flex:0 0 auto;box-shadow:var(--shg)}
+  .head .hi{font-size:12.5px;color:var(--mut);font-weight:600}.head .nm{font-size:19px;font-weight:800;letter-spacing:-.4px}
+
+  .wcard{border-radius:26px;padding:22px;color:#fff;margin-bottom:18px;position:relative;overflow:hidden;
+    background:linear-gradient(135deg,var(--gd),var(--g) 70%,var(--g2));box-shadow:var(--shg)}
+  .wcard::before{content:'';position:absolute;right:-30px;top:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.12)}
+  .wcard::after{content:'';position:absolute;right:24px;bottom:-60px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.07)}
+  .wcard .lbl{font-size:12px;font-weight:600;opacity:.9;text-transform:uppercase;letter-spacing:.6px;position:relative}
+  .wcard .bal{font-size:34px;font-weight:800;letter-spacing:-1px;margin:5px 0 2px;position:relative}
+  .wcard .meta{position:relative;margin-top:12px;font-size:12.5px;opacity:.95}
+  .chip{background:rgba(255,255,255,.2);border-radius:99px;padding:4px 11px;font-weight:700;font-size:11.5px}
+
+  .stats{display:flex;gap:12px;margin-bottom:24px}
+  .stat{flex:1;background:var(--card);border-radius:18px;padding:14px 8px;text-align:center;box-shadow:var(--sh)}
+  .stat .l{font-size:10.5px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+  .stat .v{font-size:17px;font-weight:800;margin-top:5px}
+  .stat.g .v{color:var(--g)}
+
+  .sec{font-size:17px;font-weight:800;margin:6px 2px 14px;letter-spacing:-.3px}
+  .card{background:var(--card);border-radius:22px;padding:20px;margin-bottom:16px;box-shadow:var(--sh)}
+  .card h2{font-size:16px;font-weight:800;margin-bottom:14px}
+
+  .tx{display:flex;align-items:center;gap:13px;background:var(--card);border-radius:18px;padding:14px 15px;margin-bottom:11px;box-shadow:var(--sh)}
+  .tx .ti{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:19px;flex:0 0 auto;background:#e6f7ee;color:var(--g)}
+  .tx.out .ti{background:#fdeaea;color:var(--red)}
+  .tx .tt{font-size:14.5px;font-weight:800}.tx .ss{font-size:12px;color:var(--mut);margin-top:2px}
+  .tx .amt{margin-left:auto;font-weight:800;font-size:14.5px}.tx .amt.g{color:var(--g)}.tx .amt.r{color:var(--red)}
+  .empty{text-align:center;color:var(--mut);font-size:13px;padding:26px 0}.empty i{font-size:30px;display:block;margin-bottom:6px;color:#bcd3c6}
+
+  .nav{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(568px,calc(100% - 32px));
+    background:var(--ink);border-radius:24px;height:66px;display:flex;justify-content:space-around;align-items:center;padding:0 10px;box-shadow:0 18px 40px rgba(6,40,26,.4);z-index:40}
+  .ni{display:flex;flex-direction:column;align-items:center;gap:3px;color:#8fb3a3;font-size:10.5px;font-weight:700;padding:7px 16px;border-radius:15px;cursor:pointer}
+  .ni i{font-size:21px}.ni.on{background:linear-gradient(135deg,var(--g),var(--g2));color:#fff}
+
+  .toast{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:14px;font-size:13.5px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90%;z-index:60}
+  .toast.show{opacity:1}
+</style>
+<link href="/theme.css?v=green1" rel="stylesheet">
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="view-login" class="login-shell">
+  <div class="glass">
+    <div class="login-logo" id="login-logo"><i class="bi bi-graph-up-arrow"></i></div>
+    <h1 id="login-company" style="font-size:22px;font-weight:800">Partner Portal</h1>
+    <p class="small" style="margin:8px 0 20px">Investor login — view your earnings &amp; payouts</p>
+    <form onsubmit="return doLogin(event)" style="text-align:left">
+      <label>Investor ID</label>
+      <input type="text" id="login-email" autocomplete="username" placeholder="Your 6-digit Portal ID (or email)" required>
+      <label>Password</label>
+      <input type="password" id="login-password" autocomplete="current-password" placeholder="Your 6-digit Portal ID" required>
+      <div class="err" id="login-err"></div>
+      <button class="btn btn-primary" id="login-btn">Sign In</button>
+      <div class="small" style="text-align:center;margin-top:14px">Default login: your <b>6-digit Portal ID</b> as both username and password.</div>
+    </form>
+  </div>
+</div>
+
+<!-- PORTAL -->
+<div id="view-portal" class="hidden"><div class="app">
+  <div class="head">
+    <span id="brandLogo" class="av"><i class="bi bi-graph-up-arrow"></i></span>
+    <div><div class="hi">Welcome back</div><div class="nm" id="p-name">—</div></div>
+  </div>
+
+  <!-- HOME -->
+  <section id="tab-home">
+    <div class="wcard">
+      <div class="lbl">Total earnings</div>
+      <div class="bal" id="k-earned">—</div>
+      <div class="meta" id="p-stake"></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="l">Paid to you</div><div class="v" id="k-paid">—</div></div>
+      <div class="stat"><div class="l">Balance</div><div class="v" id="k-balance">—</div></div>
+      <div class="stat g"><div class="l">ROI</div><div class="v" id="k-roi">—</div></div>
+    </div>
+    <div class="sec">Payouts received</div>
+    <div id="p-payouts"></div>
+  </section>
+
+  <!-- STATEMENTS -->
+  <section id="tab-statements" class="hidden">
+    <div class="sec">Monthly distributions</div>
+    <div id="p-dist"></div>
+    <div class="sec" style="margin-top:8px">Capital movements</div>
+    <div id="p-capital"></div>
+  </section>
+
+  <!-- PROFILE -->
+  <section id="tab-profile" class="hidden">
+    <div class="wcard" style="text-align:center;padding-top:26px">
+      <div class="av" style="margin:0 auto 10px;width:64px;height:64px;border-radius:22px;font-size:22px;background:rgba(255,255,255,.22)"><i class="bi bi-person"></i></div>
+      <div style="font-size:19px;font-weight:800" id="pf-name">—</div>
+      <div class="lbl" style="margin-top:2px" id="pf-stake">—</div>
+    </div>
+    <div class="card">
+      <h2>Change Password</h2>
+      <label>Current password</label>
+      <input type="password" id="cp-cur" autocomplete="current-password">
+      <label>New password (min 6 characters)</label>
+      <input type="password" id="cp-new" autocomplete="new-password">
+      <button class="btn btn-primary" onclick="changePassword()">Update Password</button>
+    </div>
+    <button class="btn" onclick="doLogout()" style="width:100%;background:#fdeaea;color:var(--red)"><i class="bi bi-box-arrow-right"></i> Sign out</button>
+  </section>
+
+  <div class="nav">
+    <div class="ni on" data-tab="home" onclick="ptab('home')"><i class="bi bi-house-door"></i>Home</div>
+    <div class="ni" data-tab="statements" onclick="ptab('statements')"><i class="bi bi-file-earmark-text"></i>Statements</div>
+    <div class="ni" data-tab="profile" onclick="ptab('profile')"><i class="bi bi-person"></i>Profile</div>
+  </div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const peso = v => '₱' + Number(v || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 });
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+let _tt; function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(_tt); _tt=setTimeout(()=>t.classList.remove('show'),3500); }
+
+function ptab(name){
+  ['home','statements','profile'].forEach(t=>$('tab-'+t).classList.toggle('hidden', t!==name));
+  document.querySelectorAll('.nav .ni').forEach(n=>n.classList.toggle('on', n.getAttribute('data-tab')===name));
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+async function loadBranding(){
+  try{
+    const b = await (await fetch('/api/portal/public/branding')).json();
+    if(b && b.name && b.name.trim().toLowerCase()!=='your isp'){ $('login-company').textContent=b.name; document.title=b.name+' — Partner Portal'; }
+    if(b && b.logo){ $('login-logo').innerHTML=`<img src="${esc(b.logo)}" alt="">`; $('brandLogo').innerHTML=`<img src="${esc(b.logo)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:16px">`; }
+  }catch(_){}
+}
+
+async function api(path, method='GET', body=null){
+  const opts={ method, headers:{'Content-Type':'application/json'}, credentials:'same-origin' };
+  if(body) opts.body=JSON.stringify(body);
+  const r=await fetch('/api/partner-portal'+path, opts);
+  const d=await r.json().catch(()=>({}));
+  if(r.status===401 && path!=='/login'){ show('login'); throw new Error('Please sign in'); }
+  if(!r.ok) throw new Error(d.error || 'Request failed');
+  return d;
+}
+function show(v){ $('view-login').classList.toggle('hidden', v!=='login'); $('view-portal').classList.toggle('hidden', v!=='portal'); }
+
+async function doLogin(ev){
+  ev.preventDefault();
+  const btn=$('login-btn'), err=$('login-err'); btn.disabled=true; err.style.display='none';
+  try{ await api('/login','POST',{ email:$('login-email').value.trim(), password:$('login-password').value }); $('login-password').value=''; await loadPortal(); }
+  catch(e){ err.textContent=e.message; err.style.display='block'; }
+  finally{ btn.disabled=false; }
+  return false;
+}
+async function doLogout(){ try{ await api('/logout','POST'); }catch(_){} show('login'); }
+
+async function loadPortal(){
+  const d=await api('/summary');
+  $('p-name').textContent=(d.partner.name||'').split(' ')[0];
+  $('pf-name').textContent=d.partner.name||'—';
+  $('k-earned').textContent=peso(d.earned);
+  $('k-paid').textContent=peso(d.paid);
+  $('k-balance').textContent=peso(d.balance);
+  $('k-balance').style.color = d.balance>0 ? 'var(--red)' : 'var(--ink)';
+  $('k-roi').textContent = d.roi_pct==null ? '—' : d.roi_pct+'%';
+  const stake = `${d.partner.share_pct}% share · capital ${peso(d.partner.capital)} · <span class="chip">${esc(d.partner.status)}</span>`;
+  $('p-stake').innerHTML = stake;
+  $('pf-stake').innerHTML = stake;
+
+  $('p-payouts').innerHTML = (d.payouts||[]).map(x=>`
+    <div class="tx"><div class="ti"><i class="bi bi-arrow-down-left"></i></div>
+      <div><div class="tt">Payout received</div><div class="ss">${esc(x.date)} · ${esc(x.method)}</div></div>
+      <span class="amt g">+${peso(x.amount)}</span></div>`).join('') || `<div class="empty"><i class="bi bi-wallet2"></i>No payouts yet</div>`;
+
+  $('p-dist').innerHTML = (d.distributions||[]).map(x=>`
+    <div class="tx"><div class="ti"><i class="bi bi-pie-chart"></i></div>
+      <div><div class="tt">${esc(x.month)}</div><div class="ss">Net ${peso(x.net_profit)} · your ${x.share_pct}%</div></div>
+      <span class="amt g">+${peso(x.amount)}</span></div>`).join('') || `<div class="empty"><i class="bi bi-pie-chart"></i>No distributions yet</div>`;
+
+  $('p-capital').innerHTML = (d.capital||[]).map(x=>{ const out=x.type==='withdrawal'; return `
+    <div class="tx ${out?'out':''}"><div class="ti"><i class="bi ${out?'bi-arrow-up-right':'bi-arrow-down-left'}"></i></div>
+      <div><div class="tt" style="text-transform:capitalize">${esc(x.type)}</div><div class="ss">${esc(x.date)}</div></div>
+      <span class="amt ${out?'r':'g'}">${out?'−':'+'}${peso(x.amount)}</span></div>`;}).join('') || `<div class="empty"><i class="bi bi-bank"></i>Opening capital only</div>`;
+  show('portal');
+}
+
+async function changePassword(){
+  const cur=$('cp-cur').value, nw=$('cp-new').value;
+  if(!nw || nw.length<6) return toast('New password must be at least 6 characters');
+  try{ await api('/change-password','POST',{current_password:cur,new_password:nw}); $('cp-cur').value=$('cp-new').value=''; toast('Password updated ✓'); }
+  catch(e){ toast(e.message); }
+}
+
+loadBranding();
+(async()=>{ try{ await loadPortal(); }catch(_){ show('login'); } })();
+</script>
+<script src="/pwa-install.js" data-scope="/partner"></script>
+</body>
+</html>

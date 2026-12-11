@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('node:assert/strict'),dgram=require('node:dgram');
+const config=require('../lib/olt-config'),t=require('../lib/olt-snmp')._test;
+const {seq,tlv,integer,oid,children}=t;
+(async()=>{const s=dgram.createSocket('udp4');await new Promise(r=>s.bind(0,'127.0.0.1',r));let writes=0,mode='ok';
+ s.on('message',(bytes,peer)=>{const e=children(children(bytes)[0].body),p=children(e[2].body),vars=children(p[3].body);if(e[2].tag===163)writes++;else assert.equal(e[2].tag,160);if(mode==='drop')return;
+ const res=seq(integer(1),tlv(4,e[1].body),tlv(162,Buffer.concat([tlv(2,p[0].body),integer(0),integer(0),seq(...vars.map(v=>{const pair=children(v.body);return seq(tlv(6,pair[0].body),e[2].tag===163?tlv(pair[1].tag,pair[1].body):tlv(4,Buffer.from('Current')));}))])));s.send(res,peer.port,peer.address);});
+ try{const cfg={host:'127.0.0.1',port:s.address().port,community:'fixture',timeout:50};
+ const bindings=[{oid:'1.3.6.1.4.1.50224.3.3.2.1.2.16777473',type:'text',value:'New ONU name'}];
+ assert.equal((await config._test.exchange(cfg,bindings))[0].value.toString(),'Current');assert.equal(writes,0);
+ assert.equal((await config._test.exchange(cfg,bindings,true))[0].value.toString(),'New ONU name');assert.equal(writes,1);
+ mode='drop';await assert.rejects(config._test.exchange(cfg,bindings,true),/outcome is unknown/);assert.equal(writes,2,'A timed-out SET must never be retried');
+ const fields=[{key:'name',label:'Name',type:'text',max:64,supported:true,value:'Old'},{key:'admin',label:'State',type:'choice',choices:[[1,'Up'],[2,'Down']],supported:true,value:1}];
+ assert.deepEqual(config.changes({fields},{name:'New',admin:'2'}).map(x=>x.after),['New',2]);
+ for(const values of [{oid:'anything'},{admin:3},{admin:null},{admin:true},{name:'x\n'},{name:'ü'.repeat(33)},{name:'Old'}])assert.throws(()=>config.changes({fields},values));
+ for(const admin of [[1],{valueOf:()=>1},' ',[]])assert.throws(()=>config.changes({fields},{admin}));
+ const o={vendor:'VSOL',model:'V1600D4-DP-2AC',technology:'EPON',host:'192.0.2.1'},u={device_index:'1.2',pon:1,onu_no:2};
+ assert.equal(config.schema(o,u).fields.length,1);assert.throws(()=>config.schema({...o,model:'unknown'},u));
+ console.log('OLT config protocol tests passed: GET/SET, validation, supported fields, no write retries.');
+ }finally{s.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

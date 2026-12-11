@@ -7,8 +7,10 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Kingslink · My account</title>
 <link rel="icon" href="/assets/defaults/vendo-logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/customer.css?v=1">
-<script src="/assets/customer.js?v=2" defer></script>
+<link rel="stylesheet" href="/assets/customer.css?v=2">
+<script src="/assets/print-documents.js?v=1" defer></script>
+<script src="/assets/customer.js?v=3" defer></script>
+<link rel="stylesheet" href="/assets/print-documents.css?v=1">
 </head>
 <body>
 <header class="brand-bar"><a class="brand" href="/customer" aria-label="Kingslink customer account"><span class="brand-mark" aria-hidden="true">K</span><span>KINGSLINK<small>CUSTOMER ACCOUNT</small></span></a><span class="brand-caption">Your connection, clearly.</span></header>
@@ -22,7 +24,7 @@
 <nav class="account-nav" aria-label="Customer account"><button type="button" data-view="overview" aria-pressed="true">Overview</button><button type="button" data-view="services" aria-pressed="false">My services</button><button type="button" data-view="billing" aria-pressed="false">Billing</button><button type="button" data-view="support" aria-pressed="false">Support</button><button type="button" data-view="security" aria-pressed="false">Security</button></nav>
 <p id="accountMessage" class="message" role="status" aria-live="polite"></p><div id="accountContent"></div>
 </section>
-<dialog id="customerInvoice" aria-labelledby="invoiceTitle"><div class="dialog-heading"><h2 id="invoiceTitle">Invoice</h2><button id="closeInvoice" type="button" class="icon-button" aria-label="Close invoice">×</button></div><div id="invoiceContent"></div></dialog>
+<dialog id="customerInvoice" aria-labelledby="invoiceTitle"><div class="dialog-heading"><h2 id="invoiceTitle">Invoice</h2><button id="closeInvoice" type="button" class="icon-button" aria-label="Close invoice">×</button></div><div id="invoiceContent"></div><p id="customerPrintMessage" class="message" role="status"></p><div class="customer-document-actions"><button type="button" class="primary" id="printCustomerDocument">Print / Save PDF</button></div></dialog>
 </main>
 <footer><span>Kingslink customer care</span><span>Clear bills. Connected people.</span></footer>
 </body>

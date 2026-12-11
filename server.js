@@ -2278,6 +2278,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       }
       if (['/erp','/isp'].some(prefix=>pathname===prefix || pathname.startsWith(prefix+'/'))) return json(res,404,{error:'Not found'});
       if(method==='GET'&&['/customer','/customer/'].includes(pathname))return sendFile(req,res,path.join(PUBLIC_DIR,'customer.html'));
+      if(method==='GET'&&pathname==='/isp-billing'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(require('./tools/isp-imported-ui').html());return;}
+      if(method==='GET'&&pathname.startsWith('/isp-billing/assets/')){const file=require('./tools/isp-imported-ui').asset(pathname.slice('/isp-billing/assets/'.length));return file?sendFile(req,res,file):json(res,404,{error:'Not found'});}
       if (method === 'GET' && pathname === '/admin') return sendFile(req, res, path.join(PUBLIC_DIR, 'admin.html'));
       if (method === 'GET' && ['/seller', '/collector'].includes(pathname)) return sendFile(req, res, path.join(PUBLIC_DIR, 'staff.html'));
       if (method === 'GET' && pathname.startsWith('/assets/')) {

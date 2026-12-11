@@ -5,11 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>ISP · Kingslink</title>
-  <link rel="stylesheet" href="/isp/assets/style.css?v=6">
+  <link rel="stylesheet" href="/isp/assets/style.css?v=7">
   <link rel="stylesheet" href="/isp/assets/tools-base.css?v=1">
   <link rel="stylesheet" href="/isp/assets/tools.css?v=1">
   <script src="/isp/assets/tools.js?v=5" defer></script>
-  <script src="/isp/assets/app.js?v=9" defer></script>
+  <script src="/assets/print-documents.js?v=1" defer></script>
+  <script src="/isp/assets/app.js?v=10" defer></script>
+<link rel="stylesheet" href="/assets/print-documents.css?v=1">
 </head>
 <body>
   <a class="skip-link" href="#erpMain">Skip to workspace</a>
@@ -37,7 +39,7 @@
         <div class="page-heading"><div><div class="eyebrow" id="erpEyebrow">YOUR DAILY WORKSPACE</div><h1 id="erpTitle">Overview</h1><p id="erpSubtitle">Customers, collections and connections in one place.</p></div><button type="button" class="primary-button" id="newConnectionButton"><span data-icon="plus"></span>Add client</button></div>
         <nav id="ispModuleTabs" class="module-tabs" aria-label="Workspace sections" hidden></nav>
         <div id="erpStatus" class="notice" role="status" aria-live="polite" hidden></div>
-        <div class="workspace-tools"><label class="search-field"><span data-icon="search"></span><input type="search" id="erpSearch" placeholder="Search this workspace…" aria-label="Search workspace"></label><span class="updated" id="erpUpdated">Loading records…</span></div>
+        <div class="workspace-tools"><label class="search-field"><span data-icon="search"></span><input type="search" id="erpSearch" placeholder="Search this workspace…" aria-label="Search workspace"></label><button type="button" class="secondary-button" id="printViewButton">Print view</button><span class="updated" id="erpUpdated">Loading records…</span></div>
         <main id="erpMain" tabindex="-1" aria-busy="true"><div id="erpBasicView"><div class="loading-state">Loading your workspace…</div></div><section id="ispToolsHost" hidden aria-label="ISP module"></section></main>
         <footer class="workspace-footer"><span>ISP <span class="footer-dot">·</span> Powered by VendoOS</span><span>Customer service, clearly connected.</span></footer>
       </div>

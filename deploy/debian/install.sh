@@ -85,7 +85,7 @@ fi
 if ! id vendo >/dev/null 2>&1; then useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin vendo; fi
 install -d -m 0755 "$APP_DIR" "$CONFIG_DIR"
 install -d -m 0750 -o vendo -g vendo "$DATA_DIR_DEFAULT" /var/backups/debian-vendoos
-rsync -a --delete --exclude data --exclude backups --exclude .git --exclude .pio --exclude node_modules "$SOURCE_DIR/" "$APP_DIR/"
+rsync -a --delete --exclude /data --exclude /backups --exclude .git --exclude .pio --exclude node_modules "$SOURCE_DIR/" "$APP_DIR/"
 chown -R root:root "$APP_DIR"
 find "$APP_DIR" -type d -exec chmod 0755 {} +
 find "$APP_DIR" -type f -exec chmod 0644 {} +

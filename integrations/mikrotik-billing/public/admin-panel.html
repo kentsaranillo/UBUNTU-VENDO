@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Management Panel - MikroTik Billing</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: #f5f5f5;
+      color: #333;
+    }
+
+    .container {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      background: #1a1a2e;
+      color: white;
+      padding: 20px;
+      overflow-y: auto;
+      position: fixed;
+      height: 100vh;
+      left: 0;
+      top: 0;
+    }
+
+    .sidebar h1 {
+      font-size: 18px;
+      margin-bottom: 30px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid #444;
+    }
+
+    .sidebar nav a {
+      display: block;
+      padding: 12px 15px;
+      color: #ccc;
+      text-decoration: none;
+      margin-bottom: 5px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .sidebar nav a:hover,
+    .sidebar nav a.active {
+      background: #0f3460;
+      color: #00d4ff;
+      border-left: 3px solid #00d4ff;
+      padding-left: 12px;
+    }
+
+    /* Main Content */
+    .main {
+      margin-left: 260px;
+      flex: 1;
+      padding: 30px;
+      overflow-y: auto;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .header h1 {
+      font-size: 28px;
+      color: #1a1a2e;
+    }
+
+    .status-badge {
+      padding: 8px 16px;
+      background: #4caf50;
+      color: white;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .status-badge.error {
+      background: #f44336;
+    }
+
+    .status-badge.warning {
+      background: #ff9800;
+    }
+
+    /* Sections */
+    .section {
+      display: none;
+      animation: fadeIn 0.3s;
+    }
+
+    .section.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    /* Cards */
+    .card {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+
+    .card h2 {
+      font-size: 18px;
+      margin-bottom: 15px;
+      color: #1a1a2e;
+      border-bottom: 2px solid #0f3460;
+      padding-bottom: 10px;
+    }
+
+    .card h3 {
+      font-size: 14px;
+      margin-top: 15px;
+      margin-bottom: 10px;
+      color: #555;
+    }
+
+    /* Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    .metric {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 20px;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .metric.success {
+      background: linear-gradient(135deg, #4caf50 0%, #45a049 100%);
+    }
+
+    .metric.warning {
+      background: linear-gradient(135deg, #ff9800 0%, #fb8c00 100%);
+    }
+
+    .metric.error {
+      background: linear-gradient(135deg, #f44336 0%, #e53935 100%);
+    }
+
+    .metric .value {
+      font-size: 32px;
+      font-weight: bold;
+      margin-bottom: 5px;
+    }
+
+    .metric .label {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+
+    /* Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+
+    th {
+      background: #f5f5f5;
+      padding: 12px;
+      text-align: left;
+      font-weight: 600;
+      border-bottom: 2px solid #ddd;
+      font-size: 13px;
+    }
+
+    td {
+      padding: 12px;
+      border-bottom: 1px solid #eee;
+      font-size: 13px;
+    }
+
+    tr:hover {
+      background: #f9f9f9;
+    }
+
+    /* Buttons */
+    button {
+      padding: 10px 20px;
+      background: #0f3460;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.3s;
+      margin-right: 10px;
+      margin-top: 10px;
+    }
+
+    button:hover {
+      background: #1a5490;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+
+    button.success {
+      background: #4caf50;
+    }
+
+    button.success:hover {
+      background: #45a049;
+    }
+
+    button.danger {
+      background: #f44336;
+    }
+
+    button.danger:hover {
+      background: #da190b;
+    }
+
+    /* Forms */
+    .form-group {
+      margin-bottom: 15px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 600;
+      color: #555;
+      font-size: 13px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #0f3460;
+      box-shadow: 0 0 5px rgba(15, 52, 96, 0.3);
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: bold;
+      margin-right: 5px;
+    }
+
+    .badge.enabled {
+      background: #d4edda;
+      color: #155724;
+    }
+
+    .badge.disabled {
+      background: #f8d7da;
+      color: #721c24;
+    }
+
+    .badge.configured {
+      background: #d1ecf1;
+      color: #0c5460;
+    }
+
+    /* Alert */
+    .alert {
+      padding: 15px;
+      margin-bottom: 15px;
+      border-radius: 5px;
+      border-left: 4px solid;
+    }
+
+    .alert.success {
+      background: #d4edda;
+      border-color: #28a745;
+      color: #155724;
+    }
+
+    .alert.error {
+      background: #f8d7da;
+      border-color: #f44336;
+      color: #721c24;
+    }
+
+    .alert.info {
+      background: #d1ecf1;
+      border-color: #0f3460;
+      color: #0c5460;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .sidebar {
+        width: 100%;
+        height: auto;
+        position: static;
+        margin-bottom: 20px;
+      }
+
+      .main {
+        margin-left: 0;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: #999;
+    }
+
+    .spinner {
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid #0f3460;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 15px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+  <link href="/theme.css" rel="stylesheet">
+</head>
+<body>
+  <div class="container">
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+      <h1>🛠️ Admin Panel</h1>
+      <nav>
+        <a class="nav-link active" data-section="dashboard">📊 Dashboard</a>
+        <a class="nav-link" data-section="payment-gateways">💳 Payment Gateways</a>
+        <a class="nav-link" data-section="sms-settings">📱 SMS Settings</a>
+        <a class="nav-link" data-section="bir-compliance">📋 BIR Compliance</a>
+        <a class="nav-link" data-section="customer-portal">👥 Customer Portal</a>
+        <a class="nav-link" data-section="transactions">💰 Transactions</a>
+        <a class="nav-link" data-section="audit-log">🔍 Audit Log</a>
+        <a class="nav-link" data-section="analytics-config">📈 Analytics</a>
+        <a class="nav-link" data-section="settings">⚙️ Settings</a>
+      </nav>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main">
+      <div class="header">
+        <h1 id="section-title">Dashboard</h1>
+        <div class="status-badge" id="system-status">Loading...</div>
+      </div>
+
+      <!-- Dashboard Section -->
+      <div id="dashboard" class="section active">
+        <div class="card">
+          <h2>System Status</h2>
+          <div class="grid" id="system-metrics">
+            <div class="loading"><div class="spinner"></div>Loading...</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Quick Access</h2>
+          <div class="grid">
+            <div class="metric">
+              <div class="value" id="active-gateways">--</div>
+              <div class="label">Payment Methods</div>
+            </div>
+            <div class="metric success">
+              <div class="value" id="customer-accounts">--</div>
+              <div class="label">Customer Accounts</div>
+            </div>
+            <div class="metric warning">
+              <div class="value" id="pending-transactions">--</div>
+              <div class="label">Pending Transactions</div>
+            </div>
+            <div class="metric error">
+              <div class="value" id="audit-entries">--</div>
+              <div class="label">Audit Entries</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Payment Gateways Section -->
+      <div id="payment-gateways" class="section">
+        <div class="card">
+          <h2>Payment Gateway Configuration</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Gateway</th>
+                <th>Status</th>
+                <th>Currency</th>
+                <th>Fee</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="gateways-table">
+              <tr><td colspan="5" class="loading">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SMS Settings Section -->
+      <div id="sms-settings" class="section">
+        <div class="card">
+          <h2>SMS Notification Settings</h2>
+          <div id="sms-config">
+            <div class="loading"><div class="spinner"></div>Loading...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BIR Compliance Section -->
+      <div id="bir-compliance" class="section">
+        <div class="card">
+          <h2>BIR Tax Compliance</h2>
+          <div id="bir-config">
+            <div class="loading"><div class="spinner"></div>Loading...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Customer Portal Section -->
+      <div id="customer-portal" class="section">
+        <div class="card">
+          <h2>Customer Portal Management</h2>
+          <div id="portal-stats">
+            <div class="loading"><div class="spinner"></div>Loading...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Transactions Section -->
+      <div id="transactions" class="section">
+        <div class="card">
+          <h2>Transaction Management</h2>
+          <div id="transaction-stats">
+            <div class="loading"><div class="spinner"></div>Loading...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audit Log Section -->
+      <div id="audit-log" class="section">
+        <div class="card">
+          <h2>Audit Log Viewer</h2>
+          <button class="success" onclick="exportAuditLog()">📥 Export CSV</button>
+          <div id="audit-table">
+            <div class="loading"><div class="spinner"></div>Loading...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Analytics Config Section -->
+      <div id="analytics-config" class="section">
+        <div class="card">
+          <h2>Analytics Configuration</h2>
+          <div id="analytics-settings">
+            <div class="loading"><div class="spinner"></div>Loading...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Settings Section -->
+      <div id="settings" class="section">
+        <div class="card">
+          <h2>System Settings</h2>
+          <div id="system-settings">
+            <div class="loading"><div class="spinner"></div>Loading...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = '/api/admin';
+
+    // Navigation
+    document.querySelectorAll('.nav-link').forEach(link => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        const section = link.dataset.section;
+        showSection(section);
+      });
+    });
+
+    function showSection(sectionId) {
+      // Hide all sections
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+
+      // Show selected section
+      document.getElementById(sectionId).classList.add('active');
+      document.querySelector(`[data-section="${sectionId}"]`).classList.add('active');
+
+      // Update title
+      const titles = {
+        dashboard: '📊 Dashboard',
+        'payment-gateways': '💳 Payment Gateways',
+        'sms-settings': '📱 SMS Settings',
+        'bir-compliance': '📋 BIR Compliance',
+        'customer-portal': '👥 Customer Portal',
+        transactions: '💰 Transactions',
+        'audit-log': '🔍 Audit Log',
+        'analytics-config': '📈 Analytics',
+        settings: '⚙️ Settings'
+      };
+      document.getElementById('section-title').textContent = titles[sectionId] || 'Admin Panel';
+
+      // Load data
+      loadSectionData(sectionId);
+    }
+
+    async function loadSectionData(sectionId) {
+      try {
+        switch(sectionId) {
+          case 'dashboard':
+            loadDashboard();
+            break;
+          case 'payment-gateways':
+            loadPaymentGateways();
+            break;
+          case 'sms-settings':
+            loadSmsSettings();
+            break;
+          case 'bir-compliance':
+            loadBirCompliance();
+            break;
+          case 'customer-portal':
+            loadCustomerPortal();
+            break;
+          case 'transactions':
+            loadTransactions();
+            break;
+          case 'audit-log':
+            loadAuditLog();
+            break;
+          case 'analytics-config':
+            loadAnalyticsConfig();
+            break;
+          case 'settings':
+            loadSettings();
+            break;
+        }
+      } catch (e) {
+        console.error('Error loading section:', e);
+      }
+    }
+
+    async function loadDashboard() {
+      try {
+        const response = await fetch(`${API_BASE}/system-status`);
+        const data = await response.json();
+
+        let html = '';
+        for (const [key, value] of Object.entries(data.modules)) {
+          if (typeof value === 'object') {
+            html += `<div class="metric"><div class="value">✓</div><div class="label">${key}</div></div>`;
+          }
+        }
+        document.getElementById('system-metrics').innerHTML = html || '<p>No modules data</p>';
+      } catch (e) {
+        console.error('Error loading dashboard:', e);
+      }
+    }
+
+    async function loadPaymentGateways() {
+      try {
+        const response = await fetch(`${API_BASE}/payment-gateways`);
+        const { gateways } = await response.json();
+
+        let html = '';
+        for (const gw of gateways) {
+          const status = gw.configured ? '✓ Configured' : '✗ Not Configured';
+          const badgeClass = gw.configured ? 'configured' : 'disabled';
+          html += `
+            <tr>
+              <td><strong>${gw.name}</strong></td>
+              <td><span class="badge ${badgeClass}">${status}</span></td>
+              <td>${gw.currency}</td>
+              <td>${gw.fee_percent || 0}%</td>
+              <td>
+                <button class="success" onclick="testGateway('${gw.id}')">Test</button>
+              </td>
+            </tr>
+          `;
+        }
+        document.getElementById('gateways-table').innerHTML = html;
+      } catch (e) {
+        console.error('Error loading gateways:', e);
+      }
+    }
+
+    async function loadSmsSettings() {
+      try {
+        const response = await fetch(`${API_BASE}/sms-settings`);
+        const settings = await response.json();
+
+        const html = `
+          <div class="alert ${settings.configured ? 'success' : 'error'}">
+            ${settings.configured ? '✓' : '✗'} SMS Provider: ${settings.provider}
+          </div>
+          <p><strong>Status:</strong> ${settings.configured ? 'Configured' : 'Not Configured'}</p>
+          <p><strong>From Number:</strong> ${settings.from_number}</p>
+          <p><strong>Languages:</strong> ${settings.languages.join(', ')}</p>
+          <button class="success" onclick="testSms()">Send Test SMS</button>
+        `;
+        document.getElementById('sms-config').innerHTML = html;
+      } catch (e) {
+        console.error('Error loading SMS settings:', e);
+      }
+    }
+
+    async function loadBirCompliance() {
+      try {
+        const response = await fetch(`${API_BASE}/bir-settings`);
+        const settings = await response.json();
+
+        const schedule = await fetch(`${API_BASE}/bir-settings/filing-schedule`).then(r => r.json());
+
+        let html = `
+          <div class="form-group">
+            <label>TIN:</label>
+            <input type="text" value="${settings.tin}" readonly>
+          </div>
+          <div class="form-group">
+            <label>Company Name:</label>
+            <input type="text" value="${settings.company_name}" readonly>
+          </div>
+          <div class="form-group">
+            <label>VAT Rate:</label>
+            <input type="text" value="${(settings.vat_rate * 100)}%" readonly>
+          </div>
+          <h3>BIR Filings Recorded</h3>
+          `;
+
+          // Only filings somebody recorded appear here. The empty state says so explicitly: this
+          // panel used to show invented "filed" rows, which is worse than showing nothing because
+          // it reassures instead of prompting.
+          if (!schedule.schedule || !schedule.schedule.length) {
+            html += `<p style="padding:10px;border:1px solid #d9a441;background:#fdf6e6">
+              <strong>No filings recorded.</strong> ${schedule.note || ''}</p>`;
+          } else {
+            html += `<p style="color:#666;font-size:13px">${schedule.note || ''}</p>
+              <table>
+                <tr><th>Period</th><th>Form</th><th>Status</th><th>Filed</th><th>Reference</th></tr>`;
+            for (const item of schedule.schedule) {
+              html += `<tr>
+                <td>${item.period}</td>
+                <td>${item.form}</td>
+                <td><span class="badge ${item.status === 'filed' ? 'enabled' : 'disabled'}">${item.status}</span></td>
+                <td>${item.date || '—'}</td>
+                <td>${item.reference || '—'}</td>
+              </tr>`;
+            }
+            html += '</table>';
+          }
+        document.getElementById('bir-config').innerHTML = html;
+      } catch (e) {
+        console.error('Error loading BIR settings:', e);
+      }
+    }
+
+    async function loadCustomerPortal() {
+      try {
+        const response = await fetch(`${API_BASE}/customer-portal/stats`);
+        const stats = await response.json();
+
+        const html = `
+          <div class="grid">
+            <div class="metric">
+              <div class="value">${stats.total_accounts}</div>
+              <div class="label">Total Accounts</div>
+            </div>
+            <div class="metric success">
+              <div class="value">${stats.enabled_accounts}</div>
+              <div class="label">Enabled</div>
+            </div>
+            <div class="metric warning">
+              <div class="value">${stats.active_accounts}</div>
+              <div class="label">Active</div>
+            </div>
+          </div>
+          <h3>Recent Logins</h3>
+          <table>
+            <tr><th>Email</th><th>Last Login</th></tr>
+            ${stats.recent_logins.map(l => `<tr><td>${l.email}</td><td>${l.last_login || 'Never'}</td></tr>`).join('')}
+          </table>
+        `;
+        document.getElementById('portal-stats').innerHTML = html;
+      } catch (e) {
+        console.error('Error loading portal stats:', e);
+      }
+    }
+
+    async function loadTransactions() {
+      try {
+        const response = await fetch(`${API_BASE}/transactions/stats`);
+        const stats = await response.json();
+
+        const html = `
+          <div class="grid">
+            <div class="metric">
+              <div class="value">${stats.summary.total || 0}</div>
+              <div class="label">Total Transactions</div>
+            </div>
+            <div class="metric success">
+              <div class="value">₱${(stats.summary.total_completed || 0).toLocaleString()}</div>
+              <div class="label">Completed</div>
+            </div>
+            <div class="metric warning">
+              <div class="value">₱${(stats.summary.total_pending || 0).toLocaleString()}</div>
+              <div class="label">Pending</div>
+            </div>
+            <div class="metric error">
+              <div class="value">₱${(stats.summary.total_failed || 0).toLocaleString()}</div>
+              <div class="label">Failed</div>
+            </div>
+          </div>
+          <h3>By Gateway</h3>
+          <table>
+            <tr><th>Gateway</th><th>Count</th><th>Total</th></tr>
+            ${stats.by_gateway.map(g => `<tr><td>${g.gateway}</td><td>${g.count}</td><td>₱${g.total.toLocaleString()}</td></tr>`).join('')}
+          </table>
+        `;
+        document.getElementById('transaction-stats').innerHTML = html;
+      } catch (e) {
+        console.error('Error loading transactions:', e);
+      }
+    }
+
+    async function loadAuditLog() {
+      try {
+        const response = await fetch(`${API_BASE}/audit-log?limit=20`);
+        const { logs } = await response.json();
+
+        if (!logs || logs.length === 0) {
+          document.getElementById('audit-table').innerHTML = '<p>No audit logs yet</p>';
+          return;
+        }
+
+        let html = '<table><tr><th>Timestamp</th><th>Action</th><th>Table</th><th>User</th></tr>';
+        for (const log of logs) {
+          html += `<tr><td>${log.timestamp}</td><td>${log.action}</td><td>${log.table_name || '-'}</td><td>${log.username || log.user_id || '-'}</td></tr>`;
+        }
+        html += '</table>';
+        document.getElementById('audit-table').innerHTML = html;
+      } catch (e) {
+        console.error('Error loading audit log:', e);
+      }
+    }
+
+    async function loadAnalyticsConfig() {
+      try {
+        const response = await fetch(`${API_BASE}/analytics/config`);
+        const config = await response.json();
+
+        const html = `
+          <p><strong>Refresh Interval:</strong> ${config.dashboard.refresh_interval}s</p>
+          <p><strong>Auto Reports:</strong> ${config.reports.auto_generate ? 'Enabled' : 'Disabled'}</p>
+          <p><strong>Report Frequency:</strong> ${config.reports.frequency}</p>
+          <p><strong>Export Formats:</strong> ${config.reports.export_formats.join(', ')}</p>
+          <p><strong>Data Retention:</strong> ${config.retention.days} days</p>
+        `;
+        document.getElementById('analytics-settings').innerHTML = html;
+      } catch (e) {
+        console.error('Error loading analytics config:', e);
+      }
+    }
+
+    async function loadSettings() {
+      try {
+        const response = await fetch(`${API_BASE}/settings`);
+        const settings = await response.json();
+
+        const html = `
+          <div class="form-group">
+            <label>Application Name:</label>
+            <input type="text" value="${settings.general.app_name}" readonly>
+          </div>
+          <div class="form-group">
+            <label>Version:</label>
+            <input type="text" value="${settings.general.version}" readonly>
+          </div>
+          <div class="form-group">
+            <label>Timezone:</label>
+            <input type="text" value="${settings.general.timezone}" readonly>
+          </div>
+          <div class="form-group">
+            <label>Currency:</label>
+            <input type="text" value="${settings.general.currency}" readonly>
+          </div>
+        `;
+        document.getElementById('system-settings').innerHTML = html;
+      } catch (e) {
+        console.error('Error loading settings:', e);
+      }
+    }
+
+    async function testGateway(gatewayId) {
+      try {
+        const response = await fetch(`${API_BASE}/payment-gateways/${gatewayId}/test`, { method: 'POST' });
+        const result = await response.json();
+        alert(`${result.status === 'ok' ? '✓' : '✗'} ${result.message || result.error}`);
+      } catch (e) {
+        alert('Error testing gateway: ' + e.message);
+      }
+    }
+
+    async function testSms() {
+      const phone = prompt('Enter phone number (e.g., +639171234567):');
+      if (!phone) return;
+
+      try {
+        const response = await fetch(`${API_BASE}/sms-settings/test`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone_number: phone })
+        });
+        const result = await response.json();
+        alert(result.message || result.error);
+      } catch (e) {
+        alert('Error sending test SMS: ' + e.message);
+      }
+    }
+
+    async function exportAuditLog() {
+      // No date params → server exports the full log up to today (local time).
+      window.location.href = `${API_BASE}/audit-log/export`;
+    }
+
+    // Load initial section
+    loadDashboard();
+  </script>
+</body>
+</html>
