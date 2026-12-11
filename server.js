@@ -2159,8 +2159,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       const rawPath = String(req.url || '').split('?')[0];
       let rawErpPath = rawPath;
       try { rawErpPath = decodeURIComponent(rawPath).replaceAll('\\','/'); } catch {}
-      if (rawErpPath === '/erp' || rawErpPath.startsWith('/erp/')) {
-        const erpFiles={'/erp':'index.html','/erp/':'index.html','/erp/assets/app.js':'app.js','/erp/assets/style.css':'style.css'};
+      if (['/erp','/isp'].some(prefix=>rawErpPath===prefix || rawErpPath.startsWith(prefix+'/'))) {
+        const erpFiles={'/isp':'index.html','/isp/':'index.html','/isp/assets/app.js':'app.js','/isp/assets/style.css':'style.css','/erp':'index.html','/erp/':'index.html','/erp/assets/app.js':'app.js','/erp/assets/style.css':'style.css'};
         if (['GET','HEAD'].includes(req.method || 'GET') && Object.hasOwn(erpFiles,rawPath)) return sendFile(req,res,path.join(ERP_DIR,erpFiles[rawPath]));
         return json(res,404,{error:'Not found'});
       }
@@ -2274,7 +2274,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           litePortal,portalTheme
         });
       }
-      if (pathname === '/erp' || pathname.startsWith('/erp/')) return json(res,404,{error:'Not found'});
+      if (['/erp','/isp'].some(prefix=>pathname===prefix || pathname.startsWith(prefix+'/'))) return json(res,404,{error:'Not found'});
       if(method==='GET'&&['/customer','/customer/'].includes(pathname))return sendFile(req,res,path.join(PUBLIC_DIR,'customer.html'));
       if (method === 'GET' && pathname === '/admin') return sendFile(req, res, path.join(PUBLIC_DIR, 'admin.html'));
       if (method === 'GET' && ['/seller', '/collector'].includes(pathname)) return sendFile(req, res, path.join(PUBLIC_DIR, 'staff.html'));

@@ -4,6 +4,10 @@
  const app=document.getElementById('adminApp'),panel=document.getElementById('ispTab'),selector=document.getElementById('adminWorkspaceSelector'),vendo=document.getElementById('vendoModuleNav'),isp=document.getElementById('ispWorkspaceNav'),title=document.getElementById('pageTitle');
  if(!app||!panel||!selector||!vendo||!isp)return;
  const groups=new Set(['overview','customers','billing','network','support']);
+ const toolViews=new Set(['overview','customers','billing','payments','recurring','reports','nms','ftth','incidents','devices','work','support','inventory','configuration','plans','settings','setup','radius']);
+ const linkedParams=new URLSearchParams(location.search),advanced=linkedParams.getAll('isp_view').length===1&&toolViews.has(linkedParams.get('isp_view'));
+ const workspaceViews={overview:'overview',customers:'customers',billing:'billing',network:'network',support:'operations',configuration:'settings'};
+ function openWorkspace(group='overview'){const state=identity();if(!state?.token||!state.currentUser?.modules?.includes('isp')||app.classList.contains('hidden'))return;const branch=document.getElementById('ispBranch')?.value;if(/^[a-f0-9-]{36}$/i.test(branch||''))sessionStorage.setItem('vendo_erp_branch_'+(state.currentUser.id||state.currentUser.username),branch);location.assign('/isp#'+(workspaceViews[group]||'overview'));}
  let bridgeReady=window.vendoIspNavigationReady===true,lastView=null,pending=null,session='',syncing=false;
  const identity=()=>typeof admin==='object'?admin:null;
  const firstVendo=modules=>[...vendo.querySelectorAll('[data-tab]')].map(b=>b.dataset.tab).find(key=>key!=='isp'&&modules.includes(key));
@@ -18,6 +22,7 @@
    if(authenticated&&!modules.includes(hash)){const fallback=firstVendo(modules)||(permitted?'isp':null);if(fallback)switchModule(fallback);}
    else if(permitted&&hash==='isp'&&!panel.classList.contains('active'))switchModule('isp');
    else if(authenticated&&hash!=='isp'&&panel.classList.contains('active')&&modules.includes(hash))switchModule(hash);
+   if(permitted&&location.hash==='#isp'&&!advanced){openWorkspace('overview');return;}
    const active=Boolean(permitted&&location.hash==='#isp'&&panel.classList.contains('active'));
    document.body.dataset.adminWorkspace=active?'isp':'vendo';document.body.dataset.ispNavigationEnhanced=String(active&&bridgeReady);
    selector.hidden=!permitted;isp.hidden=!active;vendo.hidden=active;
@@ -28,7 +33,8 @@
    else if(authenticated&&typeof titles==='object'){const text=titles[location.hash.slice(1)];if(text&&title.textContent!==text)title.textContent=text;}
   }finally{syncing=false;}
  }
- function enterIsp(detail){const state=identity();if(!state?.token||!state.currentUser?.modules?.includes('isp')||app.classList.contains('hidden'))return;switchModule('isp');synchronize();if(detail)broadcast(detail);}
+ function enterIsp(detail){openWorkspace(detail?.view==='configuration'?'configuration':detail?.group||'overview');}
+ document.addEventListener('click',event=>{if(!event.target.closest('[data-tab="isp"]'))return;const state=identity();if(!state?.token||!state.currentUser?.modules?.includes('isp')||app.classList.contains('hidden'))return;event.preventDefault();event.stopImmediatePropagation();openWorkspace('overview');},true);
  document.querySelector('.admin-brand')?.addEventListener('click',event=>{const state=identity();if(!state?.token||!state.currentUser||app.classList.contains('hidden'))return;event.preventDefault();event.stopImmediatePropagation();if(document.body.dataset.adminWorkspace==='isp')enterIsp({group:'overview'});else{const modules=state.currentUser.modules||[],target=modules.includes('overview')?'overview':firstVendo(modules);if(target)switchModule(target);synchronize();}},true);
  selector.addEventListener('click',event=>{const button=event.target.closest('[data-admin-workspace]');if(!button||button.disabled)return;if(button.dataset.adminWorkspace==='isp')enterIsp(lastView?.group==='configuration'?{view:'configuration'}:{group:lastView?.group||'overview'});else{const modules=identity()?.currentUser?.modules||[],target=modules.includes('overview')?'overview':firstVendo(modules);if(target)switchModule(target);synchronize();}});
  isp.addEventListener('click',event=>{const button=event.target.closest('[data-isp-shell-group],[data-isp-shell-view]');if(button)enterIsp(button.dataset.ispShellView?{view:'configuration'}:{group:button.dataset.ispShellGroup});});

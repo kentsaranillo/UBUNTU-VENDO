@@ -1,12 +1,12 @@
-# ISP ERP
+# ISP workspace
 
-The staff workspace is served by the existing VendoOS application at `/erp`.
+The staff workspace is served by the existing VendoOS application at `/isp`.
 It uses the same administrator session, branch permissions, API and PostgreSQL
 records as `/admin`. There is no separate ERP authentication service, billing
 scheduler, database or frontend build dependency.
 
-Open `/erp` on the VendoOS server. If a session is required, it opens the existing
-`/admin?return=erp` login and returns after the account is verified. Accounts need
+Open `/isp` on the VendoOS server. If a session is required, it opens the existing
+`/admin?return=isp` login and returns after the account is verified. Accounts need
 ISP module access and branch assignment. Signing out revokes the shared session.
 
 ## Source

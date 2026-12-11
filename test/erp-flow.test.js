@@ -47,11 +47,11 @@ test('ERP shares one application session and PostgreSQL customer-to-paid-activat
   const action = async (route, body, options = {}) => (await request('/api/admin/isp/' + route + '?branch=' + branch, body,
     {status:body !== undefined && ['gateways','assets','payments','customer-edit'].includes(route) ? 201 : 200, ...options})).data;
   async function assertShells() {
-    for (const route of ['/erp', '/erp/']) {
+    for (const route of ['/isp', '/isp/', '/erp', '/erp/']) {
       const response = await fetch(base + route);
       assert.equal(response.status, 200, route);
       const html = await response.text();
-      assert.match(html, /ISP ERP · Kingslink/);
+      assert.match(html, /ISP · Kingslink/);
       assert.match(html, /id=["']erpMain["']/);
     }
     assert.equal((await fetch(base + '/admin')).status, 200);

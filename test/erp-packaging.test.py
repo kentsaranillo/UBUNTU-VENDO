@@ -93,7 +93,7 @@ class ErpPackaging(unittest.TestCase):
             urls = []
             def response(url, **kwargs):
                 urls.append(url)
-                filename, mime = ('erp/index.html', 'text/html') if url.endswith(('/erp', '/erp/')) else ('erp/app.js', 'text/javascript') if url.endswith('app.js') else ('erp/style.css', 'text/css')
+                filename, mime = ('erp/index.html', 'text/html') if url.endswith(('/erp', '/erp/', '/isp', '/isp/')) else ('erp/app.js', 'text/javascript') if url.endswith('app.js') else ('erp/style.css', 'text/css')
                 headers = Message()
                 headers['Content-Type'] = mime
                 result = Mock(status=200, headers=headers)
@@ -107,6 +107,10 @@ class ErpPackaging(unittest.TestCase):
             with patch.object(u.urllib.request, 'build_opener', return_value=opener):
                 u.verify_erp(3080, '0.22.1')
                 self.assertEqual(urls, ['http://127.0.0.1:3080/erp', 'http://127.0.0.1:3080/erp/', 'http://127.0.0.1:3080/erp/assets/app.js', 'http://127.0.0.1:3080/erp/assets/style.css'])
+                urls.clear()
+                u.verify_erp(3080, '0.22.2')
+                self.assertEqual(len(urls), 8)
+                self.assertEqual(urls[4:], ['http://127.0.0.1:3080/isp', 'http://127.0.0.1:3080/isp/', 'http://127.0.0.1:3080/isp/assets/app.js', 'http://127.0.0.1:3080/isp/assets/style.css'])
                 for failure in ('redirect', 'wrong-body', 'wrong-mime', '404'):
                     def invalid(url, **kwargs):
                         r = response(url)

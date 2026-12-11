@@ -34,9 +34,9 @@ ALLOWED = {'install.sh', 'server.js', 'system-updates.js', 'postgres-db.js', 'po
 ERP_FILES = ('erp/index.html', 'erp/app.js', 'erp/style.css')
 
 
-def requires_erp(version):
+def requires_erp(version, minimum=(0, 22, 0)):
     match = re.fullmatch(r'(\d+)\.(\d+)\.(\d+)(?:[-+][\w.-]+)?', str(version))
-    return bool(match and tuple(map(int, match.groups())) >= (0, 22, 0))
+    return bool(match and tuple(map(int, match.groups())) >= minimum)
 
 
 def validate_erp_assets(stage, version):
@@ -205,10 +205,13 @@ def verify_erp(port, version):
         return
     validate_erp_assets(APP, version)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    for route, filename, mime in (('/erp', 'erp/index.html', 'text/html'),
-                                  ('/erp/', 'erp/index.html', 'text/html'),
-                                  ('/erp/assets/app.js', 'erp/app.js', 'text/javascript'),
-                                  ('/erp/assets/style.css', 'erp/style.css', 'text/css')):
+    routes = [('/erp', 'erp/index.html', 'text/html'),
+              ('/erp/', 'erp/index.html', 'text/html'),
+              ('/erp/assets/app.js', 'erp/app.js', 'text/javascript'),
+              ('/erp/assets/style.css', 'erp/style.css', 'text/css')]
+    if requires_erp(version, (0, 22, 2)):
+        routes += [(route.replace('/erp', '/isp', 1), filename, mime) for route, filename, mime in list(routes)]
+    for route, filename, mime in routes:
         url = 'http://127.0.0.1:' + str(port) + route
         expected = (APP / filename).read_bytes()
         with opener.open(url, timeout=5) as response:

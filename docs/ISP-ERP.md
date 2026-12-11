@@ -1,6 +1,6 @@
-# ISP ERP
+# ISP workspace
 
-The ERP is a simpler staff workspace for the existing Vendo application. Open `/erp` or `/erp/`; the existing `/admin` workspace remains available. Both run in the same server process, use the existing staff login and authorization, and call the existing `/api/admin/isp/*` API. ERP does not create a separate account system, billing engine, database, or source of truth.
+ISP is one staff workspace inside VendoOS. Open `/isp` or select ISP in the existing console. The former ISP Platform and ISP ERP entries now lead to this same workspace. `/erp` remains a compatible URL for existing bookmarks. Both run in the same server process, use the existing staff login and authorization, and call the existing `/api/admin/isp/*` API. The workspace does not create a separate account system, billing engine, database, or source of truth.
 
 ## Shared records and access
 
@@ -34,3 +34,7 @@ It checks that ERP and Admin are served together, then uses one staff session fo
 The test uses fixture cash records and a simulated gateway reporting through the real sync endpoint. It does not charge a payment provider, change production data, provision an ONU, operate a coin slot, or demonstrate physical network connectivity. Its recorded installation checklist is explicitly software-test evidence. ERP browser tests separately verify navigation, shared sign-in behavior, responsive layouts, and the actual form workflow; serving the HTML in the HTTP test alone does not prove those browser behaviors.
 
 Before deployment, run the focused rehearsal and the relevant native and browser suites, review failures, stage the combined build, and take a restorable backup. After deployment verify the live version, sign-in, customer lookup, invoice balances, and gateway status without creating production test charges or claiming unobserved equipment activation.
+
+## One navigation
+
+Customers, Billing, Network, Operations, Reports and Settings belong to one ISP workspace. Advanced device, fiber, inventory, support and recurring-billing links open the corresponding existing tool with the selected branch. Their primary ISP navigation returns to the same workspace. Roles and branch permissions are enforced by the existing backend. An unavailable requested branch shows no other branch by default; staff must select an assigned branch. Losing access clears open forms and private records, while late responses cannot change a newer selection.
