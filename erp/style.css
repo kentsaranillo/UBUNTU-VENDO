@@ -18,3 +18,6 @@ dialog{border:1px solid var(--line);border-radius:15px;padding:0;width:min(600px
 #erpMain:focus{outline:none}
 
 .summary-line>span{min-width:0}.summary-line small{display:block;color:var(--muted);font-size:.68rem;margin-top:5px}
+
+/* Compact client, plan and subscriber account setup. */
+.signup-section{margin:0;min-width:0;padding:13px 14px 15px;border:1px solid var(--line);border-radius:9px}.signup-section legend{padding:0 6px;font-size:.8rem;font-weight:650}.signup-section legend b{display:inline-grid;place-items:center;width:20px;height:20px;margin-right:7px;border-radius:5px;background:var(--teal-soft);color:var(--teal-dark);font-size:.7rem}.signup-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.signup-section .form-quote{margin-top:0}.quote-billing{display:block;font-size:.69rem;margin-top:6px}.connection-options{border-top:1px solid var(--line);padding-top:5px}.connection-options summary{cursor:pointer;min-height:44px;align-content:center;color:var(--muted);font-size:.76rem}.connection-options summary:focus-visible{outline:3px solid #28a699;outline-offset:3px}.connection-options .signup-fields{margin-top:8px}@media(max-width:520px){.signup-fields{grid-template-columns:minmax(0,1fr)}.signup-section{padding:12px}.signup-section .form-quote{gap:7px}}
