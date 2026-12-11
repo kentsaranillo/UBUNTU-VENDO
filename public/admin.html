@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.11.0" defer>
+<script src="/assets/admin.js?v=isp-erp-1" defer>
 </script>
 <script src="/assets/remote-access.js?v=2" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
@@ -72,7 +72,7 @@
 <button data-tab="system" class="nav-button">System</button>
 <button data-tab="activity" class="nav-button">Activity</button>
 </nav>
-<nav id="ispWorkspaceNav" aria-label="ISP navigation" hidden><div class="isp-workspace-primary"><button type="button" class="nav-button" data-isp-shell-group="overview">Today</button><button type="button" class="nav-button" data-isp-shell-group="customers">Customers</button><button type="button" class="nav-button" data-isp-shell-group="billing">Billing</button><button type="button" class="nav-button" data-isp-shell-group="network">Network</button><button type="button" class="nav-button" data-isp-shell-group="support">Operations</button></div><button type="button" class="nav-button isp-workspace-setup" data-isp-shell-view="configuration">Setup</button></nav>
+<nav id="ispWorkspaceNav" aria-label="ISP navigation" hidden><div class="isp-workspace-primary"><button type="button" class="nav-button" data-isp-shell-group="overview">Today</button><button type="button" class="nav-button" data-isp-shell-group="customers">Customers</button><button type="button" class="nav-button" data-isp-shell-group="billing">Billing</button><button type="button" class="nav-button" data-isp-shell-group="network">Network</button><button type="button" class="nav-button" data-isp-shell-group="support">Operations</button></div><a id="ispErpLink" class="nav-button rbac-hidden" href="/erp" hidden>ISP ERP</a><button type="button" class="nav-button isp-workspace-setup" data-isp-shell-view="configuration">Setup</button></nav>
 <button id="logoutButton" class="nav-button logout">Log out</button>
 </aside>
 <main class="admin-main">
@@ -89,6 +89,7 @@
 </header>
 <p id="adminNotice" class="notice" role="status">
 </p>
+<section id="erpAccessDenied" class="panel" hidden><h2>ISP ERP is not available for this account</h2><p>Your account remains signed in. Continue to your permitted staff portal.</p><a id="erpStaffLink" class="button primary" href="/admin">Open your portal</a></section>
 <section id="ispTab" class="tab-panel"><div id="ispWorkspace"></div></section>
 <section id="overviewTab" class="tab-panel active">
 <div id="kpiGrid" class="kpi-grid">

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>ISP ERP · Kingslink</title>
+  <link rel="stylesheet" href="/erp/assets/style.css?v=1">
+  <script src="/erp/assets/app.js?v=1" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#erpMain">Skip to workspace</a>
+  <div class="app-shell" id="erpApp" hidden>
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand" href="/erp"><span class="brand-mark" aria-hidden="true">K</span><span>ISP ERP<small>KINGSLINK OPERATIONS</small></span></a>
+      <div class="nav-label">WORKSPACE</div>
+      <nav id="erpNav">
+        <button type="button" data-view="overview"><span data-icon="overview"></span>Overview</button>
+        <button type="button" data-view="customers"><span data-icon="customers"></span>Customers</button>
+        <button type="button" data-view="billing"><span data-icon="billing"></span>Billing</button>
+        <button type="button" data-view="network"><span data-icon="network"></span>Network</button>
+        <button type="button" data-view="operations"><span data-icon="operations"></span>Operations</button>
+        <button type="button" data-view="reports"><span data-icon="reports"></span>Reports</button>
+        <button type="button" data-view="settings"><span data-icon="settings"></span>Settings</button>
+      </nav>
+      <div class="sidebar-bottom"><a href="/admin#overview"><span data-icon="gateway"></span>VendoOS console <span aria-hidden="true">↗</span></a><div class="shared-note"><i></i>One connected workspace<small>Shared accounts and records</small></div></div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="branch-field"><span class="micro-label">BRANCH</span><select id="branchSelect" aria-label="Branch"></select></div>
+        <div class="topbar-right"><span id="erpUser" class="user-label"></span><button type="button" class="icon-button" id="refreshButton" aria-label="Refresh workspace" title="Refresh workspace"><span data-icon="refresh"></span></button><button type="button" class="quiet-button" id="logoutButton">Sign out</button></div>
+      </header>
+      <div class="workspace-body">
+        <div class="page-heading"><div><div class="eyebrow" id="erpEyebrow">YOUR DAILY WORKSPACE</div><h1 id="erpTitle">Overview</h1><p id="erpSubtitle">Customers, collections and connections in one place.</p></div><button type="button" class="primary-button" id="newConnectionButton"><span data-icon="plus"></span>New connection</button></div>
+        <div id="erpStatus" class="notice" role="status" aria-live="polite" hidden></div>
+        <div class="workspace-tools"><label class="search-field"><span data-icon="search"></span><input type="search" id="erpSearch" placeholder="Search this workspace…" aria-label="Search workspace"></label><span class="updated" id="erpUpdated">Loading records…</span></div>
+        <main id="erpMain" tabindex="-1" aria-busy="true"><div class="loading-state">Loading your workspace…</div></main>
+        <footer class="workspace-footer"><span>ISP ERP <span class="footer-dot">·</span> Powered by VendoOS</span><span>Customer service, clearly connected.</span></footer>
+      </div>
+    </div>
+  </div>
+  <div id="erpAccess" class="access-state" hidden></div>
+  <dialog id="erpDialog" aria-labelledby="erpDialogTitle">
+    <form id="erpForm">
+      <header class="dialog-header"><div><div class="eyebrow" id="erpDialogEyebrow">CUSTOMER WORKFLOW</div><h2 id="erpDialogTitle"></h2></div><button type="button" class="icon-button" id="closeDialogButton" aria-label="Close form">×</button></header>
+      <div id="erpFormIntro" class="form-intro"></div><div id="erpFields" class="form-fields"></div>
+      <p id="erpFormError" class="form-error" role="alert" hidden></p>
+      <footer class="dialog-footer"><button type="button" class="secondary-button" id="cancelDialogButton">Cancel</button><button type="submit" class="primary-button" id="erpSave">Save</button></footer>
+    </form>
+  </dialog>
+</body>
+</html>

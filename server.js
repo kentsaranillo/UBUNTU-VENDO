@@ -29,6 +29,7 @@ async function main() {
   } = require('./postgres-db');
   const ROOT = __dirname;
   const PUBLIC_DIR = path.join(ROOT, 'public');
+  const ERP_DIR = path.join(__dirname, 'erp');
   const {createPortalAssets,acceptedEncoding,captivePayload}=require('./tools/portal-assets');
   const portalAssets=createPortalAssets(PUBLIC_DIR);
   const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
@@ -2154,6 +2155,15 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   async function route(req, res) {
     return db.context(async () => {
       await cleanup();
+      // Reject ERP traversal before WHATWG URL removes encoded dot segments.
+      const rawPath = String(req.url || '').split('?')[0];
+      let rawErpPath = rawPath;
+      try { rawErpPath = decodeURIComponent(rawPath).replaceAll('\\','/'); } catch {}
+      if (rawErpPath === '/erp' || rawErpPath.startsWith('/erp/')) {
+        const erpFiles={'/erp':'index.html','/erp/':'index.html','/erp/assets/app.js':'app.js','/erp/assets/style.css':'style.css'};
+        if (['GET','HEAD'].includes(req.method || 'GET') && Object.hasOwn(erpFiles,rawPath)) return sendFile(req,res,path.join(ERP_DIR,erpFiles[rawPath]));
+        return json(res,404,{error:'Not found'});
+      }
       const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
       const pathname = decodeURIComponent(url.pathname);
       const method = req.method || 'GET';
@@ -2264,6 +2274,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           litePortal,portalTheme
         });
       }
+      if (pathname === '/erp' || pathname.startsWith('/erp/')) return json(res,404,{error:'Not found'});
       if(method==='GET'&&['/customer','/customer/'].includes(pathname))return sendFile(req,res,path.join(PUBLIC_DIR,'customer.html'));
       if (method === 'GET' && pathname === '/admin') return sendFile(req, res, path.join(PUBLIC_DIR, 'admin.html'));
       if (method === 'GET' && ['/seller', '/collector'].includes(pathname)) return sendFile(req, res, path.join(PUBLIC_DIR, 'staff.html'));

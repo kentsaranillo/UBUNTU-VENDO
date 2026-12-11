@@ -1,0 +1,332 @@
+'use strict';
+(() => {
+  const $ = id => document.getElementById(id);
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const icons = {
+    overview:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    customers:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3a4 4 0 0 1 0 8M22 21v-2a4 4 0 0 0-3-3.87M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+    billing:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h3',
+    network:'M12 3v6M4 17v-5h16v5M8 17H1v5h7zM16 17h7v5h-7zM8 1h8v6H8z',
+    operations:'M9 5H5a2 2 0 0 0-2 2v13h18V7a2 2 0 0 0-2-2h-4M9 3h6v5H9zM7 12h10M7 16h7',
+    reports:'M4 21V3M4 21h17M8 17v-5M13 17V8M18 17V4',
+    settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
+    gateway:'M3 8h18v12H3zM7 16h.01M11 16h.01M7 8V3M17 8V3M3 12h18',
+    plus:'M12 5v14M5 12h14', search:'m21 21-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
+    refresh:'M20 7a8 8 0 1 0 0 10M20 3v5h-5', arrow:'M19 12H5M11 6l-6 6 6 6',
+    check:'m5 12 4 4L19 6', clock:'M12 7v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
+    money:'M2 6h20v12H2zM6 9h.01M18 15h.01M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'
+  };
+  const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name] || icons.overview}"/></svg>`;
+  document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon); });
+  const storedToken = () => localStorage.getItem('vendo_admin_token') || sessionStorage.getItem('vendo_staff_token') || '';
+  const state = {token:storedToken(),user:null,branches:[],branch:'',view:'overview',customer:'',data:null,detail:null,extra:{},search:'',generation:0,navigation:0,detailRequest:0,boot:0,loading:false,dialog:null,loadedAt:null,clockOffset:0};
+  const views = {
+    overview:['YOUR DAILY WORKSPACE','Overview','Start with what needs attention. Everything else is one click away.'],
+    customers:['CUSTOMER SERVICE','Customers','One customer record. Plans, installation, billing and service status together.'],
+    billing:['COLLECTIONS & SERVICE','Billing','Record funds received and follow activation through to the gateway.'],
+    network:['CONNECTION HEALTH','Network','Cached gateway and device reports, with clear timestamps.'],
+    operations:['FIELD & SUPPORT','Operations','Installation jobs, support requests and materials for this branch.'],
+    reports:['BRANCH PERFORMANCE','Reports','Balances, receipts and service delivery from your existing records.'],
+    settings:['WORKSPACE SETUP','Settings','Manage service plans and find the advanced controls when you need them.']
+  };
+  function uuid() {
+    if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    const bytes = crypto.getRandomValues(new Uint8Array(16)); bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
+    const s = [...bytes].map(v => v.toString(16).padStart(2,'0')).join('');
+    return `${s.slice(0,8)}-${s.slice(8,12)}-${s.slice(12,16)}-${s.slice(16,20)}-${s.slice(20)}`;
+  }
+  const money = cents => new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'}).format(Number(cents || 0) / 100);
+  const date = value => value && Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium'}).format(new Date(value)) : 'Not reported';
+  const when = value => value && Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(new Date(value)) : 'Not reported';
+  const today = () => {const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(serverNow())).map(v => [v.type,v.value])); return `${p.year}-${p.month}-${p.day}`;};
+  const serverNow = () => Date.now() + state.clockOffset;
+  const fresh = (value,maxAge=90000) => {const age = serverNow() - Date.parse(value); return Number.isFinite(age) && age >= -30000 && age <= maxAge;};
+  const quote = value => {const text = String(value).trim(); if (!/^\d+(\.\d{1,2})?$/.test(text)) throw Error('Enter an amount with up to two decimal places.'); const [a,b=''] = text.split('.'); const n = Number(a) * 100 + Number(b.padEnd(2,'0')); if (!Number.isSafeInteger(n) || n < 1 || n > 100000000) throw Error('Enter an amount between ₱0.01 and ₱1,000,000.'); return n;};
+  const badge = (text,kind='') => `<span class="badge ${kind}"><i></i>${escape(text)}</span>`;
+  const button = (label,action,id='',kind='') => `<button type="button" class="table-button ${kind}" data-action="${action}" data-id="${escape(id)}">${escape(label)}</button>`;
+  const permission = key => !!state.data?.permissions?.[key];
+  const customerName = id => state.data?.customers.find(c => c.id === id)?.name || 'Customer';
+  const gatewayName = id => state.data?.gateways.find(g => g.id === id)?.name || 'Unassigned gateway';
+  const progress = id => state.data?.operations?.services?.find(s => s.service_id === id);
+  const filtered = rows => (rows || []).filter(row => !state.search || JSON.stringify(row).toLowerCase().includes(state.search));
+  function notice(text='',error=false) { $('erpStatus').textContent = text; $('erpStatus').classList.toggle('error',error); $('erpStatus').hidden = !text; }
+  function closeDialog() { if ($('erpDialog').open) $('erpDialog').close(); $('erpForm').reset(); $('erpFields').replaceChildren(); state.dialog = null; }
+  function clearPrivate() { state.generation++; state.navigation++; state.detailRequest++; state.data=null; state.detail=null; state.extra={}; state.customer=''; closeDialog(); $('erpMain').replaceChildren(); $('erpApp').hidden=true; }
+  function signIn() { clearPrivate(); location.replace('/admin?return=erp'); }
+  async function api(path,body,token=state.token) {
+    const response = await fetch(path,{method:body === undefined ? 'GET':'POST',cache:'no-store',headers:{authorization:`Bearer ${token}`,...(body===undefined ? {} : {'content-type':'application/json'})},...(body===undefined ? {} : {body:JSON.stringify(body)})});
+    const serverStamp=Date.parse(response.headers.get('date'));if(Number.isFinite(serverStamp) && token===state.token)state.clockOffset=serverStamp-Date.now();
+    const value = await response.json().catch(() => ({}));
+    if (response.status === 401 && token === state.token && storedToken() === token) { localStorage.removeItem('vendo_admin_token'); sessionStorage.removeItem('vendo_staff_token'); state.token=''; signIn(); }
+    if (!response.ok) { const error = Error(value.error || `Request failed (${response.status}).`); error.status=response.status; throw error; }
+    return value;
+  }
+  const endpoint = (route,branch=state.branch) => `/api/admin/isp/${route}${route.includes('?')?'&':'?'}branch=${encodeURIComponent(branch)}`;
+  function accessDenied(message) {
+    clearPrivate();$('erpAccess').hidden=false;
+    $('erpAccess').innerHTML=`<h1>Workspace access changed</h1><p>${escape(message)}</p><div class="actions"><button type="button" class="primary-button" id="erpReloadAccess">Reload access</button><a class="secondary-button" href="/admin">VendoOS</a><button type="button" class="secondary-button" id="erpDeniedLogout">Sign out</button></div>`;
+    $('erpReloadAccess').onclick=start;$('erpDeniedLogout').onclick=logout;
+  }
+  async function start() {
+    const boot=++state.boot,token=state.token;
+    if (!token) { signIn(); return; }
+    try {
+      const {user} = await api('/api/admin/me',undefined,token);
+      if (boot !== state.boot || token !== state.token) return;
+      if (!user?.modules?.includes('isp')) { accessDenied('Your existing login is valid. Ask an administrator to assign ISP access and branch permissions.'); return; }
+      state.user=user; const b=await api('/api/admin/isp/branches',undefined,token);
+      if (boot !== state.boot || token !== state.token) return;
+      state.branches=b.branches || []; const saved=sessionStorage.getItem(`vendo_erp_branch_${user.id || user.username}`);
+      state.branch=state.branches.find(v => v.id === saved)?.id || state.branches[0]?.id || '';
+      $('branchSelect').innerHTML=state.branches.map(v => `<option value="${escape(v.id)}">${escape(v.name)}</option>`).join(''); $('branchSelect').value=state.branch;
+      $('erpUser').textContent=user.username; $('erpAccess').hidden=true; $('erpApp').hidden=false;
+      if (!state.branch) { $('erpMain').innerHTML=empty('No assigned branches','Ask an administrator to assign a branch to this account.'); $('newConnectionButton').hidden=true; $('erpMain').setAttribute('aria-busy','false'); return; }
+      readHash(); await load();
+    } catch (error) { if (token===state.token) { $('erpAccess').hidden=false; $('erpAccess').innerHTML=`<h1>Workspace unavailable</h1><p>${escape(error.message)}</p><a class="primary-button" href="/admin">Open VendoOS</a>`; } }
+  }
+  function readHash() {
+    const [view,id] = location.hash.slice(1).split('/'); state.view=Object.hasOwn(views,view) ? view : 'overview';
+    state.customer=state.view==='customers' && /^[0-9a-f-]{36}$/i.test(id || '') ? id : '';
+  }
+  function navigate(view,customer='') {
+    if (!Object.hasOwn(views,view)) return;
+    closeDialog(); state.navigation++; state.detailRequest++; state.view=view; state.customer=customer; state.detail=null; state.search=''; $('erpSearch').value='';
+    const hash=`#${view}${customer?'/'+customer:''}`; if(location.hash !== hash) history.replaceState(null,'',hash);
+    render(); if(customer) loadDetail(); loadExtra();
+  }
+  async function load() {
+    if (!state.branch || !state.token) return;
+    const generation=++state.generation,branch=state.branch,token=state.token; state.loading=true; $('erpMain').setAttribute('aria-busy','true');
+    try {
+      const [data,plans,billing,operations,work]=await Promise.all(['snapshot','plans','billing-status','operations','work-orders'].map(route => api(endpoint(route,branch),undefined,token)));
+      if(generation!==state.generation || branch!==state.branch || token!==state.token) return;
+      state.data={...data,customers:data.customers || [],services:data.services || [],invoices:data.invoices || [],payments:data.payments || [],gateways:data.gateways || [],assets:data.assets || [],history:data.history || [],plans:plans.plans || [],billing,operations,work};
+      state.loadedAt=new Date(serverNow()).toISOString(); $('erpUpdated').textContent=`Updated ${new Date(serverNow()).toLocaleTimeString('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit'})}`;
+      render(); if(state.customer) await loadDetail(); await loadExtra();
+    } catch(error) { if(generation===state.generation && token===state.token) { if(error.status===403) {accessDenied('Your ISP or branch permissions changed. Reload your permitted branches or return to VendoOS.');return;} notice(error.message+' Use Refresh to try again.',true); if(state.data)render(); if(!state.data) $('erpMain').innerHTML=empty('Records could not be loaded','Your existing data is preserved. Refresh when the server is available.'); } }
+    finally { if(generation===state.generation) { state.loading=false; $('erpMain').setAttribute('aria-busy','false'); } }
+  }
+  async function loadDetail() {
+    const id=state.customer,branch=state.branch,token=state.token,intent=state.navigation,request=++state.detailRequest; if(!id) return;
+    try { const detail=await api(endpoint('customer-detail?customer='+encodeURIComponent(id),branch),undefined,token);
+      if(request!==state.detailRequest || intent!==state.navigation || id!==state.customer || branch!==state.branch || token!==state.token) return;
+      state.detail=detail; render();
+    } catch(error) { if(request===state.detailRequest && intent===state.navigation && branch===state.branch && token===state.token) { if(error.status===403){accessDenied('Your access to this customer’s branch changed. Reload your permitted branches.');return;} state.detail=null; notice(error.message,true); $('erpMain').innerHTML=empty('Customer could not be opened','Return to Customers and refresh the record.'); } }
+  }
+  async function loadExtra() {
+    const view=state.view,branch=state.branch,token=state.token,intent=state.navigation,generation=state.generation;
+    const routes=view==='network' ? ['olt','tr069'] : view==='operations' ? ['inventory','tickets'] : [];
+    if(!routes.length) return;
+    const results=await Promise.allSettled(routes.map(route=>api(endpoint(route,branch),undefined,token)));
+    if(view!==state.view || branch!==state.branch || token!==state.token || intent!==state.navigation || generation!==state.generation) return;
+    for(let i=0;i<routes.length;i++) state.extra[routes[i]]=results[i].status==='fulfilled' ? results[i].value : {unavailable:true,error:results[i].reason.message};
+    render();
+  }
+  function empty(title,description,action='') { return `<div class="empty">${icon('customers')}<h3>${escape(title)}</h3><p>${escape(description)}</p>${action}</div>`; }
+  function panel(title,description,body,action='') { return `<section class="panel"><header class="panel-heading"><div><h2>${title}</h2>${description?`<p>${description}</p>`:''}</div>${action}</header>${body}</section>`; }
+  function table(headings,rows,emptyText='No records to show.') { return rows.length ? `<div class="table-wrap" tabindex="0" role="region" aria-label="${escape(headings[0])} table"><table class="data-table cols-${headings.length}"><thead><tr>${headings.map(v=>`<th scope="col">${escape(v)}</th>`).join('')}</tr></thead><tbody>${rows.map(cells=>`<tr>${cells.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : empty(emptyText,'Records will appear here when they are available.'); }
+  function metric(label,value,note,name='overview') { return `<div class="metric"><div class="metric-label">${escape(label)}${icon(name)}</div><div class="metric-value">${escape(value)}</div><div class="metric-note">${escape(note)}</div></div>`; }
+  function accessStatus(id) {
+    const p=progress(id); if(p?.ready && fresh(state.data.operations.sampled_at,20000)) return badge('Gateway confirmed','good');if(p?.ready)return badge('Gateway report delayed','warn');
+    const step=p?.steps?.find(v=>v.key==='access'); if(step?.state==='blocked') return badge('Needs attention','bad');
+    const policy=state.data.billing.policies?.find(v=>v.service_id===id);
+    return badge(policy?.paid_until && Date.parse(policy.paid_until)>serverNow() ? 'Activation pending' : policy ? 'Payment / billing pending' : 'Setup needed','warn');
+  }
+  function overview() {
+    const d=state.data,pending=(d.operations.services || []).filter(v=>v.next?.key!=='complete'),work=d.work.orders || [],ready=(d.operations.services || []).filter(v=>v.ready && fresh(d.operations.sampled_at,20000)).length;
+    const actions=filtered(pending).slice(0,6).map(s=>[`<button class="text-button" data-action="customer" data-id="${escape(s.customer_id)}">${escape(s.customer_name)}</button><small>${escape(s.service_name)}</small>`,badge(s.next?.label || 'Review service','warn'),button('Open customer','customer',s.customer_id)]);
+    return `<div class="metrics">${metric('Customers',d.customers.length,'In this branch','customers')}${metric('Outstanding balance',money(d.totals?.outstanding_centavos),'Across all branch invoices','billing')}${metric('Confirmed services',ready,'Fresh gateway application evidence','network')}${metric('Open work orders',work.filter(v=>['open','in_progress'].includes(v.state)).length,'Installation and service visits','operations')}</div><div class="split-grid"><div>${panel('Next actions','Follow each connection to its next useful step.',actions.length?table(['Customer / service','Next step',''],actions):empty('You’re up to date',d.customers.length?'No service setup is waiting for attention.':'Add your first plan, then create a customer connection.',permission('finance')?button('Manage plans','view','settings','strong'):''),`<span class="count-pill">${pending.length} waiting</span>`)}${panel('Recent activity','Actions recorded for this branch.',`<div class="panel-body">${activity()}</div>`)}</div><div>${panel('One connection, five steps','The same record follows the whole journey.',`<div class="panel-body"><div class="workflow-guide">${[['Customer & plan','Save the service agreement.'],['Installation','Record the technician’s work.'],['Billing','Create the first scheduled invoice.'],['Payment','Record verified funds received.'],['Activation','Check the gateway’s actual result.']].map((v,i)=>`<div><b>${i+1}</b><span>${escape(v[0])}<small>${escape(v[1])}</small></span></div>`).join('')}</div></div>`)}${panel('Branch connection','Local access follows accepted paid validity.',`<div class="panel-body">${d.gateways.map(g=>`<div class="summary-line"><span>${escape(g.name)}</span>${badge(g.revoked?'Revoked':fresh(g.last_seen_at)?'Report current':'Awaiting report',g.revoked?'bad':fresh(g.last_seen_at)?'good':'warn')}</div>`).join('') || '<p class="note">No gateway is assigned to this branch.</p>'}<p class="note section-gap">A gateway report and an ONU’s online status are separate checks.</p></div>`)}</div></div>`;
+  }
+  function activity() { const rows=(state.data.history || []).slice(0,5); return rows.length ? `<ul class="activity-list">${rows.map(r=>`<li><span class="activity-dot"></span><div><strong>${escape(String(r.action || 'Record updated').replaceAll('.',' · ').replaceAll('_',' '))}</strong><small>${escape(r.actor || 'System')} · ${escape(when(r.created_at))}</small></div></li>`).join('')}</ul>` : '<p class="note">New customer and service activity will appear here.</p>'; }
+  function customers() {
+    if(state.customer) return customerDetail();
+    return panel('Customer directory','Open a customer to manage their complete service journey.',table(['Customer','Contact','Services','Service status',''],filtered(state.data.customers).map(c=>{
+      const services=state.data.services.filter(v=>v.customer_id===c.id);
+      return [`<button class="text-button" data-action="customer" data-id="${escape(c.id)}">${escape(c.name)}</button><small>${escape(c.reference || c.id.slice(0,8))}</small>`,`${escape(c.phone || 'No phone')}<small>${escape(c.address || 'No address recorded')}</small>`,escape(services.length),services.length?accessStatus(services[0].id):badge('No service'),button('Open','customer',c.id)];
+    })) + limitNote(),permission('finance')?button('New connection','new-connection','','strong'):'');
+  }
+  function customerDetail() {
+    const d=state.detail;if(!d) return '<div class="loading-state">Loading customer records…</div>';
+    const c=d.customer;
+    return `<button type="button" class="back-link" data-action="view" data-id="customers">${icon('arrow')}All customers</button><div class="customer-banner"><div class="customer-avatar">${escape(c.name.trim().slice(0,2).toUpperCase())}</div><div><h2>${escape(c.name)}</h2><p>${escape(c.phone || 'No phone')} · ${escape(c.reference || c.id.slice(0,8))}<br>${escape(c.address || 'No installation address')}</p></div>${permission('finance')?button('Edit customer','edit-customer',c.id):''}</div><div class="metrics">${metric('Services',d.services.length,'Saved agreements','network')}${metric('Outstanding',money(d.totals?.outstanding_centavos ?? d.invoices.reduce((n,v)=>n+v.amount_centavos-v.paid_centavos,0)),'Customer invoice balance','billing')}${metric('Received',money(d.totals?.paid_centavos),'Applied to customer invoices','money')}${metric('Installation jobs',d.orders.filter(v=>v.kind==='installation').length,'Operator-recorded field evidence','operations')}</div>${panel('Services & activation','Follow the saved plan, payment and gateway result.',d.services.length?d.services.map(s=>{
+      const p=progress(s.id),snapshot=s.plan?.snapshot,policy=s.policy || state.data.billing.policies?.find(v=>v.service_id===s.id),invoice=d.invoices.find(v=>v.id===p?.invoice_id && v.amount_centavos>v.paid_centavos),order=d.orders.find(v=>v.service_id===s.id && v.kind==='installation' && ['open','in_progress'].includes(v.state));
+      const next=order && permission('field_work') ? button(order.state==='open'?'Start installation':'Complete installation',order.state==='open'?'start-work':'complete-work',order.id,'strong') : !policy && permission('finance') && snapshot ? button('Set up billing','setup-billing',s.id,'strong') : invoice && permission('finance') ? button('Record payment','pay',invoice.id,'strong') : '';
+      return `<article class="service-card"><div class="service-top"><div><h3>${escape(s.name)} ${accessStatus(s.id)}</h3><p>${snapshot?`${escape(snapshot.name)} · ${Number(snapshot.download_kbps)/1000} / ${Number(snapshot.upload_kbps)/1000} Mbps · `:''}${money(s.monthly_centavos)}/month<br>${escape(gatewayName(s.gateway_id))}</p></div><div class="actions">${next}${!policy && permission('finance') && snapshot && order?button('Set up billing','setup-billing',s.id):''}</div></div><div class="steps">${(p?.steps || []).filter(v=>['plan','installation','billing','payment','access'].includes(v.key)).map(v=>`<span class="step ${escape(v.state)}" title="${escape(v.detail || '')}">${icon(v.state==='complete'?'check':'clock')}${escape(v.label)}</span>`).join('')}</div><p class="service-evidence">${escape(p?.steps?.find(v=>v.key==='access')?.detail || 'Gateway activation is not confirmed.')} Physical ONU verification is a separate check.</p></article>`;
+    }).join(''):empty('No service yet','Add a plan-based service for this customer.',permission('finance')?button('Add service','add-service',c.id,'strong'):''),permission('finance') && d.services.length?button('Add service','add-service',c.id):'')}${panel('Invoices','Record a receipt only after verifying the funds.',invoiceTable(d.invoices,false))}${panel('Payment history','Existing receipts remain part of the shared billing record.',paymentTable(d.payments))}${panel('Field work','Installation evidence is separate from paid access.',workTable(d.orders))}`;
+  }
+  function invoiceTable(invoices,includeCustomer=true) {
+    return table(['Invoice',...(includeCustomer?['Customer']:[]),'Due','Amount','Balance','Status',''],filtered(invoices).map(i=>[
+      `<strong>${escape(i.reference)}</strong><small>${escape(i.id.slice(0,8))}</small>`,...(includeCustomer?[`<button class="text-button" data-action="customer" data-id="${escape(i.customer_id)}">${escape(customerName(i.customer_id))}</button>`]:[]),escape(date(i.due_date)),`<span class="money">${money(i.amount_centavos)}</span>`,`<span class="money">${money(i.amount_centavos-i.paid_centavos)}</span>`,badge(i.paid_centavos>=i.amount_centavos?'Paid':i.paid_centavos?'Partial':'Unpaid',i.paid_centavos>=i.amount_centavos?'good':'warn'),i.paid_centavos<i.amount_centavos && permission('finance')?button('Record payment','pay',i.id,'strong'):''
+    ]),'No invoices yet.');
+  }
+  function paymentTable(rows) { return table(['Receipt','Method','Amount','Recorded'],filtered(rows).map(p=>[escape(p.reference),escape(String(p.method).toUpperCase()),`<span class="money">${money(p.amount_centavos)}</span>`,escape(when(p.created_at))]),'No payments recorded.'); }
+  function billing() {
+    const d=state.data,commands=d.billing.commands || [],pending=commands.filter(c=>!['applied','superseded'].includes(c.state));
+    return `<div class="metrics">${metric('Outstanding',money(d.totals?.outstanding_centavos),'Across all branch invoices','billing')}${metric('Overdue',money(d.totals?.overdue_centavos),'Balance past its due date','clock')}${metric('Receipts shown',d.payments.length,'Latest branch payment records','money')}${metric('Activation waiting',pending.length,'Check the actual gateway result','network')}</div>${panel('Invoices & balances','Payments update the same ledger used by VendoOS.',invoiceTable(d.invoices),permission('finance')?button('Run scheduled billing','run-billing'):'')}${panel('Activation queue','Payment received does not mean the gateway has applied it.',table(['Customer / service','Requested access','Gateway result','Last update',''],filtered(commands).map(c=>{
+      const s=d.services.find(s=>s.id===c.service_id);return [`<strong>${escape(s?.name || 'Service')}</strong><small>${escape(s?customerName(s.customer_id):c.service_id)}</small>`,badge(c.desired?.enabled?'Enable service':'Suspend service',c.desired?.enabled?'blue':''),accessStatus(c.service_id)+`<small>${escape(c.error || c.state)}</small>`,escape(when(c.applied_at || c.created_at)),s?button('Open customer','customer',s.customer_id):''];
+    }),'No activation requests yet.'))}${panel('Payment history','Verified receipts already recorded for this branch.',paymentTable(d.payments))}${limitNote()}`;
+  }
+  function network() {
+    const d=state.data,olt=state.extra.olt,tr=state.extra.tr069;
+    return panel('Serving gateways','A current report is evidence from the gateway, not an individual customer session.',table(['Gateway','Report','Subscribers','Last seen'],filtered(d.gateways).map(g=>[escape(g.name)+`<small>${g.local_node?'This server':'Branch gateway'}</small>`,badge(g.revoked?'Revoked':fresh(g.last_seen_at)?'Current':'Delayed / unknown',g.revoked?'bad':fresh(g.last_seen_at)?'good':'warn'),escape(fresh(g.telemetry?.subscriber_sampled_at)?g.telemetry?.active_subscribers ?? 'Unknown':'Unknown'),escape(when(g.last_seen_at))])),'<a class="table-button" href="/admin#network">Advanced network</a>')+
+      panel('OLT monitoring','Read-only observations from qualified device profiles.',!olt?'<div class="panel-body note">Loading OLT reports…</div>':olt.unavailable?empty('OLT reports unavailable',olt.error):table(['OLT / model','Address','Monitoring','ONU inventory'],filtered(olt.devices || []).map(v=>[escape(v.name)+`<small>${escape(v.model || 'Model not set')}</small>`,escape(v.management_ip),badge(v.monitor?.stale?'Stale report':v.monitor?.status || v.inventory?.state || 'Unknown',!v.monitor?.stale && v.monitor?.status==='ok'?'good':'')+`<small>${escape(when(v.monitor?.last_success_at || v.monitor?.sampled_at))}</small>`,escape(v.inventory?.onu_count ?? v.onu_count ?? 'Not reported')])))+
+      panel('TR-069 devices','Device identity and last inform are reported by the ACS.',!tr?'<div class="panel-body note">Loading ACS reports…</div>':tr.unavailable?empty('ACS reports unavailable',tr.error):`<div class="panel-body"><div class="key-values"><div><dt>ACS collector</dt><dd>${badge(tr.runtime?.state || 'Unknown',tr.runtime?.state==='ready'?'good':'')}</dd></div><div><dt>Last successful collection</dt><dd>${escape(when(tr.runtime?.last_success_at))}</dd></div>${tr.local_acs?`<div class="full-width"><dt>Device enrollment URL</dt><dd>${escape(tr.local_acs.cwmp_url)}</dd></div>`:''}</div></div>${table(['Device','Serial','Last inform','Assignment'],filtered(tr.devices || []).map(v=>[escape(v.identity?.model || v.model || 'ONU')+`<small>${escape(v.identity?.manufacturer || '')}</small>`,escape(v.identity?.serial || 'Unknown'),escape(when(v.last_inform)),badge(v.service_id?'Linked to service':'Needs assignment',v.service_id?'good':'warn')]),'No enrolled TR-069 devices.')}`,'<a class="table-button" href="/admin#isp">Device controls</a>');
+  }
+  function workTable(rows) { return table(['Work order','Customer','Technician','State',''],filtered(rows).map(o=>[
+    `<strong>${escape(o.title)}</strong><small>${escape(o.kind)} · ${escape(o.scheduled_at?when(o.scheduled_at):'Unscheduled')}</small>`,o.customer_id?`<button class="text-button" data-action="customer" data-id="${escape(o.customer_id)}">${escape(customerName(o.customer_id))}</button>`:'—',escape(o.assigned_to || 'Unassigned'),badge(o.state.replaceAll('_',' '),o.state==='completed'?'good':o.state==='cancelled'?'bad':'warn'),permission('field_work')?o.state==='open'?button('Start','start-work',o.id,'strong'):o.state==='in_progress'?button('Complete','complete-work',o.id,'strong'):'':''
+  ]),'No work orders yet.'); }
+  function operations() {
+    const work=state.data.work,inventory=state.extra.inventory,tickets=state.extra.tickets;
+    return `<div class="metrics">${metric('Open jobs',work.summary?.open || 0,'Waiting for field work','operations')}${metric('In progress',work.summary?.in_progress || 0,'Assigned work underway','clock')}${metric('Completed',work.summary?.completed || 0,'Recorded technician evidence','overview')}${metric('Overdue jobs',work.summary?.overdue || 0,'Check appointments and assignments','clock')}</div>${panel('Installation & service work','Start the job, then record the required completion evidence.',workTable(work.orders || []))}${panel('Support requests','Customer issues and service follow-ups.',!tickets?'<div class="panel-body note">Loading support records…</div>':tickets.unavailable?empty('Support records unavailable',tickets.error):table(['Subject','Customer','Priority','State'],filtered(tickets.tickets || []).map(v=>[escape(v.subject),escape(v.customer_name || customerName(v.customer_id)),escape(v.priority),badge(v.state.replaceAll('_',' '),v.state==='resolved'?'good':'')])),'<a class="table-button" href="/admin#isp">Support tools</a>')}${panel('Stock overview','Recorded stock and material movements for this branch.',!inventory?'<div class="panel-body note">Loading inventory…</div>':inventory.unavailable?empty('Inventory unavailable',inventory.error):table(['Item','SKU','Unit','Available'],filtered(inventory.items || []).slice(0,10).map(v=>[escape(v.name),escape(v.sku),escape(v.unit),escape(v.available ?? 'See stock ledger')])),'<a class="table-button" href="/admin#isp">Inventory & fiber tools</a>')}`;
+  }
+  function reports() {
+    const d=state.data,received=d.payments.reduce((sum,p)=>sum+p.amount_centavos,0),billed=d.invoices.reduce((sum,p)=>sum+p.amount_centavos,0);
+    return `<div class="metrics">${metric('Invoice balance',money(d.totals?.outstanding_centavos),'All branch invoices','billing')}${metric('Overdue balance',money(d.totals?.overdue_centavos),'All overdue branch invoices','clock')}${metric('Billed in list',money(billed),'Latest invoice records, up to 1,000','reports')}${metric('Received in list',money(received),'Latest payment records, up to 1,000','money')}</div>${panel('Branch financial records','Exports use the records currently loaded for this branch.',`<div class="panel-body"><p class="note">Invoice balances above use the server’s branch totals. Listed invoice and receipt sums cover the latest 1,000 records and are not lifetime totals.</p><div class="actions section-gap">${button('Export invoices','export-invoices')}${button('Export receipts','export-payments')}${button('Print report','print')}</div></div>`)}${panel('Service delivery','Confirmed gateway application is separate from an ONU or internet test.',table(['Customer','Service','Current evidence',''],filtered(d.operations.services || []).map(s=>[escape(s.customer_name),escape(s.service_name),accessStatus(s.service_id),button('Open customer','customer',s.customer_id)])))}${panel('Recent audit trail','Branch-scoped actions from the central record.',`<div class="panel-body">${activity()}</div>`)}`;
+  }
+  function settings() {
+    const d=state.data;return panel('Service plans','New agreements copy the saved price and speeds. Existing agreements keep their sold terms.',table(['Plan','Access','Speed','Monthly fee','State',''],filtered(d.plans).map(p=>[escape(p.name)+`<small>${escape(p.code)}</small>`,escape(p.access_kind.toUpperCase()),`${Number(p.download_kbps)/1000} / ${Number(p.upload_kbps)/1000} Mbps`,`<span class="money">${money(p.monthly_centavos)}</span>`,badge(p.enabled?'Available':'Archived',p.enabled?'good':''),permission('finance')?button('Edit','edit-plan',p.id):''])) ,permission('finance')?button('Add plan','new-plan','','strong'):'')+
+      panel('Connected workspace','ERP and VendoOS use the same staff accounts, branch permissions and PostgreSQL records.',`<div class="panel-body"><dl class="key-values"><div><dt>Signed in as</dt><dd>${escape(state.user.username)}</dd></div><div><dt>Access role</dt><dd>${escape(state.user.role)}</dd></div><div><dt>Branch</dt><dd>${escape(state.branches.find(b=>b.id===state.branch)?.name)}</dd></div><div><dt>Shared record system</dt><dd>VendoOS central API</dd></div></dl><div class="actions section-gap"><a class="table-button" href="/admin#system">Staff & system settings</a><a class="table-button" href="/admin#network">Gateway settings</a><a class="table-button" href="/admin#isp">Fiber & advanced ISP tools</a></div></div>`);
+  }
+  function limitNote() { return '<p class="limit-note">Lists show up to 1,000 recent branch records. Open a customer for its own invoice and receipt history.</p>'; }
+  function render() {
+    if(!state.data) return;
+    const [eyebrow,title,subtitle]=views[state.view]; $('erpEyebrow').textContent=eyebrow; $('erpTitle').textContent=title; $('erpSubtitle').textContent=subtitle;
+    document.querySelectorAll('#erpNav [data-view]').forEach(v=>v.setAttribute('aria-current',v.dataset.view===state.view?'page':'false'));
+    $('newConnectionButton').hidden=!state.data.operations?.permissions?.onboard;
+    $('erpMain').innerHTML=({overview,customers,billing,network,operations,reports,settings})[state.view]();
+    $('erpMain').setAttribute('aria-busy',state.loading?'true':'false');
+  }
+  const options = (rows,label='name') => rows.map(v=>`<option value="${escape(v.id ?? v.value)}">${escape(v[label] ?? v.label)}</option>`).join('');
+  function field(name,label,type='text',value='',extra='',note='') {
+    const input=type==='textarea'?`<textarea name="${name}" ${extra}>${escape(value)}</textarea>`:type==='select'?`<select name="${name}" ${extra}>${value}</select>`:`<input name="${name}" type="${type}" value="${escape(value)}" ${extra}>`;
+    return `<label ${type==='textarea'?'class="full-width"':''}>${escape(label)}${input}${note?`<small>${escape(note)}</small>`:''}</label>`;
+  }
+  function openForm(type,record={}) {
+    if(!state.data) return; closeDialog();
+    const context={type,record:structuredClone(record),branch:state.branch,token:state.token,request_id:uuid(),navigation:state.navigation,planQuotes:structuredClone(state.data.plans),workSteps:structuredClone(state.data.work.checklist_steps || [])}; state.dialog=context;
+    let title='',submit='',intro='',fields=''; const d=state.data;
+    if(type==='connection' || type==='add-service') {
+      if(!permission('finance')) return;
+      const plans=d.plans.filter(v=>v.enabled),gateways=d.gateways.filter(v=>!v.revoked);
+      if(!plans.length || !gateways.length) { state.dialog=null; notice(!plans.length?'Add your first available service plan, then create the connection.':'Assign a serving gateway in VendoOS ISP setup before creating a connection.',true); navigate(!plans.length?'settings':'network'); return; }
+      title=type==='connection'?'New connection':'Add service';submit=type==='connection'?'Create connection':'Create service';intro=type==='connection'?'Create the customer, saved plan agreement and installation job together. Billing starts separately.':'The new service will use this customer’s existing account. Billing is configured separately.';
+      const assignees=d.work.assignees || [],staff=assignees.map(v=>`<option value="${escape(v.username)}">${escape(v.username)}</option>`).join('');
+      fields=(type==='connection'?field('name','Customer name','text','','required maxlength="120" autocomplete="name"')+field('phone','Phone','tel','','maxlength="60" autocomplete="tel"')+field('address','Installation address','textarea','','required maxlength="500"')+field('reference','Account reference','text','','maxlength="80"'):'')+field('plan_id','Service plan','select',options(plans),'required')+field('gateway_id','Serving gateway','select',options(gateways),'required')+(type==='connection'?field('assigned_to','Installation technician','select','<option value="">Assign later</option>'+staff)+field('notes','Installation instructions','textarea','','maxlength="2000"'):'')+'<div class="form-quote full-width" id="erpPlanQuote"></div>';
+    } else if(type==='plan') {
+      if(!permission('finance')) return; title=record.id?'Edit service plan':'Add service plan';submit='Save plan'; intro='Prices and speeds apply to new agreements. Existing sold plans stay unchanged.';
+      fields=field('code','Plan code','text',record.code || '','required maxlength="40"')+field('name','Plan name','text',record.name || '','required maxlength="120"')+field('access_kind','Access method','select','<option value="pppoe">PPPoE</option><option value="ipoe">IPoE</option>')+field('monthly_php','Monthly price (PHP)','text',record.monthly_centavos?String(record.monthly_centavos/100):'','required inputmode="decimal"')+field('download_mbps','Download (Mbps)','number',record.download_kbps?record.download_kbps/1000:'','required min="0.001" step="0.001"')+field('upload_mbps','Upload (Mbps)','number',record.upload_kbps?record.upload_kbps/1000:'','required min="0.001" step="0.001"')+(record.id?field('enabled','Availability','select','<option value="true">Available</option><option value="false">Archived</option>'):'');
+    } else if(type==='customer') {
+      if(!permission('finance')) return;title='Edit customer';submit='Save customer';fields=field('name','Customer name','text',record.name,'required maxlength="120"')+field('phone','Phone','tel',record.phone,'maxlength="60"')+field('address','Installation address','textarea',record.address,'maxlength="500"')+field('reference','Account reference','text',record.reference,'maxlength="80"');
+    } else if(type==='billing') {
+      if(!permission('finance') || !record.plan?.snapshot) return;
+      const plan=record.plan.snapshot;title='Set up billing';submit='Start billing'; intro=`${record.name} · ${money(record.monthly_centavos)} per month. Today creates an unpaid invoice. A future start schedules billing without issuing an invoice today.`;
+      fields=field('billing_start','Billing begins','date',today(),`required min="${today()}"`)+(plan.access_kind==='ipoe'?field('mac','Customer MAC address','text','','required maxlength="17" placeholder="aa:bb:cc:dd:ee:ff"'):field('username','PPPoE username','text','','required maxlength="64" autocomplete="off"')+field('password','PPPoE password','password','','required autocomplete="new-password"'))+field('ip_address','Fixed IPv4 (optional)','text','','maxlength="15"');
+    } else if(type==='payment') {
+      if(!permission('finance')) return;const balance=record.amount_centavos-record.paid_centavos;if(balance<=0) return;
+      title='Record payment';submit='Record payment';intro=`${record.reference} · ${customerName(record.customer_id)} · Remaining balance ${money(balance)}.`;
+      fields='<p class="dialog-warning full-width">Record only funds you have verified. This records a receipt; it does not charge GCash, Maya or a bank account.</p>'+field('amount_php','Amount received (PHP)','text',(balance/100).toFixed(2),'required inputmode="decimal"')+field('method','Payment method','select','<option value="cash">Cash</option><option value="bank">Bank transfer</option><option value="gcash">GCash</option><option value="maya">Maya</option>')+field('reference','Receipt / transaction reference','text','','required maxlength="80"')+`<label class="check-label full-width"><input type="checkbox" name="verified" required><span>I verified that these funds were received.</span></label>`;
+    } else if(type==='work') {
+      if(!permission('field_work')) return;title='Complete installation';submit='Complete work order';intro='Check only work that the technician actually verified. These records do not prove an automatic ONU configuration or authorize paid internet.';
+      fields=field('assigned_to','Installation technician','select',options((d.work.assignees || []).map(v=>({id:v.username,name:v.username}))),'required')+(d.work.checklist_steps || []).map(step=>`<label class="check-label full-width"><input type="checkbox" name="check_${escape(step.key)}" ${record.checklist?.[step.key]?.done?'checked':''} required><span>${escape(step.label)}</span></label>`).join('')+field('completion_notes','Completion notes','textarea','','required maxlength="2000"');
+    } else { state.dialog=null;return; }
+    $('erpDialogTitle').textContent=title; $('erpSave').textContent=submit; $('erpFormIntro').textContent=intro; $('erpFields').innerHTML=fields; $('erpFormError').hidden=true; $('erpSave').disabled=false;
+    if(type==='plan') { $('erpForm').elements.access_kind.value=record.access_kind || 'pppoe'; if(record.id) $('erpForm').elements.enabled.value=String(record.enabled); }
+    if(type==='work' && record.assigned_to) $('erpForm').elements.assigned_to.value=record.assigned_to;
+    if(type==='connection' && (d.work.assignees || []).some(v=>v.username===state.user.username)) $('erpForm').elements.assigned_to.value=state.user.username;
+    updatePlanQuote(); $('erpDialog').showModal();
+  }
+  function updatePlanQuote() {
+    const el=$('erpPlanQuote');if(!el || !state.dialog) return;const plan=state.dialog.planQuotes.find(v=>v.id===$('erpForm').elements.plan_id?.value);
+    el.innerHTML=plan?`<span><strong>${escape(plan.name)}</strong><br>${Number(plan.download_kbps)/1000} / ${Number(plan.upload_kbps)/1000} Mbps · ${escape(plan.access_kind.toUpperCase())}</span><strong>${money(plan.monthly_centavos)} / month</strong>`:'';
+  }
+  async function save(event) {
+    event.preventDefault();const c=state.dialog;if(!c || c.saving || c.stale) return;
+    const f=Object.fromEntries(new FormData($('erpForm'))),record=c.record;let route,body;
+    try {
+      if(c.pendingRequest) { route=c.pendingRequest.route;body=structuredClone(c.pendingRequest.body); }
+      else if(c.type==='connection' || c.type==='add-service') {
+        const plan=c.planQuotes.find(v=>v.id===f.plan_id);if(!plan) throw Error('Reload the service plan before continuing.');
+        route=c.type==='connection'?'onboard':'service-from-plan';body={request_id:c.request_id,plan_id:plan.id,expected_plan_revision:plan.revision,gateway_id:f.gateway_id};
+        if(c.type==='connection') Object.assign(body,{name:f.name,phone:f.phone,address:f.address,reference:f.reference,assigned_to:f.assigned_to,notes:f.notes});else Object.assign(body,{customer_id:record.id});
+      } else if(c.type==='plan') {
+        const down=Number(f.download_mbps)*1000,up=Number(f.upload_mbps)*1000;if(!Number.isSafeInteger(down)||!Number.isSafeInteger(up)) throw Error('Use speeds with at most three decimal places.');
+        route='plan-save';body={...(record.id?{id:record.id}:{}),expected_revision:record.revision || 0,code:f.code,name:f.name,access_kind:f.access_kind,monthly_centavos:quote(f.monthly_php),download_kbps:down,upload_kbps:up,enabled:f.enabled!=='false'};
+      } else if(c.type==='customer') { route='customer-edit';body={id:record.id,expected_revision:record.revision,name:f.name,phone:f.phone,address:f.address,reference:f.reference}; }
+      else if(c.type==='billing') {
+        const plan=record.plan.snapshot;route='billing-enroll';body={request_id:c.request_id,service_id:record.id,expected_plan_revision:record.plan.revision || plan.revision,expected_monthly_centavos:plan.monthly_centavos,billing_start:f.billing_start,...(plan.access_kind==='ipoe'?{mac:f.mac}:{username:f.username,password:f.password}),...(f.ip_address?{ip_address:f.ip_address}:{})};
+      } else if(c.type==='payment') {
+        if(!f.verified) throw Error('Verify the funds before recording this receipt.');const amount=quote(f.amount_php);if(amount>record.amount_centavos-record.paid_centavos) throw Error('Amount exceeds the invoice’s saved balance. Refresh the record before changing it.');
+        route='payments';body={invoice_id:record.id,amount_centavos:amount,method:f.method,reference:f.reference.trim()};
+      } else if(c.type==='work') {
+        route='work-order-save';body={id:record.id,expected_revision:record.revision,state:'completed',assigned_to:f.assigned_to,completion_notes:f.completion_notes,checklist:Object.fromEntries(c.workSteps.map(v=>[v.key,{done:f['check_'+v.key]==='on',note:record.checklist?.[v.key]?.note || ''}]))};
+      }
+      if(!route || c.branch!==state.branch || c.token!==state.token) return;
+      c.saving=true; $('erpSave').disabled=true;
+      const result=await api(endpoint(route,c.branch),body,c.token);
+      if(c!==state.dialog || c.branch!==state.branch || c.token!==state.token) return;
+      closeDialog();
+      if(c.type==='connection') { state.view='customers';state.customer=result.customer.id;state.navigation++;history.replaceState(null,'','#customers/'+result.customer.id); }
+      await load();
+      if(c.branch!==state.branch || c.token!==state.token) return;
+      $('erpMain').focus({preventScroll:true});
+      notice(c.type==='payment'?'Payment recorded. Activation remains pending until the gateway reports the matching result.':c.type==='billing'?'Billing saved. Review the invoice balance and record payment only after funds are received.':c.type==='connection'?'Connection created. Continue with the installation and billing steps.':c.type==='work'?'Installation evidence recorded. Billing and gateway activation remain separate.':'Changes saved.');
+    } catch(error) {
+      if(c===state.dialog && c.branch===state.branch && c.token===state.token) {
+        const uncertain=!error.status || error.status>=500;
+        if(uncertain && route && body) {
+          c.pendingRequest={route,body:structuredClone(body)};
+          $('erpFields').querySelectorAll('input,select,textarea').forEach(el=>{el.disabled=true;});
+        }
+        if(error.status===409 || c.pendingRequest && !uncertain) c.stale=true;
+        $('erpFormError').textContent=error.message+(c.stale?' Close this form and refresh to review the latest record.':uncertain?' The result could not be confirmed. Retry the same details, or close and refresh before making changes.':''); $('erpFormError').hidden=false;
+      }
+    } finally { c.saving=false;if(c===state.dialog) $('erpSave').disabled=!!c.stale; }
+  }
+  async function act(action,id,element) {
+    const d=state.data;if(!d) return;
+    if(action==='view') { navigate(id);return; }
+    if(action==='customer') { navigate('customers',id);return; }
+    if(action==='new-connection') { openForm('connection');return; }
+    if(action==='new-plan' || action==='edit-plan') { openForm('plan',d.plans.find(v=>v.id===id) || {});return; }
+    if(action==='edit-customer') { const record=state.detail?.customer || d.customers.find(v=>v.id===id);if(record?.id===id) openForm('customer',record);return; }
+    if(action==='add-service') { const record=state.detail?.customer;if(record?.id===id) openForm('add-service',record);return; }
+    if(action==='setup-billing') { const service=state.detail?.services.find(v=>v.id===id);if(service) openForm('billing',service);return; }
+    if(action==='pay') { const invoice=state.detail?.invoices.find(v=>v.id===id) || d.invoices.find(v=>v.id===id);if(invoice) openForm('payment',invoice);return; }
+    if(action==='complete-work') { const work=(state.detail?.orders || []).find(v=>v.id===id) || (d.work.orders || []).find(v=>v.id===id);if(work?.state==='in_progress') openForm('work',work);return; }
+    if(action==='export-invoices' || action==='export-payments') { exportCsv(action);return; }
+    if(action==='print') { window.print();return; }
+    const branch=state.branch,token=state.token;
+    if(action==='start-work' && permission('field_work')) {
+      const work=(state.detail?.orders || []).find(v=>v.id===id) || d.work.orders.find(v=>v.id===id);if(!work || work.state!=='open') return;
+      element.disabled=true;
+      try { await api(endpoint('work-order-save',branch),{id:work.id,expected_revision:work.revision,state:'in_progress'},token);if(branch===state.branch && token===state.token) { await load();notice('Work started. Record completion only when the installation checks are complete.'); } }
+      catch(error) { if(branch===state.branch && token===state.token) notice(error.message,true); }
+      finally { if(element.isConnected) element.disabled=false; }
+    }
+    if(action==='run-billing' && permission('finance')) {
+      element.disabled=true;
+      try { await api(endpoint('billing-run',branch),{},token);if(branch===state.branch && token===state.token) { await load();notice('Scheduled billing checked. Existing periods and receipts are preserved.'); } }
+      catch(error) { if(branch===state.branch && token===state.token) notice(error.message,true); }
+      finally { if(element.isConnected) element.disabled=false; }
+    }
+  }
+  function exportCsv(action) {
+    const invoice=action==='export-invoices',rows=invoice?[['Invoice','Customer','Due','Amount (PHP)','Paid (PHP)','Balance (PHP)'],...state.data.invoices.map(v=>[v.reference,customerName(v.customer_id),v.due_date,(v.amount_centavos/100).toFixed(2),(v.paid_centavos/100).toFixed(2),((v.amount_centavos-v.paid_centavos)/100).toFixed(2)])]:[['Reference','Method','Amount (PHP)','Recorded'],...state.data.payments.map(v=>[v.reference,v.method,(v.amount_centavos/100).toFixed(2),v.created_at])];
+    const cell=value=>{let s=String(value ?? '');if(/^[\s]*[=+@-]/.test(s)) s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
+    const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download=`${invoice?'invoices':'receipts'}-${state.branch.slice(0,8)}-${today()}.csv`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  $('erpNav').addEventListener('click',event=>{const b=event.target.closest('[data-view]');if(b) navigate(b.dataset.view);});
+  $('erpMain').addEventListener('click',event=>{const b=event.target.closest('[data-action]');if(b) act(b.dataset.action,b.dataset.id,b);});
+  $('newConnectionButton').onclick=()=>openForm('connection'); $('refreshButton').onclick=()=>load();
+  $('erpSearch').oninput=event=>{state.search=event.target.value.trim().toLowerCase();render();};
+  $('branchSelect').onchange=()=>{ state.branch=$('branchSelect').value; sessionStorage.setItem(`vendo_erp_branch_${state.user.id || state.user.username}`,state.branch);state.generation++;state.navigation++;state.detailRequest++;state.data=null;state.detail=null;state.extra={};state.customer='';state.search='';$('erpSearch').value='';history.replaceState(null,'','#'+state.view);closeDialog();notice();$('erpMain').innerHTML='<div class="loading-state">Loading branch records…</div>';load(); };
+  $('erpForm').onsubmit=save; $('erpForm').onchange=updatePlanQuote;
+  $('closeDialogButton').onclick=closeDialog; $('cancelDialogButton').onclick=closeDialog;
+  $('erpDialog').addEventListener('cancel',()=>closeDialog());
+  async function logout(){const token=state.token;try { await api('/api/admin/logout',{},token); } catch {} if(token===state.token && storedToken()===token) {localStorage.removeItem('vendo_admin_token');sessionStorage.removeItem('vendo_staff_token');state.token='';signIn();} }
+  $('logoutButton').onclick=logout;
+  window.addEventListener('storage',event=>{if(!['vendo_admin_token','vendo_staff_token'].includes(event.key) && event.key!==null) return;const token=storedToken();if(token!==state.token) {clearPrivate();state.token=token;state.boot++;start();}});
+  window.addEventListener('hashchange',()=>{if(!state.data) return;const [view,id]=location.hash.slice(1).split('/');navigate(Object.hasOwn(views,view)?view:'overview',/^[0-9a-f-]{36}$/i.test(id || '')?id:'');});
+  setInterval(()=>{if(state.token && state.data && !document.hidden && !$('erpDialog').open && !state.loading) load();},20000);
+  start();
+})();

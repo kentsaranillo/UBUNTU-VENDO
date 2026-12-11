@@ -1,0 +1,36 @@
+# ISP ERP
+
+The ERP is a simpler staff workspace for the existing Vendo application. Open `/erp` or `/erp/`; the existing `/admin` workspace remains available. Both run in the same server process, use the existing staff login and authorization, and call the existing `/api/admin/isp/*` API. ERP does not create a separate account system, billing engine, database, or source of truth.
+
+## Shared records and access
+
+PostgreSQL holds customers, service terms, work orders, invoices, immutable financial journal entries, receipts, and gateway activation commands. Branch and role checks remain on the server. A screen selection is not permission to access another branch. Staff sessions use the existing `admin_sessions` records; logout revokes the session for requests from either workspace. Static HTML remains accessible after logout and contains no customer records by itself.
+
+The customer self-service portal at `/customer` has separate customer authentication. ERP does not turn customer accounts into staff accounts. The captive WiFi portal also keeps its existing routing and HTTP behavior.
+
+Use one customer and service throughout the workflow. Onboarding creates their linked installation work order and preserves the selected plan terms as a snapshot. Repeating the same onboarding request returns those records instead of creating a second customer. A different payload using the same request identifier conflicts and requires review.
+
+## Customer-to-service workflow
+
+1. Save a service plan with its access protocol, monthly price, and speeds. Begin the customer connection from the quoted revision of that plan.
+2. Complete the linked installation job. Record its checklist and fiber resources against that same service. Recorded installation evidence does not establish that an ONU was actually provisioned.
+3. Explicitly enroll billing from the saved service-plan snapshot. Review the price, start date, and subscriber credentials. Enrollment creates the initial invoice when due; it does not record payment or grant an unpaid first term.
+4. Record cash receipts against the invoice using a unique reference. A partial receipt reduces the balance but does not activate the subscription. Retrying the same reference must not create a second financial allocation.
+5. Full payment makes the paid term eligible for a versioned enable command. The service is still awaiting gateway confirmation. Only the assigned gateway's acknowledgment of the exact current command revision can confirm application.
+6. Review current subscriber telemetry. An applied command with stale or missing telemetry is not a current readiness confirmation. Gateway readiness and individual ONU provisioning proof remain separate facts.
+
+Optimistic revisions protect edits: refresh a conflicting record and review the changes before submitting again. Do not silently retry a stale edit with a newer revision. Request identifiers protect workflow retries; changing the contents requires a new deliberate request.
+
+## Development and release checks
+
+`test/erp-flow.test.js` starts the real HTTP application against a random private PostgreSQL schema and a temporary data directory. Run it only with an isolated test database:
+
+```sh
+TEST_DATABASE_URL=postgresql://… node --test test/erp-flow.test.js
+```
+
+It checks that ERP and Admin are served together, then uses one staff session for the existing API workflow. Coverage includes linked onboarding identifiers and retries, another branch's customer detail denial, stale customer edits, installation checklist enforcement, billing enrollment, unpaid and partial balances, duplicate cash receipt retries, exact activation acknowledgments, fresh telemetry, restart persistence, and logout revocation. It also checks public read models exclude subscriber credentials. Cleanup stops its child application and drops only its random schema and temporary files.
+
+The test uses fixture cash records and a simulated gateway reporting through the real sync endpoint. It does not charge a payment provider, change production data, provision an ONU, operate a coin slot, or demonstrate physical network connectivity. Its recorded installation checklist is explicitly software-test evidence. ERP browser tests separately verify navigation, shared sign-in behavior, responsive layouts, and the actual form workflow; serving the HTML in the HTTP test alone does not prove those browser behaviors.
+
+Before deployment, run the focused rehearsal and the relevant native and browser suites, review failures, stage the combined build, and take a restorable backup. After deployment verify the live version, sign-in, customer lookup, invoice balances, and gateway status without creating production test charges or claiming unobserved equipment activation.
