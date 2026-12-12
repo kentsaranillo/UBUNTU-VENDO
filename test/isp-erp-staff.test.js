@@ -7,6 +7,16 @@ test('staff timesheets and leave use bounded explicit calendar and timezone inpu
  const now=Date.now(),start=new Date(now-3600000).toISOString(),end=new Date(now-1000).toISOString();assert.equal(staff.interval(start,end,{now,correction:true}).start,start);assert.throws(()=>staff.interval(start,start,{now}));assert.throws(()=>staff.interval(start,'2026-12-13T10:00:00',{now}));assert.throws(()=>staff.interval(new Date(now-25*3600000).toISOString(),end,{now}));
  assert.equal(staff.leaveInput({kind:'annual',start_date:'2026-12-20',end_date:'2026-12-21',minutes:960,reason:'Family leave'}).year,2026);for(const v of [{kind:'invalid'},{end_date:'2027-01-01'},{minutes:0},{minutes:1.5},{minutes:3000}])assert.throws(()=>staff.leaveInput({kind:'annual',start_date:'2026-12-20',end_date:'2026-12-21',minutes:960,reason:'Family leave',...v}));
 });
+test('native standalone ISP initialization defers only the optional auth foreign key and binds it after auth exists',{skip:!process.env.TEST_DATABASE_URL},async()=>{
+ process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;process.env.PG_SCHEMA='erp_staff_boot_'+randomBytes(6).toString('hex');const {PostgresDatabase}=require('../postgres-db'),db=new PostgresDatabase();
+ try{
+  await db.initialize();assert.equal((await db.get("SELECT to_regclass('admin_users') IS NULL absent")).absent,true);
+  await require('../tools/isp-platform').initialize(db);assert.equal((await db.get("SELECT to_regclass('isp_erp_staff') IS NOT NULL ready")).ready,true);assert.equal((await db.get("SELECT count(*) n FROM pg_constraint WHERE conrelid='isp_erp_staff'::regclass AND conname='isp_erp_staff_user_id_fkey'")).n,0);
+  await db.query("CREATE TABLE admin_users(id bigint PRIMARY KEY,username text,role text,enabled int DEFAULT 1);INSERT INTO admin_users VALUES(8,'tech','technician',1)");await Promise.all([staff.initialize(db),staff.initialize(db)]);
+  assert.equal((await db.get("SELECT count(*) n FROM pg_constraint WHERE conrelid='isp_erp_staff'::regclass AND conname='isp_erp_staff_user_id_fkey'")).n,1);const branch=(await db.get("SELECT id FROM isp_branches WHERE code='MAIN'")).id;
+  await db.query("INSERT INTO isp_erp_staff(id,branch_id,user_id,staff_code,full_name) VALUES($1,$2,8,'VALID','Existing login')",[randomUUID(),branch]);await assert.rejects(db.query("INSERT INTO isp_erp_staff(id,branch_id,user_id,staff_code,full_name) VALUES($1,$2,999,'INVALID','Missing login')",[randomUUID(),branch]),e=>e.code==='23503');assert.equal((await db.get('SELECT count(*) n FROM admin_users')).n,1);
+ }finally{await db.query('DROP SCHEMA IF EXISTS "'+db.schema+'" CASCADE');await db.close();}
+});
 test('native same-login staff, reviewed attendance and reserved leave prevent cross-branch access and overdraw',{skip:!process.env.TEST_DATABASE_URL},async t=>{
  process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;process.env.PG_SCHEMA='erp_staff_'+randomBytes(6).toString('hex');const {PostgresDatabase}=require('../postgres-db'),db=new PostgresDatabase();let branch,other,person,second,foreign,shift,allocation,leave;
  const save=(body,user=owner,target=branch)=>staff.save(db,target,request(body),user),act=(body,user=tech,target=branch)=>staff.attendanceAction(db,target,request(body),user),absence=(body,user=tech,target=branch)=>staff.leaveAction(db,target,request(body),user);
