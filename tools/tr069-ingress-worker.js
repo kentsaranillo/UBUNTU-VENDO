@@ -1,0 +1,18 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{execFileSync}=require('node:child_process'),network=require('./tr069-network'),changes=require('./network-changes');
+const STATUS=process.env.TR069_INGRESS_STATUS_FILE||'/run/debian-vendoos/tr069-ingress-status.json';
+const fingerprint=config=>crypto.createHash('sha256').update(JSON.stringify(config)).digest('hex');
+function readStatus(io=fs){try{const st=io.lstatSync(STATUS);if(!st.isFile()||st.isSymbolicLink()||st.uid!==0||(st.mode&0o022)||st.size>65536)throw Error('Unsafe ACS status');return JSON.parse(io.readFileSync(STATUS,'utf8'));}catch{return null;}}
+async function once({db,execute=execFileSync,io=fs,now=()=>new Date()}={}){
+ if(io.existsSync?.(path.join(process.env.DATA_DIR||'/var/lib/debian-vendoos','postgres-cutover.pause')))return {maintenance:true};
+ const release=await changes.lock(db);if(!release)return {busy:true};let revision;
+ try{revision=await changes.revision(db);const config=network.read((await db.get('SELECT value FROM settings WHERE key=$1',[network.KEY]))?.value),desired=fingerprint(config),prior=readStatus(io),pending=await changes.current(db),transition=[pending?.before_state,pending?.after_state].filter(Boolean).some(raw=>{try{return JSON.parse(JSON.parse(raw).settings[network.KEY]||'{}').automatic_acs===true;}catch{return false;}});let result;
+ if(!config.automatic_acs&&!transition&&!io.existsSync?.('/etc/vendo-acs-ingress/migration-pending.json'))result={state:'manual'};
+ else if(prior?.fingerprint===desired&&prior.revision===revision&&['applied','disabled'].includes(prior.state)&&now().getTime()-Date.parse(prior.checked_at||prior.sampled_at)>=0&&now().getTime()-Date.parse(prior.checked_at||prior.sampled_at)<30000)result={...prior};
+ else{let raw;try{raw=execute('/usr/bin/python3',[path.join(__dirname,'../deploy/debian/sync-genieacs-ingress.py')],{input:JSON.stringify({enabled:config.enabled,address:config.gateway,port:config.acs_port,rollback:['rolling_back','rollback_failed'].includes(pending?.state)}),encoding:'utf8',timeout:75000,maxBuffer:65536});}catch{throw Error('Local ACS endpoint is not ready. Check the management address, HTTPS port and protected ingress configuration.');}const parsed=JSON.parse(raw);if(parsed.state==='deferred')return {maintenance:true};if(config.enabled?(parsed.state!=='applied'||parsed.address!==config.gateway||parsed.port!==config.acs_port||parsed.certificate_verified!==true):parsed.state!=='disabled')throw Error('Local ACS endpoint did not match the saved management settings');result={state:parsed.state,...(config.enabled?{address:parsed.address,port:parsed.port,certificate_verified:true}:{}),checked_at:now().toISOString()};}
+ result={...result,fingerprint:desired,revision,sampled_at:now().toISOString()};io.writeFileSync(STATUS+'.tmp',JSON.stringify(result),{mode:0o644});io.renameSync(STATUS+'.tmp',STATUS);await changes.report(db,'acs',revision);return result;
+ }catch(e){const result={state:'failed',revision,error:'Local ACS endpoint is not ready. Check the management address, HTTPS port and protected ingress configuration.',sampled_at:now().toISOString()};io.writeFileSync(STATUS+'.tmp',JSON.stringify(result),{mode:0o644});io.renameSync(STATUS+'.tmp',STATUS);if(revision)await changes.report(db,'acs',revision,result.error);return result;}finally{await release();}
+}
+async function main(){const {PostgresDatabase}=require('../postgres-db'),db=new PostgresDatabase();try{const result=await once({db});if(result.state==='failed')process.exitCode=1;}finally{await db.close();}}
+if(require.main===module)main().catch(()=>{console.error('ACS endpoint reconciler unavailable');process.exitCode=1;});
+module.exports={STATUS,fingerprint,readStatus,once};

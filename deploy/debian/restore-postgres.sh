@@ -74,6 +74,7 @@ app psql -d "$STAGE" -v ON_ERROR_STOP=1 -qAtc "DO \$\$ BEGIN IF to_regclass('pub
 STOPPED=1
 printf 'PostgreSQL restore validation\n' > "$PAUSE_FILE"
 systemctl stop "${services[@]}"
+[ ! -f /etc/systemd/system/vendo-acs-reconcile.service ] || systemctl stop vendo-acs-reconcile.service
 SAFETY="$BACKUP_DIR/pre-restore-$(date -u +%Y%m%dT%H%M%SZ)-$SUFFIX.dump"
 pg pg_dump --format=custom --no-owner -d "$DATABASE_NAME" > "$SAFETY"
 chown root:vendo "$SAFETY"

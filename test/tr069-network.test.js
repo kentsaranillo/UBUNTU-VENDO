@@ -16,7 +16,7 @@ function harness(){
 }
 test('strict config, canonical IPv4 and dedicated VLAN',()=>{
  assert.deepEqual(m.read(),m.defaults());assert.deepEqual(m.read(JSON.stringify(enabled())),enabled());assert.throws(()=>m.read('{'),/Invalid/);
- for(const patch of [{enabled:1},{vlan_id:4090},{parent_interface:'x;id'},{parent_interface:'abcdefghijk'},{subnet:'10.69.0.1/24'},{subnet:'10.69.0.0/33'},{gateway:'10.70.0.1'},{pool_start:'10.69.0.1'},{acs_port:80},{extra:true}])assert.throws(()=>m.validate({...enabled(),...patch}),undefined,JSON.stringify(patch));
+ for(const patch of [{enabled:1},{vlan_id:4095},{parent_interface:'x;id'},{parent_interface:'abcdefghijk'},{subnet:'10.69.0.1/24'},{subnet:'10.69.0.0/33'},{gateway:'10.70.0.1'},{pool_start:'10.69.0.1'},{acs_port:80},{extra:true}])assert.throws(()=>m.validate({...enabled(),...patch}),undefined,JSON.stringify(patch));
  assert.deepEqual(m.validate(enabled()),enabled());
 });
 test('rejects reciprocal VID and subnet conflicts without excluding unowned names',()=>{
@@ -57,3 +57,5 @@ test('QA VLAN uses exact native link-name witness, never contradictory name or i
  const h=harness();m.reconcile({...h,config:enabled()});const qa={ifname:'tq1234abcd.4091',ifindex:91,ifalias:'vendo:tr069:qa',master:m.BRIDGE,link:'tq1234abcd',linkinfo:{info_kind:'vlan',info_data:{id:4091}}};h.links.push({ifname:'tq1234abcd',ifindex:90,linkinfo:{info_kind:'veth'}},qa);assert.equal(m.reconcile({...h,config:enabled()}).state,'applied');
  qa.link_index=90;assert.equal(m.reconcile({...h,config:enabled()}).state,'applied');qa.link='wrong';assert.throws(()=>m.reconcile({...h,config:enabled()}),/Unrecognized member/);qa.link='tq1234abcd';qa.link_index=99;assert.throws(()=>m.reconcile({...h,config:enabled()}),/Unrecognized member/);delete qa.link_index;delete qa.link;assert.throws(()=>m.reconcile({...h,config:enabled()}),/Unrecognized member/);
 });
+
+test('a configured management VLAN can move to another free VLAN and endpoint',()=>{const h=harness(),first=enabled();m.reconcile({...h,config:first});const next={...first,vlan_id:2500,subnet:'10.76.0.0/24',gateway:'10.76.0.1',pool_start:'10.76.0.20',pool_end:'10.76.0.200',acs_port:7550,automatic_acs:true};const actual=m.reconcile({...h,config:next});assert.equal(actual.state,'applied');assert.equal(actual.vlan_interface,'eno2.2500');assert.equal(h.links.some(i=>i.ifname==='eno2.4091'),false);assert.equal(h.links.find(i=>i.ifname==='eno2.2500').linkinfo.info_data.id,2500);assert.deepEqual(h.addresses.map(a=>a.local),['10.76.0.1']);assert.match(m.firewallRules(next),/tcp dport 7550/);});

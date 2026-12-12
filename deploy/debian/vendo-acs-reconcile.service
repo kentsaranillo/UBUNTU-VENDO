@@ -1,0 +1,22 @@
+[Unit]
+Description=VendoOS managed TR-069 HTTPS endpoint
+After=postgresql.service vendo-vlan-sync.service
+Requires=postgresql.service
+StartLimitIntervalSec=0
+[Service]
+Type=oneshot
+User=root
+Group=vendo
+WorkingDirectory=/opt/debian-vendoos
+EnvironmentFile=/etc/debian-vendoos/vendo.env
+ExecStart=/usr/local/bin/node /opt/debian-vendoos/tools/tr069-ingress-worker.js
+TimeoutStartSec=90
+UMask=0077
+RuntimeDirectory=vendo-acs
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/run/debian-vendoos /run/vendo-acs -/etc/vendo-acs-ingress -/etc/systemd/system/vendo-acs-https.service.d

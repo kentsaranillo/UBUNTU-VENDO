@@ -257,6 +257,7 @@ async function main() {
           if(!run('/usr/bin/ss',['-H','-lun','sport','=',':67']).trim())throw Error('Management DHCP socket is unavailable');
           const actual=management.status({fs});if(actual.dhcp!=='active')management.updateStatus({fs,dhcp:'active',dhcp_checked_at:new Date().toISOString()});
         }
+        if(Object.hasOwn(config,management.KEY)||fs.existsSync('/etc/vendo-acs-ingress/migration-pending.json'))run('/usr/bin/systemctl',['start','--no-block','vendo-acs-reconcile.service']);
         if (signature !== previous) {
           applyRoutingTuning();
           const downloadInterfaces = new Set(customer ? [customer] : []);

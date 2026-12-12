@@ -185,7 +185,7 @@ net.ipv6.conf.$CUSTOMER_IF.disable_ipv6=1
 EOF
 sysctl --system >/dev/null
 
-for unit in vendo-radius-worker.service vendo-radius.service vendo-radius-install.service vendo-subscriber-worker.service vendo-subscriber-engine.service vendo-subscriber-install.service debian-vendoos.service vendo-access-sync.service vendo-vlan-sync.service vendo-multiwan.service vendo-network-monitor.service vendo-streaming-dns.service vendo-network.service vendo-firewall.service vendo-dnsmasq.service vendo-hostapd.service vendo-backup.service vendo-backup.timer vendo-recovery.service vendo-recovery.timer vendo-restore.service vendo-restore.path vendo-update.service vendo-update.path vendo-remote.service vendo-remote.path vendo-remote.timer; do
+for unit in vendo-acs-reconcile.service vendo-radius-worker.service vendo-radius.service vendo-radius-install.service vendo-subscriber-worker.service vendo-subscriber-engine.service vendo-subscriber-install.service debian-vendoos.service vendo-access-sync.service vendo-vlan-sync.service vendo-multiwan.service vendo-network-monitor.service vendo-streaming-dns.service vendo-network.service vendo-firewall.service vendo-dnsmasq.service vendo-hostapd.service vendo-backup.service vendo-backup.timer vendo-recovery.service vendo-recovery.timer vendo-restore.service vendo-restore.path vendo-update.service vendo-update.path vendo-remote.service vendo-remote.path vendo-remote.timer; do
   install -m 0644 "$APP_DIR/deploy/debian/$unit" "/etc/systemd/system/$unit"
 done
 install -m 0644 "$APP_DIR/deploy/debian/vendoos-restore-tmpfiles.conf" /etc/tmpfiles.d/debian-vendoos-restore.conf

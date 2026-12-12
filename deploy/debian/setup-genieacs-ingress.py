@@ -63,7 +63,7 @@ def validate_address(value):
     return str(ip)
 
 
-def preflight(address, port, migration=False, allow_pending=False):
+def preflight(address, port, migration=False, allow_pending=False, managed=False):
     for command in ('ip', 'openssl'):
         if not shutil.which(command):
             raise acs.InstallError('Required existing command: ' + command)
@@ -85,15 +85,22 @@ def preflight(address, port, migration=False, allow_pending=False):
         acs.protected(prior)
         current = json.loads(prior.read_text())
         if migration:
-            if current.get('schema') != 1 or current.get('port') != port or current.get('address') == address:
-                raise acs.InstallError('Migration changes only the address of an existing ingress; use an ordinary rerun for unchanged settings')
-            validate_address(current.get('address'))  # Keep rollback possible before stopping anything.
+            if managed:
+                old_ip = ipaddress.ip_address(current.get('address'))
+                if current.get('schema') != 1 or old_ip.version != 4 or not old_ip.is_private or old_ip.is_loopback or old_ip.is_unspecified or old_ip.is_link_local or not isinstance(current.get('port'), int):
+                    raise acs.InstallError('Invalid managed ingress state')
+            else:
+                if current.get('schema') != 1 or current.get('port') != port or current.get('address') == address:
+                    raise acs.InstallError('Migration changes only the address of an existing ingress; use an ordinary rerun for unchanged settings')
+                validate_address(current.get('address'))  # Keep rollback possible before stopping anything.
         elif current != config:
             raise acs.InstallError('Existing ingress settings differ; manual address/certificate migration required')
     elif BASE.exists():
         raise acs.InstallError('Unrecognized ingress code directory')
     value = acs.listening(port)
     if value:
+        if migration and managed and prior.exists() and current['port'] != port:
+            raise acs.InstallError('Requested ACS HTTPS port is already occupied')
         if not prior.exists() or acs.run(['systemctl', 'is-active', SERVICE], ok=(0, 3, 4)) != 'active':
             raise acs.InstallError('Ingress port is already occupied')
         expected_address = current['address'] if migration else address
@@ -185,18 +192,21 @@ def atomic_bytes(path, value, mode=0o600):
             os.unlink(temporary)
 
 
-def migrate_address(config):
+def migrate_address(config, managed=False, rollback=False):
     """Explicit, zero-CPE migration. Only the HTTPS proxy may be stopped."""
-    preflight(config['address'], config['port'], migration=True)
-    no_existing_cpes()
+    preflight(config['address'], config['port'], migration=True, managed=managed)
     old = json.loads((ETC / 'config.json').read_text())
+    moving = old != config
+    if (moving or not managed) and not (managed and rollback):
+        no_existing_cpes()
     for name in ('ca.key', 'ca.crt', 'server.key', 'server.crt', 'config.json'):
         acs.protected(ETC / name)
         if not (ETC / name).is_file():
             raise acs.InstallError('Migration requires complete existing certificate state')
         if name.endswith('.key') and (ETC / name).stat().st_mode & 0o077:
             raise acs.InstallError('Existing ingress private keys must be root-only')
-    verify_certificate(old['address'], ETC / 'server.crt')
+    if not managed:
+        verify_certificate(old['address'], ETC / 'server.crt')
     directory = ETC / 'migrations'
     acs.protected(directory, directory=True)
     directory.mkdir(mode=0o700, exist_ok=True)
@@ -223,7 +233,7 @@ def migrate_address(config):
         acs.run(['openssl', 'x509', '-req', '-in', str(stage / 'server.csr'), '-CA', str(ETC / 'ca.crt'), '-CAkey', str(ETC / 'ca.key'), '-set_serial', '0x' + secrets.token_hex(16), '-days', '365', '-sha256', '-extfile', str(stage / 'new.extensions'), '-out', str(stage / 'new-server.crt')])
         verify_certificate(config['address'], stage / 'new-server.crt')
         verify_certificate(old['address'], stage / 'new-server.crt')
-        manifest = {'schema': 1, 'state': 'prepared', 'old': old, 'new': config, 'was_active': was_active, 'files': previous, 'dropin_directory_present': dropin_directory_present}
+        manifest = {'schema': 1, 'state': 'prepared', 'old': old, 'new': config, 'was_active': was_active, 'files': previous, 'dropin_directory_present': dropin_directory_present, 'managed': managed}
         acs.write(stage / 'manifest.json', json.dumps(manifest, indent=2) + '\n')
         backup = directory / (time.strftime('%Y%m%dT%H%M%SZ', time.gmtime()) + '-' + secrets.token_hex(4))
         os.replace(stage, backup)  # Atomically publish the complete protected backup.
@@ -232,15 +242,17 @@ def migrate_address(config):
     acs.write(pending, json.dumps({'schema': 1, 'backup': str(backup)}) + '\n')
     try:
         acs.run(['systemctl', 'stop', SERVICE])
-        no_existing_cpes()  # Recheck after closing external ingress.
+        if (moving or not managed) and not (managed and rollback):
+            no_existing_cpes()  # Recheck after closing external ingress.
         atomic_bytes(ETC / 'server.crt', (backup / 'new-server.crt').read_bytes(), previous['server.crt']['mode'])
         acs.write(ETC / 'server.extensions', extensions, previous['server.extensions']['mode'] if previous['server.extensions']['present'] else 0o600)
         acs.write(ETC / 'config.json', json.dumps(config, indent=2) + '\n', previous['config.json']['mode'])
-        if not DROPIN.parent.exists():
-            DROPIN.parent.mkdir(mode=0o755)
-            DROPIN.parent.chmod(0o755)
-        old_dropin = (backup / 'old-management-dropin.conf').read_text() if previous['management-dropin.conf']['present'] else ''
-        acs.write(DROPIN, old_dropin.rstrip() + '\n[Unit]\nAfter=vendo-vlan-sync.service\nWants=vendo-vlan-sync.service\n', previous['management-dropin.conf']['mode'] if previous['management-dropin.conf']['present'] else 0o644)
+        if not managed:
+            if not DROPIN.parent.exists():
+                DROPIN.parent.mkdir(mode=0o755)
+                DROPIN.parent.chmod(0o755)
+            old_dropin = (backup / 'old-management-dropin.conf').read_text() if previous['management-dropin.conf']['present'] else ''
+            acs.write(DROPIN, old_dropin.rstrip() + '\n[Unit]\nAfter=vendo-vlan-sync.service\nWants=vendo-vlan-sync.service\n', previous['management-dropin.conf']['mode'] if previous['management-dropin.conf']['present'] else 0o644)
         acs.run(['systemctl', 'daemon-reload'])
         acs.run(['systemctl', 'start', SERVICE])
         health(config['address'], config['port'])
@@ -264,7 +276,8 @@ def migrate_address(config):
             acs.run(['systemctl', 'daemon-reload'])
             if was_active:
                 acs.run(['systemctl', 'start', SERVICE])
-                health(old['address'], old['port'])
+                if not managed:
+                    health(old['address'], old['port'])
             manifest['state'] = 'rolled_back'
             acs.write(backup / 'manifest.json', json.dumps(manifest, indent=2) + '\n')
             pending.unlink()

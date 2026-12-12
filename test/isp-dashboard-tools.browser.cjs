@@ -26,7 +26,7 @@ async function run(){
    await page.waitForFunction(v=>document.getElementById('ispWorkspace')?.dataset.view===v,view);
    if(tab)await page.waitForFunction(t=>document.querySelector('[data-isp-device-tab="'+t+'"]')?.getAttribute('aria-pressed')==='true'||document.querySelector('[data-isp-device-tab="'+t+'"]')?.classList.contains('active'),tab);
    await page.waitForFunction(()=>['erpNav','ispModuleTabs'].every(id=>{const nav=document.getElementById(id),selected=nav?.querySelector('[aria-current="page"]');if(!selected||nav.hidden)return true;const a=nav.getBoundingClientRect(),b=selected.getBoundingClientRect();return b.left>=a.left-2&&b.right<=a.right+2;}));
-   await cleanLayout();assert.equal(f.writes.length,before,'Navigation never mutates '+route);if(route==='network/tr069'){await page.locator('.isp-tr-network').waitFor();assert.match(await page.locator('.isp-tr-network').innerText(),/applied/);assert.match(await page.locator('.isp-tr-network').innerText(),/isolated/);assert.doesNotMatch(await page.locator('.isp-tr-network').innerText(),/Unknown \/ stale/,'Server time corrects the simulated 60-second PC clock skew');}
+   await cleanLayout();assert.equal(f.writes.length,before,'Navigation never mutates '+route);if(route==='network/tr069'){await page.locator('.isp-tr-network').waitFor();assert.match(await page.locator('.isp-tr-network').innerText(),/Applied/);assert.match(await page.locator('.isp-tr-network').innerText(),/isolated/);assert.doesNotMatch(await page.locator('.isp-tr-network').innerText(),/Unknown \/ stale/,'Server time corrects the simulated 60-second PC clock skew');}
   }
   async function closed(){await page.waitForFunction(()=>!document.getElementById('ispDialog')?.open);}
   async function light(selector){

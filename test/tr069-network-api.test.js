@@ -32,7 +32,7 @@ test('management API is critical and dry-run detects reciprocal WAN/customer/sub
 test('management fingerprint covers all desired settings and rejects unknown or unsafe config',()=>{
  const prior=management.defaults();assert.equal(apiModule.fingerprint(prior),apiModule.fingerprint(structuredClone(prior)));
  for(const patch of [{enabled:true,parent_interface:'lan0'},{acs_port:7550},{pool_end:'10.69.0.240'}])assert.notEqual(apiModule.fingerprint({...prior,...patch}),apiModule.fingerprint(prior));
- for(const patch of [{vlan_id:4092},{parent_interface:'lan0;reboot'},{gateway:'10.69.0.10'},{subnet:'10.69.0.1/24'},{unknown:true}])assert.throws(()=>management.validate({...config(),...patch},{interfaces}));
+ for(const patch of [{vlan_id:4095},{parent_interface:'lan0;reboot'},{gateway:'10.69.0.10'},{subnet:'10.69.0.1/24'},{unknown:true}])assert.throws(()=>management.validate({...config(),...patch},{interfaces}));
 });
 
 test('real PostgreSQL management route gates writes, audits atomically and participates in coordinator rollback',{skip:!process.env.TEST_DATABASE_URL},async t=>{
@@ -65,7 +65,7 @@ test('real PostgreSQL management route gates writes, audits atomically and parti
    const body={config:config(),expected_fingerprint:initial.body.fingerprint};
    await assert.rejects(invoke('POST',body),e=>e.status===409&&/coordinator/.test(e.message));
    await assert.rejects(invoke('POST',{...body,expected_fingerprint:'stale'},owner,{id:'validation-only'}),e=>e.status===409&&/Reload/.test(e.message));
-   for(const candidate of [[],null,{...body,unknown:true},{...body,config:{...config(),vlan_id:4092}},{...body,config:{...config(),parent_interface:'missing0'}}])await assert.rejects(invoke('POST',candidate,owner,{id:'validation-only'}),e=>e.status===400);
+   for(const candidate of [[],null,{...body,unknown:true},{...body,config:{...config(),vlan_id:4095}},{...body,config:{...config(),parent_interface:'missing0'}}])await assert.rejects(invoke('POST',candidate,owner,{id:'validation-only'}),e=>e.status===400);
    assert.deepEqual(await changes.snapshot(db),before);assert.equal((await db.get('SELECT count(*) n FROM events')).n,0);
   });
   const coordinator=changes.createChanges(db,{safe:true,timeoutSeconds:120});let change;
@@ -88,7 +88,7 @@ test('real PostgreSQL management route gates writes, audits atomically and parti
   await t.test('rollback restores the exact network snapshot while retaining paid access and the audit trail',async()=>{
    await coordinator.control(change.id,'rollback',owner.username);
    assert.deepEqual(await changes.snapshot(db),before);assert.deepEqual(await db.get('SELECT * FROM access_entitlements WHERE id=1'),paid);
-   const pending=await changes.current(db);for(const worker of ['wan','vlan','access'])await changes.report(db,worker,pending.revision);await coordinator.reconcile();assert.equal(await changes.current(db),undefined);
+   const pending=await changes.current(db);for(const worker of ['wan','vlan','access','acs'])await changes.report(db,worker,pending.revision);await coordinator.reconcile();assert.equal(await changes.current(db),undefined);
    assert.equal((await db.get("SELECT count(*) n FROM events WHERE type='network.tr069_management_saved'")).n,1);
   });
   await t.test('failed audit rolls back the configuration transaction and coordinator rejects the partial change',async()=>{

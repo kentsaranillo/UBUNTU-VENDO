@@ -43,6 +43,10 @@ The CWMP listener also remains **loopback-only** until the operator has selected
 
 Queued provider jobs, last Inform timestamps and missing provider tasks do not prove current connectivity or successful device application. The dashboard keeps these states distinct. No factory reset, firmware flashing, model-specific OLT write commands, or invented production devices are installed.
 
+## Dynamic management
+
+From version 0.35.0, **ISP → Network → TR-069 → Edit network** controls the management VLAN, addressing, DHCP policy and HTTPS port. Enable endpoint synchronization with the current matching configuration before changing the network. The managed worker preserves the installed CA/server key, renews the leaf certificate, checks listener readiness and participates in network rollback. Existing device registrations block disruptive changes. See [dynamic TR-069 settings](ISP-TR069.md#dynamic-system-settings). The commands below remain available for initial installation and explicit manual recovery.
+
 ## Optional CPE-facing private HTTPS ingress
 
 The management rollout uses static gateway **`10.69.0.1/24`** on bridge `br-tr069`, with tagged management port `enp2s0f1.4091` (VLAN 4091). The CPE-facing endpoint is **`https://10.69.0.1:7548/`** after the network coordinator has made that gateway ready and the explicit migration succeeds. The earlier `172.16.20.11` endpoint used a DHCP uplink address; it is retained only as a rollback address in the migration certificate, not as an additional listener. The ACS helper does not create the VLAN/DHCP/firewall or change WAN routing and never changes the NBI/CWMP loopback engine binds. The network module owns the management access policy: remote CPE HTTPS access to `10.69.0.1:7548` is limited to `br-tr069`/the owned management VLAN 4091 path, while server-local loopback health checks remain allowed. Other incoming interfaces cannot use that endpoint. The admin CA download still uses the normal authenticated admin interface on port 3080; it does not open the ACS endpoint to the WAN or PC management uplink.

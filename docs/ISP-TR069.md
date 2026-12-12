@@ -4,6 +4,18 @@ The ISP application remains the PostgreSQL source of record for branch ownership
 
 The implementation targets the documented stable GenieACS 1.2.16 API. The official documentation describes next-inform task queuing, task identifiers and parameter read-back. This implementation intentionally omits `connection_request`, so an operator task does not ask ACS to fetch a CPE-supplied connection-request URL. It does not expose general NBI access. [API reference](https://docs.genieacs.com/en/stable/api-reference.html), [versioned NBI source](https://github.com/genieacs/genieacs/blob/v1.2.16/lib/nbi.ts).
 
+## Dynamic system settings
+
+Open **ISP → Network → TR-069 → Edit network**. Owners/admins with network access can edit the management trunk, free VLAN (1–4094), private IPv4 subnet, gateway, DHCP pool, DHCP lease in minutes and HTTPS port. VLAN 4091, 10.69.0.0/24 and port 7548 remain defaults, not fixed deployment values. The separate **ACS connection** form edits the NBI URL, optional credentials and polling interval. CPE authentication remains enforced by the installed engine.
+
+Choose **Review changes**, inspect saved versus proposed values, then **Apply settings**. The dashboard shows Applying, Ready to confirm, Applied, delayed observations or worker errors. **Keep settings** becomes available only after the network workers and the ACS worker acknowledge the same change. **Roll back**, or leaving a change unconfirmed, restores the previous network and endpoint. Customer VLANs, subscriber pools and WAN sources remain subject to reciprocal overlap checks.
+
+For an already installed local HTTPS ingress, enable **Keep local ACS endpoint in sync** with the current matching network first. Once adopted, address/port edits reissue the leaf certificate with the existing CA and server key, update the private listener and verify TLS/upstream health. The worker refreshes readiness independently of the GUI. It shares the installer/backup lock and defers during maintenance. An interrupted managed migration uses its protected backup on the next run. Unknown/manual migration journals require operator recovery.
+
+Disruptive changes to an enabled managed network are refused if cached or actual GenieACS devices are registered. Historical restores use the same device check. No CPE URL or credential is rewritten implicitly. Renewal at the same endpoint preserves CA trust and does not require zero devices. Network rollback has a trusted recovery path even if a device arrives during an unconfirmed change.
+
+The oneshot service is **vendo-acs-reconcile.service**, triggered by the existing VLAN worker. It reads the saved PostgreSQL settings and writes public, credential-free status in /run/debian-vendoos. It never exposes NBI, MongoDB or private certificate keys. Fresh installations must install/configure the optional local ACS engine and ingress before adopting automation; the GUI does not silently install those dependencies.
+
 ## Configure the protocol engine
 
 Install and operate GenieACS separately, with its own supported MongoDB storage and service supervision. Its NBI port must be loopback-only or protected behind an authenticated HTTPS proxy. The integration's username/password authenticate that protected NBI endpoint; they do not configure CPE authentication.
