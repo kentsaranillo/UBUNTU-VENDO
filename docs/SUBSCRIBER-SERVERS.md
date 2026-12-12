@@ -17,6 +17,10 @@ flowchart LR
   F --> DB
 ```
 
+## Shared ERP view
+
+Open **ISP ERP → Network → Overview** to see the same saved subscriber VLAN, interface, address pool and PPPoE/IPoE flags. This read-only panel uses the existing Vendo configuration and native subscriber account records; it creates no second network configuration. Total account counts include Vendo and ERP accounts; ERP linked counts identify accounts managed by ISP service activation, and neither count is an online-session count. Applied requires a recent matching worker observation after the configuration was saved. Other branches do not display this server’s local VLAN settings.
+
 ## Deployment and accounts
 
 - Use a free VLAN on a physical customer trunk, not a WAN port. The default is VLAN 4090 with subnet `100.64.10.0/24`, gateway `100.64.10.1`, and pool `.10` through `.250`. The server refuses conflicting customer VLANs and overlapping interface/customer subnets.

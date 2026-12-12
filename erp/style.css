@@ -46,3 +46,9 @@ dialog{border:1px solid var(--line);border-radius:15px;padding:0;width:min(600px
 .policy-plans .text-button{font-weight:650;text-align:left;white-space:normal}@media(max-width:600px){.policy-plans th:nth-child(1){width:30%}.policy-plans th:nth-child(2){width:34%}.policy-plans th:nth-child(3){width:14%}.policy-plans td:nth-child(3),.policy-plans th:nth-child(3){padding-left:6px;padding-right:6px}.policy-plans .text-button{min-height:44px;font-size:.75rem}}
 
 .policy-plans .data-table th,.policy-plans .data-table td{padding:12px 10px}.billing-policy-mode .module-tabs{padding-bottom:8px;margin-bottom:12px}.billing-policy-mode .panel{margin-bottom:0}@media(min-width:1400px){.billing-policy-page{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}.policy-rules{grid-template-columns:1fr;gap:12px}.policy-footnote{margin-top:14px}}@media(max-width:600px){.policy-plans .data-table th,.policy-plans .data-table td{padding:10px 8px}.policy-plans td:nth-child(3),.policy-plans th:nth-child(3){padding-left:6px;padding-right:6px}.billing-policy-mode .page-heading{margin-bottom:12px}.billing-policy-mode #erpEyebrow{display:none}}
+
+.shared-subscriber-panel .shared-subscriber-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.shared-subscriber-panel dd{overflow-wrap:anywhere}.shared-subscriber-panel .data-table{min-width:0;table-layout:fixed;width:100%}.shared-subscriber-panel .data-table td,.shared-subscriber-panel .data-table th{overflow-wrap:anywhere}
+@media(max-width:1000px){.shared-subscriber-panel .shared-subscriber-values{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:430px){.shared-subscriber-panel .data-table td,.shared-subscriber-panel .data-table th{padding:10px 6px}.shared-subscriber-panel .data-table .badge{padding:4px 5px;font-size:10px}}
+
+.shared-subscriber-panel .data-table th{white-space:normal}

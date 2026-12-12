@@ -55,6 +55,7 @@ function fixture(role='owner'){
    else if(p.endsWith('/work-orders'))result={orders:state.orders,permissions:permissions(),checklist_steps:require('../tools/isp-work-orders').STEPS,assignees:[{username:'technician',role:'technician',enabled:1}]};
    else if(p.endsWith('/tickets'))result={tickets:[],permissions:permissions()};
    else if(p.endsWith('/incidents'))result={incidents:[],summary:{},permissions:permissions()};
+   else if(p.endsWith('/subscriber-network')){const data=branch===B?structuredClone(state.sharedNetwork||{branch_id:B,available:true,scope:'local',configured:true,gateway:{id:GATEWAY,name:'Main server'},config:{enabled:true,pppoe:true,ipoe:true,vlan_id:4090,parent_interface:'lan0',subnet:'100.64.10.0/24',gateway:'100.64.10.1',pool_start:'100.64.10.10',pool_end:'100.64.10.250'},interface:'lan0.4090',observation:{state:'applied',fresh:true,matches_desired:true,sampled_at:iso()},accounts:{native:{pppoe:5,ipoe:2},erp_linked:{pppoe:4,ipoe:2}}}):{branch_id:branch,available:false,scope:'remote'};if(state.delayShared&&branch===B)await new Promise(resolve=>state.releaseShared=resolve);if(state.failShared){status=503;result={error:'Shared network report unavailable'};}else result=data;}
    else if(p.endsWith('/olt'))result={devices:[],permissions:{manage:false,poll:false}};
    else if(p.endsWith('/tr069'))result={devices:[],jobs:[],runtime:{state:'unknown'},permissions:{configure:false,link:false,task:false}};
    else if(p.endsWith('/monitoring'))result={devices:[],alerts:[]};
