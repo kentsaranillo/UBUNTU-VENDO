@@ -31,3 +31,5 @@ Print view captures the displayed module, removes editing controls and converts 
 ## Deferred integration boundary
 
 No financial record migration or automatic matching was performed. Unadapted modules (for example payroll and the source project's separate accounting ledger, router-control engine, inventory ledger and payment callbacks) remain source references. Enabling their writes requires mapping them to the existing VendoOS domain and testing idempotency and authorization first; starting the old scheduler would create a competing billing authority.
+
+The imported HTML route has a dedicated Content Security Policy: same-origin embedding, a fresh nonce for inline script elements, and legacy inline style/event-handler support scoped to that document. The native ISP/admin/customer policy stays unchanged. Browser fixtures now use this actual policy, and HTTP tests verify both policies.

@@ -63,7 +63,7 @@ function fixture(role='owner'){
    return reply();
   }
   if(p==='/admin')return route.fulfill({contentType:'text/html',body:'<!doctype html><title>Existing login</title><p>Administrator login</p>'});
-  if(p==='/isp-billing')return route.fulfill({contentType:'text/html',body:require('../tools/isp-imported-ui').html()});
+  if(p==='/isp-billing'){const ui=require('../tools/isp-imported-ui'),nonce='billing-fixture-nonce';return route.fulfill({headers:ui.headers(nonce),body:ui.html(nonce)});}
   if(p.startsWith('/isp-billing/assets/')){const a=require('../tools/isp-imported-ui').asset(p.slice('/isp-billing/assets/'.length));if(a)return route.fulfill({contentType:({'.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf'})[path.extname(a)]||'application/octet-stream',body:fs.readFileSync(a)});}
   const files={'/assets/isp-billing-bridge.js':'../public/isp-billing-bridge.js','/assets/print-documents.js':'../public/print-documents.js','/assets/print-documents.css':'../public/print-documents.css','/isp/assets/app.js':'app.js','/isp/assets/style.css':'style.css','/isp/assets/tools.js':'../public/isp-platform.js','/isp/assets/tools-base.css':'../public/isp-platform.css','/isp/assets/tools.css':'tools.css','/isp':'index.html','/isp/':'index.html','/erp':'index.html','/erp/':'index.html','/erp/app.js':'app.js','/erp/style.css':'style.css','/erp/assets/app.js':'app.js','/erp/assets/style.css':'style.css'};
   if(files[p])return route.fulfill({contentType:p.endsWith('.js')?'application/javascript':p.endsWith('.css')?'text/css':'text/html',body:fs.readFileSync(path.join(ROOT,'erp',files[p]))});
