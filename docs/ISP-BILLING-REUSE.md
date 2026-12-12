@@ -4,7 +4,7 @@ The user selected code and features first, preserving live records. The current 
 
 ## Operator flow
 
-Sign in through the existing VendoOS login, open ISP > Billing > Billing workspace. The reused Clients, Plans and Invoices screens read the selected branch's existing PostgreSQL records. Search, status/period controls, CSV export, invoice printing and SOA printing are available. Click a client to open the native customer workspace. Use Manage billing in VendoOS for payments, account edits and activation.
+Sign in through the existing VendoOS login, open ISP > Billing > Policy & settings > Advanced tools > Imported workspace. The reused Clients, Plans and Invoices screens read the selected branch's existing PostgreSQL records. Search, status/period controls, CSV export, invoice printing and SOA printing are available. Click a client to open the native customer workspace. Use Manage billing in VendoOS for payments, account edits and activation.
 
 The active bridge is read-only. Old write actions, collection-history tabs and disconnected source modules are hidden; the native dashboard retains billing automation, prepaid/postpaid agreements, payment posting and gateway reconciliation. Other source features are retained for reuse, not represented as fully adapted modules. There is no second active billing engine or login.
 
