@@ -2172,6 +2172,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       if (!['GET', 'HEAD'].includes(method) && fs.existsSync(path.join(DATA_DIR, 'postgres-cutover.pause'))) return json(res, 503, {
         error: 'Portal is restarting. Please retry shortly.'
       });
+      if(pathname.startsWith('/internal/isp-firmware/')&&await require('./tools/isp-firmware').handleDownload({db,dataDir:DATA_DIR},req,res,pathname))return;
       if(pathname.startsWith('/api/customer/')&&await customerPortalApi(req,res,method,pathname,url))return;
       if (method === 'POST' && pathname === '/api/webhooks/paymongo') {
         const config = await paymentConfig();

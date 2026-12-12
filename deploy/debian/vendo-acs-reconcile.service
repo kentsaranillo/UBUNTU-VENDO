@@ -19,4 +19,4 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=/run/debian-vendoos /run/vendo-acs -/etc/vendo-acs-ingress -/etc/systemd/system/vendo-acs-https.service.d
+ReadWritePaths=-/opt/vendo-acs-ingress -/etc/systemd/system/vendo-acs-cwmp.service.d -/etc/vendo-acs/firmware-migrations /run/debian-vendoos /run/vendo-acs -/etc/vendo-acs-ingress -/etc/systemd/system/vendo-acs-https.service.d

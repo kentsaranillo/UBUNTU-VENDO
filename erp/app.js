@@ -71,8 +71,7 @@
         const u=new URL(path,location.origin),method=options.method||'GET';
         if(u.origin!==location.origin||!u.pathname.startsWith('/api/admin/')||!['GET','POST'].includes(method))throw Error('Unsupported workspace request.');
         if(u.pathname.startsWith('/api/admin/isp/')&&u.searchParams.has('branch')&&(u.searchParams.getAll('branch').length!==1||u.searchParams.get('branch')!==branch))throw Object.assign(Error('Branch changed. Refresh this workspace.'),{status:409});
-        const body=options.body===undefined?undefined:JSON.parse(options.body);
-        const result=await api(u.pathname+u.search,body,token);
+        const result=await requestApi(u.pathname+u.search,options,token);
         if(!current())throw Object.assign(Error('Workspace changed.'),{status:499});return result;
       };
       toolsController=window.mountVendoIspTools({root,admin:facade,api:scopedApi,escape,now:serverNow,embedded:true,branch,view:descriptor.view,deviceTab:descriptor.deviceTab,
@@ -110,7 +109,11 @@
   function clearPrivate() { dropTools();state.generation++; state.navigation++; state.detailRequest++; state.data=null; state.detail=null; state.extra={};state.bills=null;state.billingRequest++;state.directory=null;state.directoryConnection='';state.directoryBilling='';state.directoryRequest++;state.clientActionRequest++; state.customer=''; closeDialog(); $('erpBasicView').replaceChildren(); $('erpApp').hidden=true; }
   function signIn() { clearPrivate(); location.replace('/admin?return=isp'); }
   async function api(path,body,token=state.token) {
-    const response = await fetch(path,{method:body === undefined ? 'GET':'POST',cache:'no-store',headers:{authorization:`Bearer ${token}`,...(body===undefined ? {} : {'content-type':'application/json'})},...(body===undefined ? {} : {body:JSON.stringify(body)})});
+    return requestApi(path,{method:body===undefined?'GET':'POST',...(body===undefined?{}:{headers:{'content-type':'application/json'},body:JSON.stringify(body)})},token);
+  }
+  async function requestApi(path,options={},token=state.token) {
+    const headers=new Headers(options.headers);headers.set('authorization',`Bearer ${token}`);
+    const response=await fetch(path,{...options,cache:'no-store',credentials:'same-origin',headers});
     const serverStamp=Date.parse(response.headers.get('date'));if(Number.isFinite(serverStamp) && token===state.token)state.clockOffset=serverStamp-Date.now();
     const value = await response.json().catch(() => ({}));
     if (response.status === 401 && token === state.token && storedToken() === token) { localStorage.removeItem('vendo_admin_token'); sessionStorage.removeItem('vendo_staff_token'); state.token=''; signIn(); }
@@ -176,7 +179,7 @@
     const id=state.customer,branch=state.branch,token=state.token,intent=state.navigation,request=++state.connectionRequest;if(!id||state.tool)return;state.connectionService=service||state.detail?.services?.[0]?.id||'';state.connection={loading:true};render();
     try{const data=await api(endpoint('customer-connection?customer='+encodeURIComponent(id)+(state.connectionService?'&service='+encodeURIComponent(state.connectionService):''),branch),undefined,token);if(request!==state.connectionRequest||id!==state.customer||branch!==state.branch||token!==state.token||intent!==state.navigation)return;state.connection=data;render();}catch(error){if(request===state.connectionRequest&&id===state.customer&&branch===state.branch&&token===state.token&&intent===state.navigation){state.connection={error:error.message};render();}}
   }
-  function customerConnection(){const d=state.connection,services=d?.services||state.detail?.services||[];return '<section class="onu-connection-panel"><div class="onu-connection-toolbar"><h3>Customer connection</h3><div class="actions">'+(services.length>1?'<label>Service <select data-connection-service aria-label="Connection service">'+services.map(s=>'<option value="'+escape(s.id)+'" '+(s.id===state.connectionService?'selected':'')+'>'+escape(s.name)+'</option>').join('')+'</select></label>':'')+button('Refresh connection','connection-refresh','')+(permission('finance')?button('Enroll ONU','enroll-onu',state.connectionService,'strong'):'')+'</div></div>'+(d?.loading?'<p class="onu-note" role="status">Loading connection evidence…</p>':d?.error?'<p class="onu-note" role="status">'+escape(d.error)+' Use Refresh connection to retry.</p>':window.VendoOnu?.connectionView(d)||'<p class="onu-note">Connection evidence unavailable.</p>')+'</section>';}
+  function customerConnection(){const d=state.connection,services=d?.services||state.detail?.services||[];return '<section class="onu-connection-panel"><div class="onu-connection-toolbar"><h3>Customer connection</h3><div class="actions">'+(services.length>1?'<label>Service <select data-connection-service aria-label="Connection service">'+services.map(s=>'<option value="'+escape(s.id)+'" '+(s.id===state.connectionService?'selected':'')+'>'+escape(s.name)+'</option>').join('')+'</select></label>':'')+button('Refresh connection','connection-refresh','')+(state.connectionService?button('Device tools','device-tools',state.connectionService):'')+(permission('finance')?button('Enroll ONU','enroll-onu',state.connectionService,'strong'):'')+'</div></div>'+(d?.loading?'<p class="onu-note" role="status">Loading connection evidence…</p>':d?.error?'<p class="onu-note" role="status">'+escape(d.error)+' Use Refresh connection to retry.</p>':window.VendoOnu?.connectionView(d)||'<p class="onu-note">Connection evidence unavailable.</p>')+'</section>';}
   async function loadExtra() {
     const view=state.view,branch=state.branch,token=state.token,intent=state.navigation,generation=state.generation;
     if(state.tool)return;
@@ -525,6 +528,7 @@
   }
   async function act(action,id,element) {
     if(action==='connection-refresh'){await loadConnection();return;}
+    if(action==='device-tools'){if(!window.VendoDeviceOps)return;const branch=state.branch,token=state.token,intent=state.navigation,customer=state.customer;const current=()=>branch===state.branch&&token===state.token&&intent===state.navigation&&customer===state.customer&&storedToken()===token;const scopedApi=async(url,request)=>{if(!current())throw Object.assign(Error('Workspace changed.'),{status:499});const result=await requestApi(url,request,token);if(!current())throw Object.assign(Error('Workspace changed.'),{status:499});return result;};window.VendoDeviceOps.open({api:scopedApi,branch,customer,service:id,initial:'diagnostics',valid:current,onDone:()=>current()?loadDetail():undefined});return;}
     if(action==='enroll-onu'){if(!permission('finance')||!window.VendoOnu)return;const branch=state.branch,token=state.token,intent=state.navigation,customer=state.customer;window.VendoOnu.open({api:(url,request)=>api(url,request?.body?JSON.parse(request.body):undefined,token),branch,customer,service:id,valid:()=>branch===state.branch&&token===state.token&&intent===state.navigation&&customer===state.customer,onDone:()=>loadDetail()});return;}
     if(action==='billing-policy'){navigate('billing','','policy');return;}
     if(action==='edit-plan-policy'){if(permission('finance')){const plan=state.data?.plans.find(p=>p.id===id);if(plan)openForm('plan-policy',plan);}return;}
