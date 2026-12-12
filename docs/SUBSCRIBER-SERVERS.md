@@ -30,6 +30,14 @@ Open **ISP ERP → Network → Overview** to see the same saved subscriber VLAN,
 - Addresses can be automatic from the configured pool or explicitly assigned inside it. IPs and usernames are unique. Set download/upload in kbps and an optional expiry date.
 - Authentication stays local to the gateway and works without a central RADIUS connection. External RADIUS integration is not part of this implementation.
 
+## Larger private pool
+
+For 5,000 PPPoE plus 5,000 IPoE accounts, a checked private /18 provides headroom. The configuration prepared for the current server is VLAN 4090, subnet `172.20.0.0/18`, gateway `172.20.0.1`, pool `172.20.0.10`–`172.20.63.250`, and a 5,000 PPPoE session limit. This provides 16,369 pool addresses under the shared 10,000-account limit. Address capacity is separate from measured concurrent traffic throughput.
+
+Server settings display pool capacity. When changing subnets, explicitly select **Move existing subscriber IPs into the new pool**. The preflight checks customer VLAN and interface overlaps in both directions, including attempts to add a WiFi Vendo VLAN inside the subscriber range. The save preserves account IDs, usernames, encrypted credentials, speed limits, expiry, enabled flags and accounting totals; it reassigns addresses outside the new pool and restarts subscriber connections. Fixed-address ERP services are rejected for a separate reviewed migration.
+
+The network coordinator snapshots subscriber address mappings with server changes, so rollback restores both settings and addresses. Historical restores refuse to strand newer accounts outside the old pool or overwrite conflicting address assignments. Reassignment is an explicit action and is cleared after save and session changes. ERP and Vendo activation share the 10,000-account admission limit.
+
 ## Controls and status
 
 The screen separates saved configuration, applying, applied, failed, and delayed telemetry. Server changes participate in the existing network-change coordinator and require connectivity confirmation; unconfirmed changes roll back. Account changes and workers use the same configuration lock.

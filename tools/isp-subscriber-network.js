@@ -17,7 +17,7 @@ async function read(db,branch,now=Date.now()){
  const matches=fresh&&Number.isFinite(configuredAt)&&stamp>=configuredAt&&(config.enabled?state==='applied'&&observed?.vlan===expected:state==='disabled');
  const counts=rows=>Object.fromEntries(['pppoe','ipoe'].map(kind=>[kind,Number(rows.find(r=>r.kind===kind)?.count||0)]));
  return {branch_id:branch,available:true,scope:'local',gateway:{id:gateway.id,name:gateway.name},configured:Object.hasOwn(values,subscribers.KEY),
- config,interface:expected,observation:{state,fresh,current_config:Number.isFinite(configuredAt)&&stamp>=configuredAt,matches_desired:matches,sampled_at:Number.isFinite(stamp)?new Date(stamp).toISOString():null,has_error:Boolean(observed?.error)},
+ config,capacity:subscribers.capacity(config),interface:expected,observation:{state,fresh,current_config:Number.isFinite(configuredAt)&&stamp>=configuredAt,matches_desired:matches,sampled_at:Number.isFinite(stamp)?new Date(stamp).toISOString():null,has_error:Boolean(observed?.error)},
  accounts:{native:counts(native),erp_linked:counts(erp)},sampled_at:new Date(now).toISOString()};
 }
 async function handle({db,json},req,res,method,route,branch,user){

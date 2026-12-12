@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),net=require('node:net');
-const KEY='network_subscriber_server',ENGINE='/opt/vendo-accel/sbin/accel-pppd';
+const ACCOUNT_LIMIT=10000,KEY='network_subscriber_server',ENGINE='/opt/vendo-accel/sbin/accel-pppd';
 const defaults=()=>({enabled:false,pppoe:true,ipoe:true,radius_auth:false,parent_interface:'',vlan_id:4090,subnet:'100.64.10.0/24',gateway:'100.64.10.1',pool_start:'100.64.10.10',pool_end:'100.64.10.250',dns1:'1.1.1.1',dns2:'8.8.8.8',service_name:'KINGSLINK',max_sessions:500});
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const ipnum=s=>String(s).split('.').reduce((n,x)=>n*256+Number(x),0);
@@ -28,6 +28,7 @@ function validateServer(input,{zones=[],settings={},interfaces=[]}={}){
  if(!/^[A-Za-z0-9_.-]{1,32}$/.test(c.service_name))fail('Service name: use 1–32 letters, numbers, dots, dashes or underscores');if(!Number.isInteger(c.max_sessions)||c.max_sessions<1||c.max_sessions>10000)fail('Maximum sessions must be 1–10,000');
  return Object.fromEntries(Object.keys(defaults()).map(k=>[k,c[k]]));
 }
+function capacity(c){const addresses=ipnum(c.pool_end)-ipnum(c.pool_start)+1;return {addresses,account_limit:Math.min(ACCOUNT_LIMIT,addresses),pppoe_session_limit:Math.min(c.max_sessions,ACCOUNT_LIMIT,addresses)};}
 function validateAccount(input,c,prior={}){
  const a={...prior,...input},kind=a.kind;if(!['ipoe','pppoe'].includes(kind))fail('Choose IPoE or PPPoE');if(prior.id&&prior.kind!==kind)fail('Account protocol cannot change; create another account');
  const username=kind==='ipoe'?String(a.mac||'').toLowerCase():String(a.username||'').trim();if(kind==='ipoe'?!require('./customer-bypass').mac(username):!(/^[A-Za-z0-9_.@-]{1,64}$/.test(username)&&!username.startsWith('-')))fail(kind==='ipoe'?'Use a valid unicast subscriber MAC address':'Username: use 1–64 letters, numbers, dots, @, dashes or underscores');
@@ -50,4 +51,4 @@ function render(c,accounts,{dir,cliPassword,decrypt,radius}){
  const secrets=accounts.filter(a=>active(a)&&a.kind==='pppoe'&&c.pppoe&&!c.radius_auth&&!a.radius_only).map(a=>[quote(a.username),'*',quote(a.kind==='ipoe'?a.username:decrypt(a.password_cipher)),a.ip_address,a.download_kbps+'/'+a.upload_kbps].join('\t')).join('\n')+'\n';
  const config=`[modules]\nlog_file\nconnlimit\n${c.radius_auth?'radius':'chap-secrets'}\n${c.pppoe?'pppoe\nauth_chap_md5\nauth_pap\n':''}shaper\n[core]\nlog-error=${root}/core.log\nthread-count=2\n[common]\nsingle-session=deny\nmax-sessions=${c.max_sessions}\n[ppp]\nmtu=1492\nmru=1492\nmin-mtu=1280\nipv4=require\nipv6=deny\nlcp-echo-interval=15\nlcp-echo-timeout=60\n[pppoe]\ninterface=${intf}\nac-name=${c.service_name}\nservice-name=${c.service_name}\nifname=vppp%d\npadi-limit=100\n${c.radius_auth?'[radius]\ndictionary=/opt/vendo-accel/share/accel-ppp/radius/dictionary\nblast-protection=1\nnas-identifier=vendo-local\nnas-ip-address=127.0.0.1\nserver=127.0.0.1,'+radius.secret+',auth-port='+radius.auth_port+',acct-port='+radius.acct_port+',req-limit=100,fail-timeout=0\ngw-ip-address='+c.gateway+'\nacct-interim-interval=60\nmax-try=2\ntimeout=2\n':''}[chap-secrets]\nchap-secrets=${root}/chap-secrets\ngw-ip-address=${c.gateway}\n[dns]\ndns1=${c.dns1}\ndns2=${c.dns2}\n[shaper]\nup-limiter=police\ndown-limiter=tbf\n[connlimit]\nlimit=20/min\nburst=10\n[log]\nlog-file=${root}/engine.log\nlevel=3\n[cli]\ntcp=127.0.0.1:2009\npassword=${cliPassword}\n`;return {config,secrets,lua:'function subscriber_username(pkt) return string.lower(pkt:hwaddr()) end\n'};
 }
-module.exports={KEY,ENGINE,defaults,validateServer,validateAccount,initialize,secretStore,accountVersion,active,publicAccount,render,dhcpConfig,cidr,ipnum,numip};
+module.exports={ACCOUNT_LIMIT,capacity,KEY,ENGINE,defaults,validateServer,validateAccount,initialize,secretStore,accountVersion,active,publicAccount,render,dhcpConfig,cidr,ipnum,numip};

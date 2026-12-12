@@ -2929,7 +2929,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       if(currentAdmin&&pathname==='/api/admin/network/tr069-management'&&!['owner','admin'].includes(currentAdmin.role))return json(res,403,{error:'Only administrators can access the ONU management network'});
       if(currentAdmin&&networkChanges.critical(method,pathname)){
         const body=method==='DELETE'?{}:await readBody(req);req.networkBody=body;
-        {const check=await networkOps.preflight(pathname,body,method);if(!check.valid&&(process.env.NETWORK_SAFE_APPLY!=='0'||check.introduced.some(c=>c.code==='tr069_management_conflict')))return json(res,409,{error:'Network conflict detected. No configuration was changed.',conflicts:check.introduced});}
+        {const check=await networkOps.preflight(pathname,body,method);if(!check.valid&&(process.env.NETWORK_SAFE_APPLY!=='0'||check.introduced.some(c=>['tr069_management_conflict','subscriber_configuration'].includes(c.code))))return json(res,409,{error:'Network conflict detected. No configuration was changed.',conflicts:check.introduced});}
         req.networkChange=await networkCoordinator.begin(currentAdmin.username,pathname);res.networkPending=true;res.setHeader('x-network-change-id',req.networkChange.id);
       }
       if(currentAdmin&&await subscriberApi(req,res,method,pathname,currentAdmin))return;
