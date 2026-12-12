@@ -6,7 +6,7 @@ const {spawn}=require('node:child_process'),{randomBytes}=require('node:crypto')
 const app=path.resolve(process.env.VENDO_QA_APP_DIR||process.cwd());
 const schema='erp_browser_'+randomBytes(8).toString('hex');
 const port=3089,serverBase='http://127.0.0.1:'+port;
-let child,db,dir,stopping=false,logFd;
+let child,db,dir,stopping=false,logFd,onuFixture;
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function cleanup(){
  if(stopping)return;stopping=true;let failed=false;
@@ -14,6 +14,7 @@ async function cleanup(){
   const exited=new Promise(resolve=>child.once('exit',resolve));child.kill('SIGTERM');
   const timer=setTimeout(()=>{if(child.exitCode===null)child.kill('SIGKILL');},6500);await exited;clearTimeout(timer);
  }
+ if(onuFixture){await onuFixture.close().catch(()=>{failed=true;});onuFixture=null;}
  if(logFd!==undefined){try{fs.closeSync(logFd);}catch{}logFd=undefined;}
  if(db){try{if(!/^erp_browser_[a-f0-9]{16}$/.test(schema))throw Error('Schema scope');await db.query('DROP SCHEMA IF EXISTS "'+schema+'" CASCADE');}catch{failed=true;}finally{await db.close().catch(()=>{failed=true;});}}
  if(dir){const exact=path.resolve(dir);if(path.dirname(exact)!==path.resolve(os.tmpdir())||!path.basename(exact).startsWith('vendo-erp-browser-'))failed=true;else fs.rmSync(exact,{recursive:true,force:true});}
@@ -53,8 +54,9 @@ async function main(){
  const branch=(await api('/api/admin/isp/branches',undefined,token)).branches.find(b=>b.code==='MAIN')?.id;if(!branch)throw Error('MAIN_BRANCH_MISSING');
  const plan=(await api('/api/admin/isp/plan-save?branch='+branch,{code:'ERP-QA100',name:'ERP QA Fiber 100',access_kind:'pppoe',monthly_centavos:129900,download_kbps:100000,upload_kbps:20000,enabled:true,expected_revision:0},token)).plan;
  const gateway=await api('/api/admin/isp/gateways?branch='+branch,{name:'ERP QA simulated remote gateway'},token,201);
+ if(process.env.VENDO_QA_ONU==='1')onuFixture=await require(path.join(app,'test/fixtures/onu-nbi.cjs')).start({db,api,token,branch,plan,gateway});
  const metadata=path.join(dir,'connection.json');
- fs.writeFileSync(metadata,JSON.stringify({base:'http://127.0.0.1:13089',server_base:serverBase,token,branch,plan_id:plan.id,gateway_id:gateway.id,gateway_token:gateway.token,assignee:'admin'},null,2),{flag:'wx',mode:0o600});
+ fs.writeFileSync(metadata,JSON.stringify({base:'http://127.0.0.1:13089',server_base:serverBase,token,branch,plan_id:plan.id,gateway_id:gateway.id,gateway_token:gateway.token,assignee:'admin',...(onuFixture?onuFixture.metadata:{})},null,2),{flag:'wx',mode:0o600});
  process.stdout.write(JSON.stringify({metadata,pid:process.pid,schema})+'\n');
  child.once('exit',()=>{if(!stopping)cleanup().catch(()=>{});});
  // The live child and this timer keep the fixture available until an explicit signal.
