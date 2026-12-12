@@ -1,0 +1,13 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+test('VLAN worker clears a transient DHCP error only after a successful full sync',async()=>{
+ const files=new Map(),reports=[],logs=[];let socket=true,tick,ready,fail;const started=new Promise((resolve,reject)=>{ready=resolve;fail=reject;}),config={network_tr069_management:'{}'};
+ const fakeFs={mkdirSync(){},existsSync:p=>files.has(p),readFileSync:p=>{if(!files.has(p))throw Error('ENOENT');return files.get(p);},writeFileSync:(p,b)=>files.set(p,String(b)),renameSync:(a,b)=>{files.set(b,files.get(a));files.delete(a);}};
+ class Database{async initialize(){}prepare(sql){return {all:async()=>sql.includes('FROM settings')?Object.entries(config).map(([key,value])=>({key,value})):[],get:async()=>undefined};}async all(){return [];}async close(){}}
+ const management={KEY:'network_tr069_management',read:()=>({enabled:true}),reconcile(){},dhcpConfig:()=>'',status:()=>({dhcp:'active'}),updateStatus(){}};
+ const net={initialize:async()=>{},lock:async()=>async()=>{},revision:async()=>'test-revision',report:async(_db,worker,revision,error)=>reports.push({worker,revision,error})};
+ const mocks={'node:fs':fakeFs,'node:path':path,'node:child_process':{execFileSync:(bin)=>bin==='/usr/bin/systemctl'?'active\n':bin==='/usr/bin/ss'?(socket?'UNCONN 0 0 0.0.0.0:67 0.0.0.0:*\n':''):''},'./postgres-db':{PostgresDatabase:Database},'./tools/async-collections':{},'./tools/network-changes':net,'./tools/tr069-network':management,'./tools/network-policy':{customerIpv6Rules:()=>''},'./tools/subscribers':{defaults:()=>({}),dhcpConfig:()=>''}};
+ const source=fs.readFileSync(path.join(__dirname,'../vlan-sync.js'),'utf8'),body=source.slice(0,source.lastIndexOf('main().catch('))+'main().then(ready,fail);';
+ vm.runInNewContext(body,{require:name=>{if(!(name in mocks))throw Error('Unexpected dependency '+name);return mocks[name];},__dirname:'/app',process:{env:{},on(){},exit(){}},console:{error:m=>logs.push(m)},setInterval:fn=>{tick=fn;return 1;},clearInterval(){},ready,fail});await started;
+ assert.equal(reports.at(-1).error,null);socket=false;await tick();assert.match(reports.at(-1).error,/DHCP socket/);await tick();assert.match(reports.at(-1).error,/DHCP socket/,'An ongoing failure must remain gated');socket=true;await tick();assert.equal(reports.at(-1).error,null,'The next successful sync must clear the worker failure');assert.equal(JSON.parse(files.get(path.join('/run/debian-vendoos','cake-status.json'))).state,'disabled');assert.equal(logs.length,2);
+});

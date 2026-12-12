@@ -6,7 +6,7 @@ const env={...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL};
 delete env.TEST_API_ONLY;delete env.TEST_STATIC_ONLY;delete env.TEST_PG_RUNTIME;
 const node=env.NODE_BINARY||process.execPath;
 // Rehearse the operator journey against the actual HTTP application first.
-for (const file of ['subscriber-pool.test.js','isp-subscriber-network.test.js','erp-auth.test.js','erp-flow.test.js','tr069-network.test.js','tr069-network-api.test.js','isp-acs-ingress.test.cjs','isp-devices-http.test.js','isp-tr069.test.js','isp-olt.test.js','isp-policy-rollout.test.js','isp-billing-enrollment.test.js','isp-billing-automation.test.js','isp-billing-access.test.js','isp-billing-terms.test.js','isp-billing-modes.test.js','isp-signup-http.test.js','isp-client-workflow.test.js','isp-guided-http.test.js']) {
+for (const file of ['vlan-recovery.test.js','subscriber-pool.test.js','isp-subscriber-network.test.js','erp-auth.test.js','erp-flow.test.js','tr069-network.test.js','tr069-network-api.test.js','isp-acs-ingress.test.cjs','isp-devices-http.test.js','isp-tr069.test.js','isp-olt.test.js','isp-policy-rollout.test.js','isp-billing-enrollment.test.js','isp-billing-automation.test.js','isp-billing-access.test.js','isp-billing-terms.test.js','isp-billing-modes.test.js','isp-signup-http.test.js','isp-client-workflow.test.js','isp-guided-http.test.js']) {
   const result=spawnSync(node,[path.join(__dirname,'../test',file)],{env,stdio:'inherit'});
   if(result.error||result.status!==0){console.error('PostgreSQL tests failed:',file);process.exit(result.status||1);}
 }

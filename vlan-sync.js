@@ -292,6 +292,8 @@ async function main() {
       } catch (error) {
         console.error(`Network sync failed: ${error.message}`);
         syncError=error.message;
+        // Rebuild shaping status after transient DHCP or interface failures.
+        previous='';
         writeCakeStatus({
           enabled: false,
           state: 'failed',
