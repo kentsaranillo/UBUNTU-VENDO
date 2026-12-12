@@ -14,6 +14,7 @@ function html(nonce){
  s=s.replace("if (!FIBER_PORTAL_MODE) {","if (!FIBER_PORTAL_MODE && !window.VendoOsBridge) {");
  s=s.replace(/<script[^>]+src="https:[^"]*Chart[.]js[^"]*"[^>]*><[/]script>/g,'');
  s=s.replace('Create charges, collect open bills, and review every receipt in one place.','Review invoices and print documents. Use Manage billing for payments and changes.');
+ s=s.replace("<h5 class=\"fw-bold\">${p.name}</h5>","<h5 class=\"fw-bold\">${esc(p.name)}</h5>").replace("${p.description||''}","${esc(p.description||'')}");
  s=s.replaceAll('Print Temporary Receipt','Print invoice');
  s=s.replace('<td><strong>#${i.id}</strong></td>','<td><strong>${esc(i.invoice_no||String(i.id))}</strong></td>');
  s=s.replace(/@import url\('https:\/\/fonts\.googleapis\.com[^']*'\);/g,'');
