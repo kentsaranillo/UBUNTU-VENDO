@@ -61,7 +61,7 @@ function validatePlan(input,prior=null){
 }
 async function audit(db,branch,actor,action,id){await db.query('INSERT INTO isp_audit(branch_id,actor,action,record_id) VALUES($1,$2,$3,$4)',[branch,actor,action,id]);}
 async function savePlan(db,branch,input,actor){
- uuid(branch);object(input);const expected=revision(input.expected_revision),id=input.id?uuid(input.id):null;
+ uuid(branch);object(input);if(Object.hasOwn(input,'apply_existing_next_cycle')&&typeof input.apply_existing_next_cycle!=='boolean')fail('Choose whether to apply terms next cycle');if(input.apply_existing_next_cycle&&!input.id)fail('Save a plan before applying its terms to existing clients');const expected=revision(input.expected_revision),id=input.id?uuid(input.id):null;
  return db.transaction(async()=>{
   await require('./isp-connection').writable(db);
   const prior=id?await db.get('SELECT '+PLAN_COLUMNS+' FROM isp_plans WHERE id=$1 AND branch_id=$2 FOR UPDATE',[id,branch]):null;
@@ -72,6 +72,7 @@ async function savePlan(db,branch,input,actor){
   try{result=prior?await db.get('UPDATE isp_plans SET code=$1,name=$2,access_kind=$3,monthly_centavos=$4,download_kbps=$5,upload_kbps=$6,enabled=$7,billing_mode=$8,payment_terms_days=$9,grace_days=$10,revision=revision+1,updated_at=now() WHERE id=$11 AND branch_id=$12 RETURNING '+PLAN_COLUMNS,[...args,id,branch]):await db.get('INSERT INTO isp_plans(code,name,access_kind,monthly_centavos,download_kbps,upload_kbps,enabled,billing_mode,payment_terms_days,grace_days,id,branch_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING '+PLAN_COLUMNS,[...args,randomUUID(),branch]);}
   catch(error){if(error.code==='23505')fail('A plan with this code already exists in the branch',409);throw error;}
   await audit(db,branch,actor,prior?(p.enabled?'crm.plan_updated':'crm.plan_archived'):'crm.plan_created',result.id);
+  if(input.apply_existing_next_cycle)result.policy_rollout=await require('./isp-policy-rollout').queue(db,branch,result,actor);
   return result;
  });
 }
@@ -122,7 +123,7 @@ async function customerDetail(db,branch,customer){
  const [profile,services,policies,activations,plans,gateways,invoices,payments,totals,orders,history]=await Promise.all([
   db.get('SELECT customer_id,stage,revision,updated_at,updated_by FROM isp_customer_profiles WHERE branch_id=$1 AND customer_id=$2',params),
   db.all('SELECT '+SERVICE_COLUMNS+' FROM isp_services WHERE branch_id=$1 AND customer_id=$2 ORDER BY created_at DESC,id LIMIT 1000',params),
-  db.all(`SELECT p.service_id,p.enabled,p.suspended,p.access_kind,p.username,p.mac,p.ip_address,p.download_kbps,p.upload_kbps,p.billing_start::text,p.billing_day,p.next_bill_date::text,p.grace_days,p.billing_mode,p.payment_terms_days,p.postpaid_until,p.roaming,p.offline_seconds,p.paid_until,p.revision,p.config_revision,p.last_reconciled_at,p.last_error,p.updated_at,(length(p.password_cipher)>0) AS password_set FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id WHERE s.branch_id=$1 AND s.customer_id=$2`,params),
+  db.all(`SELECT p.service_id,p.enabled,p.suspended,p.access_kind,p.username,p.mac,p.ip_address,p.download_kbps,p.upload_kbps,p.billing_start::text,p.billing_day,p.next_bill_date::text,p.grace_days,p.billing_mode,p.payment_terms_days,p.postpaid_until,p.access_expires_at,p.access_base_until,p.roaming,p.offline_seconds,p.paid_until,p.revision,p.config_revision,p.last_reconciled_at,p.last_error,p.updated_at,(SELECT jsonb_build_object('effective_start',pc.effective_start,'terms',pc.terms,'plan_revision',pc.plan_revision) FROM isp_plan_policy_changes pc WHERE pc.service_id=p.service_id AND pc.state='pending') AS next_cycle_policy,(length(p.password_cipher)>0) AS password_set FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id WHERE s.branch_id=$1 AND s.customer_id=$2`,params),
   db.all(`SELECT c.service_id,c.id,c.revision,c.state,c.error,c.created_at,c.applied_at,jsonb_build_object('enabled',c.desired->'enabled','expires_at',c.desired->'expires_at') AS desired FROM isp_activation_commands c JOIN isp_services s ON s.id=c.service_id JOIN isp_service_policies p ON p.service_id=c.service_id AND p.revision=c.revision WHERE s.branch_id=$1 AND s.customer_id=$2`,params),
   db.all('SELECT x.service_id,x.plan_id AS id,x.plan_revision AS revision,x.snapshot,x.created_at FROM isp_service_plan_snapshots x JOIN isp_services s ON s.id=x.service_id AND s.branch_id=x.branch_id WHERE s.branch_id=$1 AND s.customer_id=$2',params),
   db.all(`SELECT DISTINCT g.id,g.name,g.local_node,g.revoked,g.last_seen_at,jsonb_build_object('subscriber_state',g.telemetry->'subscriber_state','active_subscribers',g.telemetry->'active_subscribers','subscriber_sampled_at',g.telemetry->'subscriber_sampled_at') AS telemetry FROM isp_gateways g JOIN isp_services s ON s.gateway_id=g.id AND s.branch_id=g.branch_id WHERE s.branch_id=$1 AND s.customer_id=$2`,params),

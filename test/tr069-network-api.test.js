@@ -98,3 +98,14 @@ test('real PostgreSQL management route gates writes, audits atomically and parti
   });
  }finally{await db.query('DROP SCHEMA IF EXISTS "'+db.schema+'" CASCADE');await db.close();}
 });
+
+// Exercise the controller snapshot rather than weakening the overlap validator.
+test('controller snapshots keep owned management aliases so their own gateway is not a conflict',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),source=fs.readFileSync(require.resolve('../server.js'),'utf8');
+ const start=source.indexOf('function systemSnapshot(force = false)'),end=source.indexOf('async function vlanHealth',start);assert.ok(start>0&&end>start);
+ const links=[{ifname:'lan0',ifindex:2,addr_info:[]},{ifname:'br-tr069',ifindex:3,ifalias:'vendo:tr069:bridge',addr_info:[{family:'inet',local:'10.69.0.1',prefixlen:24}]}];
+ const context={systemSnapshotCache:null,systemSnapshotCachedAt:0,os:require('node:os'),process:{version:'test'},path,fs:{readFileSync:()=>{throw Error('No sysfs fixture');}},readDhcpLeases:()=>[],require:()=>({PRESETS:[]}),execFileSync:(file,args)=>{if(file.endsWith('/ip')&&args.includes('address'))return JSON.stringify(links.map(i=>args.includes('-d')?i:(({ifalias,...rest})=>rest)(i)));if(file.endsWith('/ip'))return '[]';if(file.endsWith('/systemctl'))return 'active';throw Error('No disk fixture');}};
+ vm.createContext(context);vm.runInContext(source.slice(start,end)+';result=systemSnapshot(true);',context);
+ const interfaces=JSON.parse(JSON.stringify(context.result.interfaces)),settings={network_customer_if:'lan0',network_tr069_management:JSON.stringify(config())};assert.equal(interfaces[1].ifalias,'vendo:tr069:bridge');assert.deepEqual(require('../tools/network-insights').conflicts({settings,interfaces}),[]);
+ const unowned=structuredClone(interfaces);delete unowned[1].ifalias;assert.ok(require('../tools/network-insights').conflicts({settings,interfaces:unowned}).some(v=>v.code==='tr069_management_conflict'));
+});

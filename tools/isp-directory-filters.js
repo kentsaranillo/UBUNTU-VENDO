@@ -9,7 +9,7 @@ const SQL=String.raw`WITH candidates AS MATERIALIZED (
 ), raw_services AS (
  SELECT s.customer_id,s.state AS service_state,p.service_id AS policy_id,p.enabled,p.suspended,
  coalesce(p.access_kind,s.kind) AS access_kind,p.billing_start,p.billing_mode='postpaid' AS postpaid,
- CASE WHEN p.billing_mode='postpaid' THEN p.postpaid_until ELSE p.paid_until END AS until_at,
+ coalesce(p.access_base_until,CASE WHEN p.billing_mode='postpaid' THEN p.postpaid_until ELSE p.paid_until END) AS until_at,p.access_expires_at,
  coalesce(p.grace_days,0) AS grace_days,g.local_node,
  coalesce(g.local_node AND $6::boolean AND p.username=ANY($7::text[]),false) AS native_session,
  coalesce(p.roaming,false) AND EXISTS(
@@ -29,14 +29,14 @@ const SQL=String.raw`WITH candidates AS MATERIALIZED (
 ), access AS (
  SELECT *,
  coalesce(policy_id IS NOT NULL AND enabled AND NOT suspended AND service_state<>'closed'
-  AND until_at+grace_days*interval '1 day'>$4::timestamptz
+  AND coalesce(access_expires_at,until_at+grace_days*interval '1 day')>$4::timestamptz
   AND (billing_start::timestamp AT TIME ZONE 'Asia/Manila')<=$4::timestamptz,false) AS eligible,
  CASE WHEN service_state='closed' THEN 'closed' WHEN NOT enabled THEN 'disabled'
   WHEN suspended THEN 'manual_hold'
   WHEN (billing_start::timestamp AT TIME ZONE 'Asia/Manila')>$4::timestamptz THEN 'scheduled'
   WHEN until_at IS NULL THEN CASE WHEN postpaid THEN 'updating' ELSE 'awaiting_payment' END
   WHEN until_at>$4::timestamptz THEN CASE WHEN postpaid THEN 'postpaid' ELSE 'paid' END
-  WHEN until_at+grace_days*interval '1 day'>$4::timestamptz THEN 'grace' ELSE 'overdue' END AS access_state
+  WHEN coalesce(access_expires_at,until_at+grace_days*interval '1 day')>$4::timestamptz THEN 'grace' ELSE 'overdue' END AS access_state
  FROM raw_services
 ), service_states AS (
  SELECT *,

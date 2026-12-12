@@ -22,16 +22,16 @@ function localDate(value){
 }
 function boundary(value){return new Date(civil(value)+'T00:00:00+08:00');}
 function entitlementUntil(policy,clock=new Date()){
- const now=nowDate(clock),base=policy.billing_mode==='postpaid'?policy.postpaid_until:policy.paid_until,until=base?new Date(base):null;
+ const now=nowDate(clock),base=policy.access_base_until||(policy.billing_mode==='postpaid'?policy.postpaid_until:policy.paid_until),until=base?new Date(base):null;
  if(policy.customer_archived_at||!policy.enabled||policy.suspended||policy.service_state==='closed'||policy.actual_state==='closed'||!until||!Number.isFinite(until.getTime()))return null;
  const grace=Number(policy.grace_days||0);if(!Number.isInteger(grace)||grace<0||grace>31)return null;
- const expiry=new Date(until.getTime()+grace*DAY);
- if(expiry<=now||policy.billing_start&&boundary(policy.billing_start)>now)return null;
+ const expiry=policy.access_expires_at?new Date(policy.access_expires_at):new Date(until.getTime()+grace*DAY);
+ if(!Number.isFinite(expiry.getTime())||expiry<=now||policy.billing_start&&boundary(policy.billing_start)>now)return null;
  return expiry.toISOString();
 }
 function accessState(policy,clock=new Date()){
- const now=nowDate(clock),postpaid=policy.billing_mode==='postpaid',base=postpaid?policy.postpaid_until:policy.paid_until,until=base?new Date(base):null,valid=until&&Number.isFinite(until.getTime());
- const cutoff=valid?new Date(until.getTime()+Number(policy.grace_days||0)*DAY):null;
+ const now=nowDate(clock),postpaid=policy.billing_mode==='postpaid',base=policy.access_base_until||(postpaid?policy.postpaid_until:policy.paid_until),until=base?new Date(base):null,valid=until&&Number.isFinite(until.getTime());
+ const cutoff=policy.access_expires_at?new Date(policy.access_expires_at):valid?new Date(until.getTime()+Number(policy.grace_days||0)*DAY):null;
  const state=policy.customer_archived_at?'disabled':policy.service_state==='closed'||policy.actual_state==='closed'?'closed':!policy.enabled?'disabled':policy.suspended?'manual_hold':policy.billing_start&&boundary(policy.billing_start)>now?'scheduled':!valid?(postpaid?'updating':'awaiting_payment'):until>now?(postpaid?'postpaid':'paid'):cutoff>now?'grace':'overdue';
  return {state,billing_mode:postpaid?'postpaid':'prepaid',eligible:Boolean(entitlementUntil(policy,now)),due_at:postpaid&&valid?until.toISOString():null,disconnect_at:cutoff?.toISOString()||null,automatic_disconnect:true,automatic_reconnect:true};
 }
@@ -102,6 +102,7 @@ async function initialize(db){
  DROP TRIGGER IF EXISTS isp_payment_billing_recheck ON isp_payments;
  CREATE TRIGGER isp_payment_billing_recheck AFTER INSERT ON isp_payments FOR EACH ROW EXECUTE FUNCTION isp_payment_billing_recheck();
  `);
+ await require('./isp-policy-rollout').initialize(db);
  await require('./isp-billing-enrollment').initialize(db);
  await require('./isp-billing-automation').initialize(db);
  });
@@ -166,24 +167,29 @@ async function reconcileService(db,store,serviceId,options={}){
   const p=await db.get('SELECT p.*,p.billing_start::text,p.next_bill_date::text,s.branch_id,s.customer_id,s.gateway_id,s.monthly_centavos,s.state AS service_state,s.name AS service_name,c.archived_at AS customer_archived_at FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id JOIN isp_customers c ON c.id=s.customer_id AND c.branch_id=s.branch_id WHERE p.service_id=$1 FOR UPDATE OF p',[serviceId]);
   if(!p)return {service_id:serviceId,created_invoices:0,skipped:true};
   const recheck=await db.get('SELECT payment_id FROM isp_billing_rechecks WHERE service_id=$1',[serviceId]);
-  const terms=require('./isp-billing-terms').normalize(p);let created=0,next=p.next_bill_date;
+  const rollout=require('./isp-policy-rollout'),pending=await rollout.pending(db,serviceId);let change=pending,terms=require('./isp-billing-terms').normalize(p),created=0,next=p.next_bill_date;
+  let history=Boolean(await db.get("SELECT 1 FROM isp_plan_policy_changes WHERE service_id=$1 AND state='applied' LIMIT 1",[serviceId]));
+  const activate=async()=>{await rollout.activate(db,p,change);terms=require('./isp-billing-terms').normalize(p);change=null;history=true;};
   if(p.enabled&&!p.customer_archived_at&&p.service_state!=='closed'){
    for(let n=0;n<maxPeriods;n++){
+    if(change&&next>=change.effective_start&&change.effective_start<=today)await activate();
     const end=nextMonth(next,p.billing_day);if((terms.billing_mode==='postpaid'?end:next)>today)break;const old=await db.get('SELECT invoice_id FROM isp_billing_periods WHERE service_id=$1 AND period_start=$2',[serviceId,next]);
     if(!old){
      const inv=await require('./isp-platform').invoice(db,p.branch_id,{customer_id:p.customer_id,reference:`AUTO-${serviceId}-${next}`,description:`${p.service_name}: ${next} to ${end} (exclusive)`,amount_centavos:p.monthly_centavos,due_date:require('./isp-billing-terms').dueDate(next,end,terms)},options.actor||'billing-worker');
-     await db.query('INSERT INTO isp_billing_periods(service_id,period_start,period_end,invoice_id,amount_centavos) VALUES($1,$2,$3,$4,$5)',[serviceId,next,end,inv.id,p.monthly_centavos]);
+     await db.query('INSERT INTO isp_billing_periods(service_id,period_start,period_end,invoice_id,amount_centavos,terms) VALUES($1,$2,$3,$4,$5,$6)' ,[serviceId,next,end,inv.id,p.monthly_centavos,JSON.stringify(terms)]);
      created++;
     }
     next=end;
    }
+   if(change&&next>=change.effective_start&&change.effective_start<=today)await activate();
   }
   // Read posted invoice balances; partial payment never purchases a complete term.
-  const periods=await db.all('SELECT b.period_start::text,b.period_end::text,i.amount_centavos,i.paid_centavos,i.due_date::text FROM isp_billing_periods b JOIN isp_invoices i ON i.id=b.invoice_id WHERE b.service_id=$1 ORDER BY b.period_start',[serviceId]);
+  const periods=await db.all('SELECT b.period_start::text,b.period_end::text,i.amount_centavos,i.paid_centavos,i.due_date::text,b.terms FROM isp_billing_periods b JOIN isp_invoices i ON i.id=b.invoice_id WHERE b.service_id=$1 ORDER BY b.period_start',[serviceId]);
   let end=null,expected=p.billing_start;
   for(const b of periods){if(b.period_start!==expected||b.paid_centavos!==b.amount_centavos)break;end=b.period_end;expected=b.period_end;}
   const paidUntil=end?boundary(end):null,postpaidUntil=terms.billing_mode==='postpaid'?require('./isp-billing-terms').postpaidUntil(nextMonth(next,p.billing_day),terms,periods):null,base=postpaidUntil?new Date(postpaidUntil):paidUntil,expiry=base?new Date(base.getTime()+p.grace_days*DAY):null;
-  const desired={enabled:Boolean(entitlementUntil({...p,paid_until:paidUntil,postpaid_until:postpaidUntil},now)),username:p.username,kind:p.access_kind,mac:p.mac,ip_address:p.ip_address,download_kbps:p.download_kbps,upload_kbps:p.upload_kbps,expires_at:expiry?.toISOString()||null,paid_until:paidUntil?.toISOString()||null,roaming:p.roaming,offline_seconds:p.offline_seconds,label:p.service_name};
+  if(history){const window=rollout.accessWindow(p,next,periods,terms);p.access_expires_at=window.cutoff;p.access_base_until=window.base;}
+  const desired={enabled:Boolean(entitlementUntil({...p,paid_until:paidUntil,postpaid_until:postpaidUntil},now)),username:p.username,kind:p.access_kind,mac:p.mac,ip_address:p.ip_address,download_kbps:p.download_kbps,upload_kbps:p.upload_kbps,expires_at:p.access_expires_at||expiry?.toISOString()||null,paid_until:paidUntil?.toISOString()||null,roaming:p.roaming,offline_seconds:p.offline_seconds,label:p.service_name};
   const fingerprint=createHash('sha256').update(JSON.stringify({desired,gateway_id:p.gateway_id,password_cipher:p.password_cipher})).digest('hex');
   let revision=p.revision,commandId=null;
   if(fingerprint!==p.desired_fingerprint){
@@ -192,7 +198,7 @@ async function reconcileService(db,store,serviceId,options={}){
    commandId=randomUUID();
    await db.query('INSERT INTO isp_activation_commands(id,gateway_id,service_id,revision,desired) VALUES($1,$2,$3,$4,$5)',[commandId,p.gateway_id,serviceId,revision,JSON.stringify(desired)]);
   }
-  await db.query('UPDATE isp_service_policies SET paid_until=$1,next_bill_date=$2,revision=$3,desired_fingerprint=$4,last_reconciled_at=$5,last_error=NULL,postpaid_until=$6 WHERE service_id=$7',[paidUntil?.toISOString()||null,next,revision,fingerprint,now.toISOString(),postpaidUntil,serviceId]);
+  await db.query('UPDATE isp_service_policies SET paid_until=$1,next_bill_date=$2,revision=$3,desired_fingerprint=$4,last_reconciled_at=$5,last_error=NULL,postpaid_until=$6,access_expires_at=$8,access_base_until=$9 WHERE service_id=$7',[paidUntil?.toISOString()||null,next,revision,fingerprint,now.toISOString(),postpaidUntil,serviceId,p.access_expires_at||null,p.access_base_until||null]);
   // A receipt committed during this run must retain its newer reconciliation
   // request, even if the balance was read before that receipt arrived.
   if(recheck)await db.query('DELETE FROM isp_billing_rechecks WHERE service_id=$1 AND payment_id=$2',[serviceId,recheck.payment_id]);
@@ -218,13 +224,14 @@ async function run(db,store,options={}){
 }
 async function status(db,branch){
  const [policies,commands,runs,automation,rechecks]=await Promise.all([
-  db.all('SELECT p.*,p.billing_start::text,p.next_bill_date::text,s.name,s.gateway_id,s.state AS actual_state,c.archived_at AS customer_archived_at,q.requested_at AS recheck_requested_at,q.last_error AS recheck_error FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id JOIN isp_customers c ON c.id=s.customer_id AND c.branch_id=s.branch_id LEFT JOIN isp_billing_rechecks q ON q.service_id=p.service_id WHERE s.branch_id=$1 ORDER BY s.name LIMIT 1000',[branch]),
+  db.all('SELECT p.*,p.billing_start::text,p.next_bill_date::text,s.name,s.gateway_id,s.state AS actual_state,c.archived_at AS customer_archived_at,pc.effective_start::text AS policy_change_start,pc.terms AS next_cycle_terms,q.requested_at AS recheck_requested_at,q.last_error AS recheck_error FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id JOIN isp_customers c ON c.id=s.customer_id AND c.branch_id=s.branch_id LEFT JOIN isp_billing_rechecks q ON q.service_id=p.service_id LEFT JOIN isp_plan_policy_changes pc ON pc.service_id=p.service_id AND pc.state=\'pending\' WHERE s.branch_id=$1 ORDER BY s.name LIMIT 1000',[branch]),
   db.all('SELECT c.* FROM isp_activation_commands c JOIN isp_services s ON s.id=c.service_id WHERE s.branch_id=$1 ORDER BY c.created_at DESC LIMIT 100',[branch]),
   db.all('SELECT * FROM isp_billing_runs WHERE branch_id=$1 ORDER BY started_at DESC LIMIT 25',[branch]),
   require('./isp-billing-automation').status(db,branch),
   db.get('SELECT count(*) AS pending,count(*) FILTER(WHERE q.last_error IS NOT NULL) AS failed FROM isp_billing_rechecks q JOIN isp_services s ON s.id=q.service_id WHERE s.branch_id=$1',[branch])
  ]);
- return {policies:policies.map(p=>({...publicPolicy(p),next_invoice_date:p.billing_mode==='postpaid'?nextMonth(p.next_bill_date,p.billing_day):p.next_bill_date,access:accessState(p),recheck_pending:Boolean(p.recheck_requested_at)})),commands,runs,automation,access_automation:{automatic_disconnect:true,automatic_reconnect:true,pending_rechecks:rechecks.pending,failed_rechecks:rechecks.failed},timezone:'Asia/Manila',cadence:'monthly',billing_modes:['prepaid','postpaid'],worker_interval_seconds:60};
+ const policy_change_summary=await require('./isp-policy-rollout').summary(db,branch);
+ return {policy_change_summary,policies:policies.map(p=>({...publicPolicy(p),next_invoice_date:p.billing_mode==='postpaid'?nextMonth(p.next_bill_date,p.billing_day):p.next_bill_date,access:accessState(p),recheck_pending:Boolean(p.recheck_requested_at)})),commands,runs,automation,access_automation:{automatic_disconnect:true,automatic_reconnect:true,pending_rechecks:rechecks.pending,failed_rechecks:rechecks.failed},timezone:'Asia/Manila',cadence:'monthly',billing_modes:['prepaid','postpaid'],worker_interval_seconds:60};
 }
 async function handle({db,json,readBody,store},req,res,method,route,branch,user){
  if(!['billing-status','service-policy','billing-run','billing-enroll','billing-automation','billing-access'].includes(route))return false;

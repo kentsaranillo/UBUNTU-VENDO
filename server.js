@@ -903,7 +903,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           timeout: 2000
         }));
       } catch {}
-      interfaces = JSON.parse(execFileSync('/usr/sbin/ip', ['-j', 'address'], {
+      interfaces = JSON.parse(execFileSync('/usr/sbin/ip', ['-j', '-d', 'address'], {
         encoding: 'utf8',
         timeout: 2000
       })).map(item => {
