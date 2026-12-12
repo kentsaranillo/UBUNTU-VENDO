@@ -6,7 +6,7 @@ const {spawn}=require('node:child_process'),{randomBytes}=require('node:crypto')
 const app=path.resolve(process.env.VENDO_QA_APP_DIR||process.cwd());
 const schema='erp_browser_'+randomBytes(8).toString('hex');
 const port=3089,serverBase='http://127.0.0.1:'+port;
-let child,db,dir,stopping=false,logFd,onuFixture;
+let child,db,dir,stopping=false,logFd,onuFixture,businessFixture;
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function cleanup(){
  if(stopping)return;stopping=true;let failed=false;
@@ -36,7 +36,7 @@ async function main(){
    ADMIN_PASSWORD:adminPassword,PROVISION_KEY:'ERP-Isolated-Browser-Provision-2026!',
    DATABASE_URL:process.env.TEST_DATABASE_URL,PG_SCHEMA:schema,NETWORK_TELEMETRY_FILE:'-',NETWORK_SAFE_APPLY:'0',DISABLE_SYSTEM_POWER:'1',
    PAYMONGO_SECRET_KEY:'',PAYMONGO_WEBHOOK_SECRET:'',PAYMONGO_RETURN_BASE_URL:'',
-   PAYMONGO_PUBLIC_KEY:'',PAYMONGO_ENABLED:'0'},stdio:['ignore',logFd,logFd]
+   PAYMONGO_PUBLIC_KEY:'',PAYMONGO_ENABLED:'0',ISP_CENTRAL_URL:'',ISP_GATEWAY_TOKEN:'',ISP_GATEWAY_ID:'',ISP_CENTRAL_ID:'',ISP_GATEWAY_PIN:''},stdio:['ignore',logFd,logFd]
  });
  child.on('error',()=>{cleanup().catch(()=>{});});
  let healthy=false;
@@ -55,8 +55,9 @@ async function main(){
  const plan=(await api('/api/admin/isp/plan-save?branch='+branch,{code:'ERP-QA100',name:'ERP QA Fiber 100',access_kind:'pppoe',monthly_centavos:129900,download_kbps:100000,upload_kbps:20000,enabled:true,expected_revision:0},token)).plan;
  const gateway=await api('/api/admin/isp/gateways?branch='+branch,{name:'ERP QA simulated remote gateway'},token,201);
  if(process.env.VENDO_QA_ONU==='1')onuFixture=await require(path.join(app,'test/fixtures/onu-nbi.cjs')).start({db,api,token,branch,plan,gateway});
+ if(process.env.VENDO_QA_BUSINESS==='1')businessFixture=await require(path.join(app,'test/fixtures/erp-business.cjs')).start({api,token,branch,schema,serverBase});
  const metadata=path.join(dir,'connection.json');
- fs.writeFileSync(metadata,JSON.stringify({base:'http://127.0.0.1:13089',server_base:serverBase,token,branch,plan_id:plan.id,gateway_id:gateway.id,gateway_token:gateway.token,assignee:'admin',...(onuFixture?onuFixture.metadata:{})},null,2),{flag:'wx',mode:0o600});
+ fs.writeFileSync(metadata,JSON.stringify({base:'http://127.0.0.1:13089',server_base:serverBase,token,branch,plan_id:plan.id,gateway_id:gateway.id,gateway_token:gateway.token,assignee:'admin',...(onuFixture?onuFixture.metadata:{}),...(businessFixture?businessFixture.metadata:{})},null,2),{flag:'wx',mode:0o600});
  process.stdout.write(JSON.stringify({metadata,pid:process.pid,schema})+'\n');
  child.once('exit',()=>{if(!stopping)cleanup().catch(()=>{});});
  // The live child and this timer keep the fixture available until an explicit signal.

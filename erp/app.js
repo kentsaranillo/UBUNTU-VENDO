@@ -9,6 +9,7 @@
     billing:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h3',
     network:'M12 3v6M4 17v-5h16v5M8 17H1v5h7zM16 17h7v5h-7zM8 1h8v6H8z',
     operations:'M9 5H5a2 2 0 0 0-2 2v13h18V7a2 2 0 0 0-2-2h-4M9 3h6v5H9zM7 12h10M7 16h7',
+    business:'M3 7h18v14H3zM8 7V3h8v4M3 12h18M10 12v3h4v-3',
     reports:'M4 21V3M4 21h17M8 17v-5M13 17V8M18 17V4',
     settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
     gateway:'M3 8h18v12H3zM7 16h.01M11 16h.01M7 8V3M17 8V3M3 12h18',
@@ -27,6 +28,7 @@
     billing:['COLLECTIONS & SERVICE','Billing','Find unpaid bills, record payments, and let monthly billing run automatically.'],
     network:['CONNECTION HEALTH','Network','Cached gateway and device reports, with clear timestamps.'],
     operations:['FIELD & SUPPORT','Operations','Installation jobs, support requests and materials for this branch.'],
+    business:['BUSINESS WORKSPACE','Business','Purchasing, expenses, accounting and staff in one branch workspace.'],
     reports:['BRANCH PERFORMANCE','Reports','Balances, receipts and service delivery from your existing records.'],
     settings:['WORKSPACE SETUP','Settings','Manage service plans and find the advanced controls when you need them.']
   };
@@ -55,7 +57,18 @@
   const toolFor = (view,deviceTab) => Object.keys(tools).find(key=>tools[key].view===view && (view!=='devices'||tools[key].deviceTab===(deviceTab||'olt')));
   const toolKey = value => Object.hasOwn(tools,value)?value:toolFor(value);
   let toolsController=null,toolsScope='',toolsDormant=false,lastVisibleNav='';
-  const workspaceHash=()=>`#${state.view}${state.tool?'/'+state.tool:state.customer?'/'+state.customer:''}`;
+  let businessController=null,businessScope='';state.businessTab='purchasing';
+  const workspaceHash=()=>`#${state.view}${state.view==='business'?'/'+state.businessTab:state.tool?'/'+state.tool:state.customer?'/'+state.customer:''}`;
+  function dropBusiness(){businessController?.destroy();businessController=null;businessScope='';$('ispBusinessHost').replaceChildren();$('ispBusinessHost').hidden=true;}
+  function renderBusiness(){
+    const scope=state.token+':'+state.branch+':'+state.navigation;
+    if(!businessController||scope!==businessScope){dropBusiness();businessScope=scope;const token=state.token,branch=state.branch,intent=state.navigation,current=()=>state.view==='business'&&token===state.token&&branch===state.branch&&intent===state.navigation&&storedToken()===token;
+      const root=document.createElement('div');$('ispBusinessHost').append(root);
+      const scopedApi=async(url,request={})=>{if(!current())throw Object.assign(Error('Workspace changed.'),{status:499});const u=new URL(url,location.origin);if(u.origin!==location.origin||!u.pathname.startsWith('/api/admin/isp/erp-')||u.searchParams.getAll('branch').length!==1||u.searchParams.get('branch')!==branch)throw Error('Unsupported business request.');const result=await requestApi(u.pathname+u.search,request,token);if(!current())throw Object.assign(Error('Workspace changed.'),{status:499});return result;};
+      businessController=window.VendoBusiness.mount(root,{api:scopedApi,branch,user:state.user,branchInfo:state.branches.find(b=>b.id===branch),initial:state.businessTab,valid:current,onNavigate:detail=>{if(!current())return;if(detail.tab){state.businessTab=detail.tab;history.replaceState(null,'',workspaceHash());}else if(detail.view)navigate(detail.view,'',detail.tool||'');}});
+    }
+    $('ispBusinessHost').hidden=false;
+  }
   function dropTools(){state.toolsEpoch++;toolsController?.destroy();toolsController=null;toolsScope='';toolsDormant=false;$('ispToolsHost').replaceChildren();$('ispToolsHost').hidden=true;}
   function renderTools(){
     const descriptor=tools[state.tool];if(!descriptor)return;
@@ -106,7 +119,7 @@
   const filtered = rows => (rows || []).filter(row => !state.search || JSON.stringify(row).toLowerCase().includes(state.search));
   function notice(text='',error=false) { $('erpStatus').textContent = text; $('erpStatus').classList.toggle('error',error); $('erpStatus').hidden = !text; }
   function closeDialog() { state.dialogEpoch++; if ($('erpDialog').open) $('erpDialog').close(); $('erpForm').reset(); $('erpFields').replaceChildren(); state.dialog = null;delete document.body.dataset.statementPrint;window.VendoPrint?.clear(); }
-  function clearPrivate() { dropTools();state.generation++; state.navigation++; state.detailRequest++; state.data=null; state.detail=null; state.extra={};state.bills=null;state.billingRequest++;state.directory=null;state.directoryConnection='';state.directoryBilling='';state.directoryRequest++;state.clientActionRequest++; state.customer=''; closeDialog(); $('erpBasicView').replaceChildren(); $('erpApp').hidden=true; }
+  function clearPrivate() { dropBusiness();dropTools();state.generation++; state.navigation++; state.detailRequest++; state.data=null; state.detail=null; state.extra={};state.bills=null;state.billingRequest++;state.directory=null;state.directoryConnection='';state.directoryBilling='';state.directoryRequest++;state.clientActionRequest++; state.customer=''; closeDialog(); $('erpBasicView').replaceChildren(); $('erpApp').hidden=true; }
   function signIn() { clearPrivate(); location.replace('/admin?return=isp'); }
   async function api(path,body,token=state.token) {
     return requestApi(path,{method:body===undefined?'GET':'POST',...(body===undefined?{}:{headers:{'content-type':'application/json'},body:JSON.stringify(body)})},token);
@@ -146,11 +159,12 @@
   function readHash() {
     const [view,id] = location.hash.slice(1).split('/'); state.view=Object.hasOwn(views,view) ? view : 'overview';
     state.customer=state.view==='customers' && /^[0-9a-f-]{36}$/i.test(id || '') ? id : '';
-    state.tool=Object.hasOwn(tools,id||'')&&tools[id].parent===state.view?id:'';
+    state.tool=Object.hasOwn(tools,id||'')&&tools[id].parent===state.view?id:'';if(state.view==='business')state.businessTab=['purchasing','expenses','accounting','staff'].includes(id)?id:'purchasing';
   }
   function navigate(view,customer='',tool='') {
     if(state.tool==='billing-workspace'&&tool!=='billing-workspace')dropTools();
     if (!Object.hasOwn(views,view)) return;
+    if(businessController)dropBusiness();
     const wasTool=!!state.tool;
     if(state.tool&&(state.tool!==tool||state.view!==view)){toolsController?.deactivate();toolsDormant=true;}closeDialog(); state.navigation++; state.detailRequest++; state.view=view; state.tool=Object.hasOwn(tools,tool)&&tools[tool].parent===view?tool:'';state.customer=state.tool?'':customer; state.detail=null;state.connection=null;state.connectionService='';state.connectionRequest++; state.search=''; $('erpSearch').value='';
     const hash=workspaceHash(); if(location.hash !== hash) history.replaceState(null,'',hash);
@@ -182,7 +196,7 @@
   function customerConnection(){const d=state.connection,services=d?.services||state.detail?.services||[];return '<section class="onu-connection-panel"><div class="onu-connection-toolbar"><h3>Customer connection</h3><div class="actions">'+(services.length>1?'<label>Service <select data-connection-service aria-label="Connection service">'+services.map(s=>'<option value="'+escape(s.id)+'" '+(s.id===state.connectionService?'selected':'')+'>'+escape(s.name)+'</option>').join('')+'</select></label>':'')+button('Refresh connection','connection-refresh','')+(state.connectionService?button('Device tools','device-tools',state.connectionService):'')+(permission('finance')?button('Enroll ONU','enroll-onu',state.connectionService,'strong'):'')+'</div></div>'+(d?.loading?'<p class="onu-note" role="status">Loading connection evidence…</p>':d?.error?'<p class="onu-note" role="status">'+escape(d.error)+' Use Refresh connection to retry.</p>':window.VendoOnu?.connectionView(d)||'<p class="onu-note">Connection evidence unavailable.</p>')+'</section>';}
   async function loadExtra() {
     const view=state.view,branch=state.branch,token=state.token,intent=state.navigation,generation=state.generation;
-    if(state.tool)return;
+    if(state.tool||view==='business')return;
     if(view==='customers'&&!state.customer){await loadDirectory();return;}
     if(view==='billing'){await loadBills();return;}
     const routes=view==='network' ? ['olt','tr069','subscriber-network'] : view==='operations' ? ['inventory','tickets'] : [];
@@ -377,11 +391,12 @@
     if(!state.data) return;
     const [eyebrow,title,subtitle]=views[state.view];$('erpEyebrow').textContent=eyebrow;$('erpTitle').textContent=state.tool?tools[state.tool].label:title;$('erpSubtitle').textContent=state.tool==='policy'?'Plan payment terms and automatic billing, in one place.':state.tool?'Manage '+tools[state.tool].label.toLowerCase()+' for the selected branch.':subtitle;
     document.querySelectorAll('#erpNav [data-view]').forEach(v=>v.setAttribute('aria-current',v.dataset.view===state.view?'page':'false'));
-    $('newConnectionButton').hidden=!state.data.operations?.permissions?.onboard;
+    $('newConnectionButton').hidden=state.view==='business'||!state.data.operations?.permissions?.onboard;
     $('printViewButton').textContent=state.view==='billing'&&!state.tool?'Print list':'Print view';$('erpSearch').placeholder=state.view==='billing'&&!state.tool?'Search client, bill or receipt…':'Search this workspace…';
     document.body.classList.toggle('simple-billing',state.view==='billing'&&!state.tool);document.body.classList.toggle('billing-policy-mode',state.tool==='policy');
     const sections=Object.keys(tools).filter(key=>tools[key].parent===state.view&&(!tools[key].contextOnly||key===state.tool));$('ispModuleTabs').hidden=!sections.length;$('ispModuleTabs').innerHTML=`<button type="button" data-tool="" aria-current="${state.tool?'false':'page'}">Overview</button>`+sections.map(key=>`<button type="button" data-tool="${key}" aria-current="${key===state.tool?'page':'false'}">${escape(tools[key].label)}</button>`).join('');
     if(state.tool==='policy'){$('ispModuleTabs').hidden=false;$('ispModuleTabs').innerHTML='<button type="button" data-tool="">← Back to Billing</button>'; }
+    if(state.view==='business'){$('ispModuleTabs').hidden=true;$('erpBasicView').hidden=true;$('ispToolsHost').hidden=true;renderBusiness();$('erpMain').setAttribute('aria-busy','false');if(lastVisibleNav!=='business'){lastVisibleNav='business';requestAnimationFrame(()=>{if(state.view!=='business')return;const nav=$('erpNav'),selected=nav.querySelector('[data-view=business]'),a=nav.getBoundingClientRect(),b=selected.getBoundingClientRect();if(b.left<a.left)nav.scrollLeft-=a.left-b.left;else if(b.right>a.right)nav.scrollLeft+=b.right-a.right;});}return;}$('ispBusinessHost').hidden=true;
     const policyView=state.tool==='policy';$('erpBasicView').hidden=!!state.tool&&!policyView;$('ispToolsHost').hidden=!state.tool||policyView;if(policyView){if(toolsController||$('importedBillingFrame'))dropTools();$('erpBasicView').innerHTML=billingPolicy();}else if(state.tool){renderTools();$('ispToolsHost').hidden=false;}else $('erpBasicView').innerHTML=({overview,customers,billing,network,operations,reports,settings})[state.view]();
     $('erpMain').setAttribute('aria-busy',state.loading?'true':'false');
     const navKey=state.view+'/'+state.tool;if(navKey!==lastVisibleNav){lastVisibleNav=navKey;requestAnimationFrame(()=>{if(navKey!==state.view+'/'+state.tool)return;for(const id of ['erpNav','ispModuleTabs']){const nav=$(id),selected=nav.querySelector('[aria-current="page"]');if(!selected||nav.hidden)continue;const outer=nav.getBoundingClientRect(),inner=selected.getBoundingClientRect();if(inner.left<outer.left)nav.scrollLeft-=outer.left-inner.left;else if(inner.right>outer.right)nav.scrollLeft+=inner.right-outer.right;}});}
@@ -575,11 +590,11 @@
   $('ispModuleTabs').onclick=event=>{const b=event.target.closest('[data-tool]');if(b)navigate(state.view,'',b.dataset.tool);};
   $('erpMain').addEventListener('click',event=>{const link=event.target.closest('[data-isp-tool]');if(link){event.preventDefault();const key=link.dataset.ispTool;if(Object.hasOwn(tools,key))navigate(tools[key].parent,'',key);return;}const b=event.target.closest('[data-action]');if(b) act(b.dataset.action,b.dataset.id,b);});
   $('erpMain').addEventListener('change',async event=>{if(event.target.hasAttribute('data-connection-service')){await loadConnection(event.target.value);return;}const filter=event.target.dataset.billingFilter;if(['status','period'].includes(filter)){const id=event.target.id;state[filter==='status'?'billingStatus':'billingPeriod']=event.target.value;state.billingPage=0;await loadBills();$(id)?.focus({preventScroll:true});return;}const key=event.target.dataset.directoryFilter;if(!['connection','billing'].includes(key))return;const target=event.target.id;state[key==='connection'?'directoryConnection':'directoryBilling']=event.target.value;state.directoryPage=0;clearTimeout(directorySearchTimer);const request=state.directoryRequest+1;await loadDirectory();if(request===state.directoryRequest&&state.view==='customers'&&!state.customer&&!state.tool)$(target)?.focus();});
-  $('printViewButton').onclick=()=>printable('print-view');
-  $('newConnectionButton').onclick=()=>openForm('connection'); $('refreshButton').onclick=()=>{notice();if(state.tool==='billing-workspace')$('importedBillingFrame')?.contentWindow?.location.reload();else if(state.tool)toolsController?.refresh();load();};
+  $('printViewButton').onclick=()=>state.view==='business'?businessController?.print():printable('print-view');
+  $('newConnectionButton').onclick=()=>openForm('connection'); $('refreshButton').onclick=()=>{notice();if(state.view==='business'){businessController?.refresh();return;}if(state.tool==='billing-workspace')$('importedBillingFrame')?.contentWindow?.location.reload();else if(state.tool)toolsController?.refresh();load();};
   let directorySearchTimer,billingSearchTimer;
-  $('erpSearch').oninput=event=>{state.search=event.target.value.trim().toLowerCase();if(state.tool)toolsController?.search(state.search);else if(state.view==='customers'&&!state.customer){state.directoryPage=0;clearTimeout(directorySearchTimer);directorySearchTimer=setTimeout(()=>loadDirectory(),200);}else render();};
-  $('branchSelect').onchange=()=>{ dropTools();state.branch=$('branchSelect').value; sessionStorage.setItem(`vendo_erp_branch_${state.user.id || state.user.username}`,state.branch);state.generation++;state.navigation++;state.detailRequest++;state.data=null;state.detail=null;state.extra={};state.bills=null;state.billingRequest++;state.billingTab='collect';state.billingStatus='all';state.billingPeriod='all';state.billingPage=0;state.directory=null;state.directoryRequest++;state.directoryPage=0;state.showArchived=false;state.directoryConnection='';state.directoryBilling='';state.clientActionRequest++;state.customer='';state.search='';$('erpSearch').value='';const url=new URL(location.href);if(url.searchParams.has('branch'))url.searchParams.set('branch',state.branch);history.replaceState(null,'',url.pathname+url.search+workspaceHash());closeDialog();notice();$('erpBasicView').hidden=false;$('erpBasicView').innerHTML='<div class="loading-state">Loading branch records…</div>';load(); };
+  $('erpSearch').oninput=event=>{state.search=event.target.value.trim().toLowerCase();if(state.view==='business'){businessController?.search(state.search);return;}if(state.tool)toolsController?.search(state.search);else if(state.view==='customers'&&!state.customer){state.directoryPage=0;clearTimeout(directorySearchTimer);directorySearchTimer=setTimeout(()=>loadDirectory(),200);}else render();};
+  $('branchSelect').onchange=()=>{ dropBusiness();dropTools();state.branch=$('branchSelect').value; sessionStorage.setItem(`vendo_erp_branch_${state.user.id || state.user.username}`,state.branch);state.generation++;state.navigation++;state.detailRequest++;state.data=null;state.detail=null;state.extra={};state.bills=null;state.billingRequest++;state.billingTab='collect';state.billingStatus='all';state.billingPeriod='all';state.billingPage=0;state.directory=null;state.directoryRequest++;state.directoryPage=0;state.showArchived=false;state.directoryConnection='';state.directoryBilling='';state.clientActionRequest++;state.customer='';state.search='';$('erpSearch').value='';const url=new URL(location.href);if(url.searchParams.has('branch'))url.searchParams.set('branch',state.branch);history.replaceState(null,'',url.pathname+url.search+workspaceHash());closeDialog();notice();$('erpBasicView').hidden=false;$('erpBasicView').innerHTML='<div class="loading-state">Loading branch records…</div>';load(); };
   $('erpFields').addEventListener('click',async event=>{if(!event.target.closest('[data-report-refresh]'))return;const c=state.dialog;if(c?.type!=='report-print'||c.saving)return;c.saving=true;try{const f=$('erpForm').elements,result=await fetchReport(f.report_kind.value,'&from='+f.report_from.value+'&to='+f.report_to.value+'&q='+encodeURIComponent(state.search)+'&connection='+encodeURIComponent(f.report_kind.value==='customers'?state.directoryConnection:'')+'&billing='+encodeURIComponent(f.report_kind.value==='customers'?state.directoryBilling:''));if(c===state.dialog&&c.branch===state.branch&&c.token===state.token)openForm('report-print',result);}catch(error){if(c===state.dialog){$('erpFormError').textContent=error.message;$('erpFormError').hidden=false;}}finally{c.saving=false;}});
   $('erpFields').onclick=async event=>{if(!event.target.closest('[data-soa-refresh]'))return;const c=state.dialog;if(c?.type!=='statement'||c.saving)return;c.saving=true;try{const from=$('erpForm').elements.soa_from.value,to=$('erpForm').elements.soa_to.value,result=await api(endpoint('customer-statement?customer='+c.record.customer.id+'&from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to),c.branch),undefined,c.token);if(c===state.dialog&&c.branch===state.branch&&c.token===state.token)openForm('statement',result);}catch(error){if(c===state.dialog){$('erpFormError').textContent=error.message;$('erpFormError').hidden=false;}}finally{c.saving=false;}};
   $('erpForm').onsubmit=save; $('erpForm').onchange=updatePlanQuote; $('erpForm').oninput=updatePlanQuote;
@@ -588,7 +603,7 @@
   async function logout(){const token=state.token;try { await api('/api/admin/logout',{},token); } catch {} if(token===state.token && storedToken()===token) {localStorage.removeItem('vendo_admin_token');sessionStorage.removeItem('vendo_staff_token');state.token='';signIn();} }
   $('logoutButton').onclick=logout;
   window.addEventListener('storage',event=>{if(!['vendo_admin_token','vendo_staff_token'].includes(event.key) && event.key!==null) return;const token=storedToken();if(token!==state.token) {clearPrivate();state.token=token;state.boot++;start();}});
-  window.addEventListener('hashchange',()=>{if(!state.data) return;const [view,id]=location.hash.slice(1).split('/');navigate(Object.hasOwn(views,view)?view:'overview',/^[0-9a-f-]{36}$/i.test(id || '')?id:'',Object.hasOwn(tools,id||'')?id:'');});
-  setInterval(()=>{if(state.token && state.data && !document.hidden && !$('erpDialog').open && !state.loading) load();},20000);
+  window.addEventListener('hashchange',()=>{if(!state.data) return;const [view,id]=location.hash.slice(1).split('/');if(view==='business'&&['purchasing','expenses','accounting','staff'].includes(id))state.businessTab=id;navigate(Object.hasOwn(views,view)?view:'overview',/^[0-9a-f-]{36}$/i.test(id || '')?id:'',Object.hasOwn(tools,id||'')?id:'');});
+  setInterval(()=>{if(state.token && state.data && state.view!=='business' && !document.hidden && !$('erpDialog').open && !state.loading) load();},20000);
   start();
 })();
