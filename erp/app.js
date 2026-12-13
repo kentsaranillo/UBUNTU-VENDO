@@ -388,6 +388,7 @@
   }
   function limitNote() { return '<p class="limit-note">Lists show up to 1,000 recent branch records. Open a customer for its own invoice and receipt history.</p>'; }
   function render() {
+    $('erpApp').dataset.view=state.view;$('erpMain').dataset.view=state.view;
     if(!state.data) return;
     const [eyebrow,title,subtitle]=views[state.view];$('erpEyebrow').textContent=eyebrow;$('erpTitle').textContent=state.tool?tools[state.tool].label:title;$('erpSubtitle').textContent=state.tool==='policy'?'Plan payment terms and automatic billing, in one place.':state.tool?'Manage '+tools[state.tool].label.toLowerCase()+' for the selected branch.':subtitle;
     document.querySelectorAll('#erpNav [data-view]').forEach(v=>v.setAttribute('aria-current',v.dataset.view===state.view?'page':'false'));
