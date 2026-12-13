@@ -175,8 +175,8 @@ async function reconcileService(db,store,serviceId,options={}){
     if(change&&next>=change.effective_start&&change.effective_start<=today)await activate();
     const end=nextMonth(next,p.billing_day);if((terms.billing_mode==='postpaid'?end:next)>today)break;const old=await db.get('SELECT invoice_id FROM isp_billing_periods WHERE service_id=$1 AND period_start=$2',[serviceId,next]);
     if(!old){
-     const inv=await require('./isp-platform').invoice(db,p.branch_id,{customer_id:p.customer_id,reference:`AUTO-${serviceId}-${next}`,description:`${p.service_name}: ${next} to ${end} (exclusive)`,amount_centavos:p.monthly_centavos,due_date:require('./isp-billing-terms').dueDate(next,end,terms)},options.actor||'billing-worker');
-     await db.query('INSERT INTO isp_billing_periods(service_id,period_start,period_end,invoice_id,amount_centavos,terms) VALUES($1,$2,$3,$4,$5,$6)' ,[serviceId,next,end,inv.id,p.monthly_centavos,JSON.stringify(terms)]);
+     const inv=await require('./isp-platform').invoice(db,p.branch_id,{customer_id:p.customer_id,reference:`AUTO-${serviceId}-${next}`,description:`${p.service_name}: ${next} to ${end} (exclusive)`,amount_centavos:p.monthly_centavos,due_date:require('./isp-billing-terms').dueDate(next,end,terms)},options.actor||'billing-worker',{automatic:true});
+     await db.query('INSERT INTO isp_billing_periods(service_id,period_start,period_end,invoice_id,amount_centavos,terms) VALUES($1,$2,$3,$4,$5,$6)' ,[serviceId,next,end,inv.id,inv.amount_centavos,JSON.stringify(terms)]);
      created++;
     }
     next=end;

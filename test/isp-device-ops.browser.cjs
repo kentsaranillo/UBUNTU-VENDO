@@ -62,7 +62,7 @@ async function writes(page,route){return page.evaluate(route=>mock.writes.filter
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const url='http://127.0.0.1:'+server.address().port;
-  const browser=await chromium.launch({headless:true});
+  const browser=await chromium.launch({headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});
   try {
     for(const width of (process.env.QA_WIDTHS||'320,390,768,1600').split(',').map(Number)){
       const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',error=>errors.push(error.message));

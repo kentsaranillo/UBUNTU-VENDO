@@ -13,7 +13,8 @@ const ACCOUNTS=[
  ['cash_clearing','Receipts and payments clearing','asset'],['bank','Bank','asset'],['accounts_receivable','Customer receivables','asset'],['inventory_asset','Materials inventory','asset'],
  ['goods_received_not_invoiced','Goods received, awaiting supplier bill','liability'],['accounts_payable','Supplier payables','liability'],['employee_payable','Staff reimbursements payable','liability'],
  ['payroll_payable','Employee net payroll payable','liability'],['payroll_deductions_payable','Payroll deductions payable','liability'],['payroll_expense','Gross payroll expense','expense'],
- ['equity_opening','Opening balances','equity'],['service_revenue','Internet service revenue','revenue'],['other_revenue','Other revenue','revenue'],['operating_expense','Operating expenses','expense'],['supplies_expense','Materials consumed','expense'],['staff_expense','Staff expenses','expense']
+ ['payrollemployer_expense','Employer statutory contribution expense','expense'],['payrollemployer_payable','Employer statutory contributions payable','liability'],
+ ['output_tax_payable','Output tax payable','liability'],['equity_opening','Opening balances','equity'],['service_revenue','Internet service revenue','revenue'],['other_revenue','Other revenue','revenue'],['operating_expense','Operating expenses','expense'],['supplies_expense','Materials consumed','expense'],['staff_expense','Staff expenses','expense']
 ];
 
 async function initialize(db){await db.transaction(async()=>{

@@ -25,7 +25,7 @@
     const state = {
       tab: Object.hasOwn(tabs, options.initial) ? options.initial : 'diagnostics', view:'list', device:options.device || null,
       devices:[], deviceQuery:'', deviceOffset:0, deviceTotal:0, configuration:null, profiles:null, diagnostics:null, policy:null,
-      history:null, historyOffset:0, firmware:null, draft:null, review:null, pending:null, lastResult:null, notice:'', error:'',
+      history:null, historyOffset:0, firmware:null, controls:null, draft:null, review:null, pending:null, lastResult:null, notice:'', error:'',
       selected:new Set(), changed:false
     };
     let disposed = false, busy = false, epoch = 0;
@@ -116,7 +116,28 @@
       return heading('Guided troubleshooting','Checks use cached evidence. Refresh queues a device read; it does not prove internet access.',button('Refresh device data','diagnostic-refresh','',!d.permissions?.refresh||!state.device))+
         '<ol class="dop-checks">'+(d.checks||[]).map(c=>'<li class="dop-diagnostic '+escape(c.state)+'"><div>'+badge(c.state)+'<h4>'+escape(c.label)+'</h4></div><p>'+escape(c.summary)+'</p>'+(c.next_action?'<p class="dop-next"><strong>Next:</strong> '+escape(c.next_action)+'</p>':'')+'<small>Observed '+escape(when(c.observed_at))+'</small></li>').join('')+'</ol>'+
         (d.incidents?.length?heading('Linked incidents','The same incidents are available in Network â†’ Outages.')+table(['Incident','State','Observed'],d.incidents.map(i=>[escape(i.name||i.condition||i.id),badge(i.state),escape(when(i.last_seen_at||i.sampled_at))])):'')+
-        '<details class="dop-advanced"><summary>Outage alert policy</summary>'+policyEditor()+'</details>';
+        controlsView()+'<details class="dop-advanced"><summary>Outage alert policy</summary>'+policyEditor()+'</details>';
+    }
+    function controlsView() {
+      const c=state.controls;
+      if(!state.device)return '';
+      if(!c||c.unavailable)return note('Remote diagnostics are unavailable. Refresh this view after the control service is enabled.');
+      const ds=c.controls?.diagnostics||{},ports=c.controls?.lan_ports||[];
+      return heading('Test from this ONU','Ping and traceroute run on the customer device. A saved job is separate from a verified result.',button('Ping','control-new','ping',!c.permissions?.diagnostics||!ds.ping?.available)+button('Traceroute','control-new','trace',!c.permissions?.diagnostics||!ds.trace?.available))+
+        (!ds.ping?.available||!ds.trace?.available?note('Only diagnostic objects actually observed as writable are available. Refresh device data to discover support.'):'')+
+        table(['Customer LAN','Observed state','Control'],ports.map(p=>[escape(p.name)+'<small>'+escape(p.path)+'</small>',badge(p.enabled?'enabled':'disabled')+'<small>'+escape(p.status||'No link status')+'</small>',button('Enable','lan-enable',p.path,!c.permissions?.lan||!p.eligible||p.enabled)+'<small>'+escape(p.reason)+'</small>']),'No writable customer LAN ports were observed.')+
+        note('LAN disabling requires a qualified model profile with independent management/PON evidence. It is unavailable in this release; upstream ports cannot be changed here.')+
+        table(['Test / time','Job state','Verified result'],(c.jobs||[]).map(j=>{const r=j.managed?.result;return [escape(j.managed?.kind||j.operation)+'<small>'+escape(when(j.created_at))+'</small>',badge(j.state)+(j.error?'<small>'+escape(j.error)+'</small>':''),r?escape(r.state||'LAN enabled')+'<small>'+escape(r.host||r.port_path||'')+'</small>'+(r.SuccessCount!==undefined?'<small>Replies '+escape(r.SuccessCount)+' / lost '+escape(r.FailureCount)+' · average '+escape(r.AverageResponseTime)+' ms</small>':'')+(r.hops?.length?'<details><summary>Route hops</summary>'+table(['Hop','Address','RTT / ms'],r.hops.map(h=>[escape(h.hop),escape(h.address||h.host),escape(h.rtt)]))+'</details>':''):'Awaiting fresh device readback'];}),'No remote diagnostic jobs recorded.');
+    }
+    function controlEditor() {
+      const d=state.draft,lan=d.operation==='lan';
+      return heading(lan?'Enable customer LAN':d.operation==='ping'?'Ping from ONU':'Traceroute from ONU',labelDevice(state.device),button('Back','back'))+
+        '<form data-dop-form="control">'+(lan?note('Selected port: '+d.port_path):'<div class="dop-form-grid"><label>Target IPv4 / hostname<input name="control_host" value="'+escape(d.host||'1.1.1.1')+'" maxlength="253" required></label><label>Timeout / milliseconds<input name="control_timeout" type="number" min="250" max="3000" value="1000" required></label><label>'+(d.operation==='ping'?'Repetitions<input name="control_count" type="number" min="1" max="5" value="3"':'Maximum hops<input name="control_count" type="number" min="1" max="20" value="12"')+' required></label></div>')+
+        '<label>Operator reason<textarea name="control_reason" maxlength="1000" required></textarea></label>'+footer(button('Cancel','back')+'<button type="submit" class="dop-button dop-primary">Review request</button>')+'</form>';
+    }
+    function controlReview() {
+      const b=state.review.body;
+      return heading('Review device request',labelDevice(state.device),button('Back','back'))+table(['Setting','Requested value'],[['Action',escape(b.operation)],['Device',escape(identityText(state.device?.identity))],['Target',escape(b.host||b.port_path)],['Limits',b.operation==='lan'?'Enable only':escape((b.repetitions||b.max_hops)+(b.operation==='ping'?' probes':' maximum hops')+' · '+b.timeout_ms+' ms timeout')],['Reason',escape(b.reason)]])+note('This queues one request on the selected ONU. Wait for verified results; retrying an ambiguous HTTP response uses the same request ID.')+footer(button('Cancel','back')+button('Confirm request','control-submit','',false,true));
     }
     function policyEditor() {
       const data=state.policy,p=data?.policy;
@@ -194,7 +215,9 @@
     function render() {
       if (!valid()) return;
       let body;
-      if (state.view==='profile-edit') body=profileEditor();
+      if (state.view==='control-edit') body=controlEditor();
+      else if (state.view==='control-review') body=controlReview();
+      else if (state.view==='profile-edit') body=profileEditor();
       else if (state.view==='qualify') body=qualification();
       else if (state.view==='config-review') body=configurationReview();
       else if (state.view==='firmware-edit') body=firmwareEditor();
@@ -229,13 +252,13 @@
       const at=++epoch,tab=state.tab,device=state.device?.id;
       const result=tab==='profiles'?await get('device-profiles'):tab==='firmware'?await get('device-firmware'):tab==='history'?(device?await get('device-history?device='+encodeURIComponent(device)+'&offset='+state.historyOffset):null):await Promise.all([
         device||options.service?get('device-diagnostics?'+(device?'device='+encodeURIComponent(device):'service='+encodeURIComponent(options.service))):null,
-        get('device-alert-policy')
+        get('device-alert-policy'),device?get('device-controls?device='+encodeURIComponent(device)).catch(error=>({unavailable:true,error:error.message})):null
       ]);
       if (!current(at)||tab!==state.tab||device!==state.device?.id) return;
       if(tab==='profiles') state.profiles=result;
       else if(tab==='firmware') state.firmware=result;
       else if(tab==='history') state.history=result;
-      else {state.diagnostics=result[0];state.policy=result[1];if(result[0]?.device)state.device={...state.device,...result[0].device};}
+      else {state.diagnostics=result[0];state.policy=result[1];state.controls=result[2];if(result[0]?.device)state.device={...state.device,...result[0].device};}
     }
     async function operate(work) {
       if (busy||!valid()) return;
@@ -318,6 +341,11 @@
           const offset=action.endsWith('prev')?Math.max(0,state.deviceOffset-25):action.endsWith('next')?state.deviceOffset+25:0;
           await searchDevices(offset);return;
         }
+        if(action==='control-new'||action==='lan-enable'){
+          const c=state.controls;if(!state.device||!c||!c.permissions?.[action==='lan-enable'?'lan':'diagnostics'])return;
+          state.draft={operation:action==='lan-enable'?'lan':value,port_path:action==='lan-enable'?value:undefined,request_id:uuid()};state.view='control-edit';return;
+        }
+        if(action==='control-submit'){await mutate('device-control',state.review.body,afterJob);return;}
         if(action==='profile-new'||action==='profile-edit') {
           if(!canProfiles())return;await configuration();const p=state.profiles.profiles.find(p=>p.id===value);
           state.draft=p?structuredClone(p):{name:'',enabled:true,parameters:[]};state.view='profile-edit';return;
@@ -350,7 +378,9 @@
       capture();const kind=form.dataset.dopForm;
       const reason=name=>form.querySelector('[name="'+name+'"]').value;
       await operate(async()=>{
-        if(kind==='profile'){
+        if(kind==='control'){
+          const d=state.draft,body={request_id:d.request_id,device_id:state.device.id,expected_revision:state.device.revision,operation:d.operation,reason:reason('control_reason'),...(d.operation==='lan'?{port_path:d.port_path,enabled:true}:{host:formValue('control_host'),timeout_ms:Number(formValue('control_timeout')),[d.operation==='ping'?'repetitions':'max_hops']:Number(formValue('control_count'))})};state.review={kind:'control',body};state.view='control-review';
+        }else if(kind==='profile'){
           if(!canProfiles())return;const d=state.draft;
           if(!d.parameters.length)throw Error('Select at least one advertised parameter');
           const body={request_id:uuid(),...(d.id?{id:d.id}:{}),expected_revision:d.revision||0,name:d.name,device_id:state.device.id,expected_device_revision:state.device.revision,enabled:d.enabled,parameters:d.parameters};

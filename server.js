@@ -2174,6 +2174,15 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       });
       if(pathname.startsWith('/internal/isp-firmware/')&&await require('./tools/isp-firmware').handleDownload({db,dataDir:DATA_DIR},req,res,pathname))return;
       if(pathname.startsWith('/api/customer/')&&await customerPortalApi(req,res,method,pathname,url))return;
+      if (method === 'POST' && pathname.startsWith('/api/webhooks/isp-payments/')) {
+        const match = /^\/api\/webhooks\/isp-payments\/([a-f0-9-]{36})\/([1-9][0-9]{0,8})$/.exec(pathname);
+        if (!match) return json(res,404,{error:'Merchant callback not found'});
+        const raw = await readRawBody(req,256 * 1024);
+        try {
+          const result = await require('./tools/isp-branch-payments').webhook({db,store:require('./tools/subscribers').secretStore(DATA_DIR)},req,raw,match[1],Number(match[2]));
+          return json(res,200,{received:true,state:result.state||'ignored'});
+        } catch(error) { return json(res,error.status||503,{error:error.status&&error.status<500?error.message:'Payment verification will be retried'}); }
+      }
       if (method === 'POST' && pathname === '/api/webhooks/paymongo') {
         const config = await paymentConfig();
         const raw = await readRawBody(req, 256 * 1024);

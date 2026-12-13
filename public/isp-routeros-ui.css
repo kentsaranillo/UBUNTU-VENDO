@@ -1,0 +1,39 @@
+.ros-dialog{box-sizing:border-box;width:calc(100% - 1rem);max-width:66rem;max-height:calc(100dvh - 1rem);padding:0;border:1px solid #cbdcdd;border-radius:1rem;background:#fff;color:#16343c;font:inherit;overflow:auto}
+.ros-dialog::backdrop{background:rgb(9 27 36 / .45)}
+.ros-dialog *{box-sizing:border-box;min-width:0}
+.ros-header,.ros-section,.ros-footer,.ros-actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.ros-header{justify-content:space-between;padding:1rem;border-bottom:1px solid #dce7e8}
+.ros-header small{font-size:.65rem;letter-spacing:.14em;font-weight:800;color:#53717a}
+.ros-header h2{margin:.2rem 0 0;font-size:1.2rem}
+.ros-body{padding:1rem}
+.ros-body h3{font-size:1rem;margin:0 0 .3rem}
+.ros-section{justify-content:space-between;margin:1rem 0 .6rem}
+.ros-section p,.ros-note{font-size:.8rem;line-height:1.55;color:#4a6671;margin:.3rem 0 .8rem}
+.ros-button{min-height:2.75rem;padding:.55rem .8rem;border:1px solid #bdcfd2;border-radius:.55rem;background:#fff;color:#244b56;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
+.ros-button:hover{background:#edf6f5}
+.ros-primary{background:#116b64;color:#fff;border-color:#116b64}
+.ros-primary:hover{background:#0d5853}
+.ros-button:disabled{opacity:.5;cursor:not-allowed}
+.ros-dialog :focus-visible{outline:3px solid #36a99e;outline-offset:2px}
+.ros-footer{justify-content:flex-end;margin-top:1rem;padding-top:.75rem;border-top:1px solid #e2ebec}
+.ros-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:.8rem}
+.ros-dialog label{display:flex;flex-direction:column;gap:.35rem;font-size:.8rem;font-weight:700;color:#34545e;margin-bottom:.65rem}
+.ros-dialog input,.ros-dialog select,.ros-dialog textarea{width:100%;min-height:2.75rem;padding:.65rem;border:1px solid #bccfd3;border-radius:.45rem;background:#fff;color:#16343c;font:inherit;font-weight:400;font-size:1rem}
+.ros-dialog textarea{resize:vertical;min-height:5rem}
+.ros-advanced{margin:.8rem 0;padding:.8rem;border:1px solid #dce7e8;border-radius:.55rem}
+.ros-advanced summary{cursor:pointer;font-size:.8rem;font-weight:700;min-height:2rem}
+.ros-error{color:#a52938;font-size:.8rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.ros-issues{padding:.8rem 1.5rem;background:#fff7e5;color:#7c581e;font-size:.8rem;border-radius:.5rem}
+.ros-badge{display:inline-block;padding:.18rem .45rem;border-radius:.35rem;font-size:.7rem;font-weight:800;background:#edf1f3;color:#435e69}
+.ros-badge.good{background:#e0f3eb;color:#14654e}
+.ros-badge.warn{background:#fff0d8;color:#81570c}
+.ros-table{max-width:100%;border:1px solid #dce7e8;border-radius:.6rem;overflow:hidden;font-size:.8rem}
+.ros-table table,.ros-table tbody,.ros-table tr,.ros-table td{display:block;width:100%;border-collapse:collapse}
+.ros-table thead{display:none}
+.ros-table tr{padding:.6rem .75rem;border-bottom:1px solid #e2ebec}
+.ros-table tr:last-child{border:0}
+.ros-table td{padding:.3rem 0;overflow-wrap:anywhere}
+.ros-table td::before{content:attr(data-label);display:block;font-size:.65rem;font-weight:800;color:#68818a;margin-bottom:.2rem}
+.ros-table td[colspan]::before{display:none}
+.ros-table small{display:block;color:#657d87;font-size:.7rem;margin-top:.3rem}
+@media(min-width:48rem){.ros-body{padding:1.25rem}.ros-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ros-dialog input,.ros-dialog select,.ros-dialog textarea{font-size:.85rem}.ros-table table{display:table}.ros-table thead{display:table-header-group}.ros-table tbody{display:table-row-group}.ros-table tr{display:table-row;padding:0}.ros-table td,.ros-table th{display:table-cell;width:auto;text-align:left;vertical-align:top;padding:.65rem .75rem;border-bottom:1px solid #e2ebec}.ros-table th{font-size:.7rem;background:#f3f7f7;color:#54717b}.ros-table td::before{display:none}.ros-table tr:last-child td{border:0}}
