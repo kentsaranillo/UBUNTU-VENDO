@@ -53,8 +53,13 @@ NODE
 
 test -x /usr/sbin/freeradius
 test -x /usr/bin/radclient
-/usr/bin/pg_dump --version
-/usr/bin/pg_restore --version
+# pg_wrapper without PGHOST may report the runner's preinstalled local cluster
+# version. Verify the exact remote test connection context used for real backup.
+client_env=(env -u PGSERVICE -u PGSERVICEFILE -u PGHOSTADDR -u PGOPTIONS -u PGPASSFILE -u PGPASSWORD -u PGCLUSTER PGHOST=127.0.0.1 PGPORT=55432 PGUSER=vendo_erp_ci PGDATABASE=vendo_erp_ci)
+dump_version=$("${client_env[@]}" /usr/bin/pg_dump --version)
+restore_version=$("${client_env[@]}" /usr/bin/pg_restore --version)
+printf '%s\n' "$dump_version" "$restore_version"
+[[ $dump_version =~ ^pg_dump\ \(PostgreSQL\)\ 18\. && $restore_version =~ ^pg_restore\ \(PostgreSQL\)\ 18\. ]] || { printf '%s\n' 'Effective remote backup clients must be PostgreSQL 18.' >&2; exit 1; }
 npm run check
 # This checked-in runner executes files sequentially and fails at the first error.
 node tools/run-postgres-tests.js
