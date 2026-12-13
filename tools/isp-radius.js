@@ -10,6 +10,7 @@ function key(dir){const file=path.join(dir,'radius-api.key');try{return fs.readF
 function internal(req,secret){const address=req.socket?.remoteAddress,actual=String(req.headers['x-vendo-radius-key']||'');return ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(address)&&actual.length===secret.length&&timingSafeEqual(Buffer.from(actual),Buffer.from(secret));}
 async function initialize(db){await db.query(`
 CREATE TABLE IF NOT EXISTS isp_radius_config(id int PRIMARY KEY CHECK(id=1),enabled boolean NOT NULL DEFAULT false,listen_address text NOT NULL DEFAULT '127.0.0.1',auth_port int NOT NULL DEFAULT 1812,acct_port int NOT NULL DEFAULT 1813,updated_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE isp_radius_config ADD COLUMN IF NOT EXISTS revision bigint NOT NULL DEFAULT 1;
 INSERT INTO isp_radius_config(id) VALUES(1) ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS isp_radius_clients(id uuid PRIMARY KEY,branch_id uuid NOT NULL REFERENCES isp_branches(id),gateway_id uuid NOT NULL REFERENCES isp_gateways(id),name text NOT NULL,address text NOT NULL,secret_cipher text NOT NULL,enabled boolean NOT NULL DEFAULT true,created_at timestamptz NOT NULL DEFAULT now());
 CREATE UNIQUE INDEX IF NOT EXISTS isp_radius_client_gateway_address ON isp_radius_clients(gateway_id,address);
@@ -29,7 +30,7 @@ CREATE TABLE IF NOT EXISTS isp_radius_pending(id uuid PRIMARY KEY,password_ciphe
 CREATE INDEX IF NOT EXISTS isp_radius_pending_expiry ON isp_radius_pending(expires_at);
 CREATE INDEX IF NOT EXISTS isp_radius_cache_expiry ON isp_radius_cache(expires_at);
 CREATE TABLE IF NOT EXISTS isp_radius_runtime(id int PRIMARY KEY CHECK(id=1),state text NOT NULL,payload jsonb NOT NULL DEFAULT '{}',sampled_at timestamptz NOT NULL DEFAULT now());
-`);}
+`);await require('./isp-radius-settings').initialize(db);}
 function attr(body,name){const v=body?.[name],value=v&&typeof v==='object'?(Array.isArray(v.value)?v.value[0]:v.value):Array.isArray(v)?v[0]:v;return name==='Class'&&/^0x(?:[0-9a-f]{2}){1,253}$/i.test(value)?Buffer.from(value.slice(2),'hex').toString('utf8'):value;}
 function requestIdentity(b){const username=short(attr(b,'User-Name'),64),station=short(attr(b,'Calling-Station-Id')||attr(b,'Calling-Station-ID'),80),port=short(attr(b,'NAS-Port-Id')||attr(b,'NAS-Port'),40);if(!/^[A-Za-z0-9_.:@-]{1,64}$/.test(username)||!station)fail('RADIUS requires a username and Calling-Station-Id',403);return {username,station,device_key:station.toLowerCase()};}
 function until(p,now=Date.now()){return Date.parse(require('./isp-billing').entitlementUntil(p,new Date(now)))||0;}
@@ -106,16 +107,24 @@ async function bridge({db,store},action,clientId,body){
  fail('Unknown RADIUS operation',404);
 }
 async function handle({db,json,readBody,store},req,res,method,route,branch,user){
- if(route==='radius'&&method==='GET'){const config=await db.get('SELECT * FROM isp_radius_config WHERE id=1'),runtime=await db.get('SELECT * FROM isp_radius_runtime WHERE id=1');json(res,200,{config,runtime,clients:await db.all('SELECT id,name,gateway_id,address,enabled FROM isp_radius_clients WHERE branch_id=$1 ORDER BY name',[branch]),sessions:await db.all('SELECT r.* FROM isp_radius_sessions r JOIN isp_gateways g ON g.id=r.gateway_id WHERE g.branch_id=$1 ORDER BY last_seen_at DESC LIMIT 200',[branch]),quarantine:await db.all('SELECT q.* FROM isp_radius_quarantine q JOIN isp_gateways g ON g.id=q.gateway_id WHERE g.branch_id=$1 ORDER BY q.received_at DESC LIMIT 50',[branch]),leases:await db.all('SELECT r.*,p.username FROM isp_radius_leases r JOIN isp_gateways g ON g.id=r.gateway_id JOIN isp_service_policies p ON p.service_id=r.service_id WHERE g.branch_id=$1 AND r.expires_at>now()',[branch])});return true;}
- if(!['radius-config','radius-client','radius-revoke','radius-rotate','radius-install'].includes(route))return false;
+ if(await require('./isp-radius-settings').handle({db,json,readBody,store},req,res,method,route,branch,user))return true;
+ if(route==='radius'&&method==='GET'){const config=await db.get('SELECT * FROM isp_radius_config WHERE id=1'),runtime=await db.get('SELECT * FROM isp_radius_runtime WHERE id=1');json(res,200,{config,runtime,clients:await db.all('SELECT id,name,gateway_id,address,enabled,revision FROM isp_radius_clients WHERE branch_id=$1 ORDER BY name',[branch]),sessions:await db.all('SELECT r.* FROM isp_radius_sessions r JOIN isp_gateways g ON g.id=r.gateway_id WHERE g.branch_id=$1 ORDER BY last_seen_at DESC LIMIT 200',[branch]),quarantine:await db.all('SELECT q.* FROM isp_radius_quarantine q JOIN isp_gateways g ON g.id=q.gateway_id WHERE g.branch_id=$1 ORDER BY q.received_at DESC LIMIT 50',[branch]),leases:await db.all('SELECT r.*,p.username FROM isp_radius_leases r JOIN isp_gateways g ON g.id=r.gateway_id JOIN isp_service_policies p ON p.service_id=r.service_id WHERE g.branch_id=$1 AND r.expires_at>now()',[branch])});return true;}
+ if(!['radius-config','radius-install'].includes(route))return false;
  if(!['owner','admin'].includes(user.role))fail('Administrator access required',403);if(method!=='POST')fail('Use POST',405);const b=await readBody(req);
  if(route==='radius-install'){await db.query("INSERT INTO settings(key,value,updated_at) VALUES('isp_radius_install_requested',$1,now()) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=now()",[randomUUID()]);json(res,202,{ok:true,message:'RADIUS installation queued'});return true;}
- if(route==='radius-config'){if(typeof b.enabled!=='boolean'||!privateIP(b.listen_address)||!Number.isInteger(b.auth_port)||!Number.isInteger(b.acct_port)||[b.auth_port,b.acct_port].some(p=>p<1024||p>65535)||b.auth_port===b.acct_port)fail('Use a private listener IP and distinct ports 1024–65535');if(b.enabled&&!Object.values(os.networkInterfaces()).flat().some(a=>a?.address===b.listen_address))fail('Listener IP is not assigned to this server');await db.query('UPDATE isp_radius_config SET enabled=$1,listen_address=$2,auth_port=$3,acct_port=$4,updated_at=now() WHERE id=1',[b.enabled,b.listen_address,b.auth_port,b.acct_port]);const own=await db.get('SELECT * FROM isp_gateways WHERE local_node');await ensureBuiltin(db,own,store);json(res,200,{ok:true,state:'saved'});return true;}
- if(route==='radius-revoke'){const r=await db.get('UPDATE isp_radius_clients SET enabled=false WHERE id=$1 AND branch_id=$2 RETURNING id',[id(b.id),branch]);if(!r)fail('Client not found',404);json(res,200,{ok:true});return true;}
- const secret=randomBytes(32).toString('hex');let row;
- if(route==='radius-rotate')row=await db.get('UPDATE isp_radius_clients SET secret_cipher=$1,enabled=true WHERE id=$2 AND branch_id=$3 RETURNING id,name',[store.encrypt(secret),id(b.id),branch]);
- else {if(!privateIP(b.address))fail('NAS source must be a stable private or VPN IPv4 address');if(!await db.get('SELECT id FROM isp_gateways WHERE id=$1 AND branch_id=$2 AND NOT revoked',[id(b.gateway_id),branch]))fail('Gateway not found',404);row=await db.get('INSERT INTO isp_radius_clients(id,branch_id,gateway_id,name,address,secret_cipher) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,name',[randomUUID(),branch,id(b.gateway_id),short(b.name)||'NAS',b.address,store.encrypt(secret)]);}
- if(!row)fail('Client not found',404);json(res,201,{...row,secret});return true;
+ if(route==='radius-config'){
+  if(!b||typeof b!=='object'||Array.isArray(b)||typeof b.enabled!=='boolean'||!privateIP(b.listen_address)||!Number.isInteger(b.auth_port)||!Number.isInteger(b.acct_port)||[b.auth_port,b.acct_port].some(p=>p<1024||p>65535)||b.auth_port===b.acct_port)fail('Use a private listener IP and distinct ports 1024–65535');
+  if(!Number.isSafeInteger(b.expected_revision)||b.expected_revision<1)fail('Reload the current RADIUS settings before saving',409);
+  if(b.enabled&&!Object.values(os.networkInterfaces()).flat().some(a=>a?.address===b.listen_address))fail('Listener IP is not assigned to this server');
+  const config=await db.transaction(async()=>{
+   const row=await db.get('UPDATE isp_radius_config SET enabled=$1,listen_address=$2,auth_port=$3,acct_port=$4,revision=revision+1,updated_at=now() WHERE id=1 AND revision=$5::bigint RETURNING *',[b.enabled,b.listen_address,b.auth_port,b.acct_port,b.expected_revision]);
+   if(!row)fail('RADIUS settings changed. Reload before saving.',409);
+   const own=await db.get('SELECT * FROM isp_gateways WHERE local_node');await ensureBuiltin(db,own,store);
+   if(branch&&user.username)await db.query("INSERT INTO isp_audit(branch_id,actor,action,record_id) VALUES($1,$2,'radius.config_saved','1')",[branch,user.username]);
+   return row;
+  });json(res,200,{ok:true,state:'saved',config});return true;
+ }
+ return false;
 }
 function render(config,clients,secret,{dir,runDir='/run/vendo-radius',port=3080,system='/etc/freeradius/3.0'}={}){
  if(!/^[a-f0-9]{64}$/.test(secret)||!/^\/[a-zA-Z0-9_/.\-]+$/.test(dir)||!privateIP(config.listen_address)||!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid RADIUS configuration');
