@@ -45,3 +45,50 @@
 #ispWorkspace .isp-tr-network{border:1px solid var(--isp-line);border-radius:7px;padding:12px;margin:12px 0;background:#152536}#ispWorkspace .isp-tr-network h4{margin:0;font-size:13px}#ispWorkspace .isp-tr-network .isp-section-head{margin:0 0 10px}#ispWorkspace .isp-tr-network-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;font-variant-numeric:tabular-nums}#ispWorkspace .isp-tr-network-grid div{min-width:0}#ispWorkspace .isp-tr-network-grid dt{font-size:10px;color:var(--isp-muted);margin-bottom:3px}#ispWorkspace .isp-tr-network-grid dd{margin:0;font-size:12px;overflow-wrap:anywhere}#ispWorkspace .isp-tr-network .isp-note{font-size:11px;margin:10px 0 0}#ispWorkspace .isp-tr-network-leases{margin-top:8px;font-size:12px}#ispWorkspace .isp-tr-network-leases>summary{cursor:pointer;min-height:36px;padding:9px 0}@media(max-width:520px){#ispWorkspace .isp-tr-network-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 #ispWorkspace .isp-tr-network .isp-section-head{flex-wrap:wrap;gap:1rem}#ispWorkspace .isp-tr-pending p{margin:.5rem 0}#ispDialog .isp-tr-preview{grid-column:1/-1;min-width:0;overflow-wrap:anywhere}#ispDialog .isp-tr-preview:empty{display:none}#ispDialog .isp-tr-preview .table-wrap{max-width:100%;overflow:auto}
+/* Task-led technical workspaces. Shared shell supplies the visual tokens. */
+#ispWorkspace .isp-task-heading { align-items: flex-start; gap: 1rem; }
+#ispWorkspace .isp-task-heading > div:first-child { min-width: 0; }
+#ispWorkspace .isp-task-heading .isp-primary-actions { align-items: center; gap: .5rem; }
+#ispWorkspace .isp-context-help .isp-help-body { padding-top: .875rem; }
+#ispWorkspace .isp-context-help .isp-help-body p { margin: 0; line-height: 1.65; overflow-wrap: anywhere; }
+#ispToolsHost #ispWorkspace .isp-task-heading { margin: 1.5rem 0 1rem; align-items: flex-start; }
+#ispToolsHost #ispWorkspace .isp-task-heading:first-child { margin-top: 0; }
+#ispToolsHost #ispWorkspace .isp-task-heading h3 { font-size: 1.0625rem; line-height: 1.4; font-weight: 650; letter-spacing: -.01em; }
+#ispToolsHost #ispWorkspace .isp-task-heading p { max-width: 64ch; font-size: .875rem; line-height: 1.6; margin-top: .375rem; }
+#ispToolsHost #ispWorkspace .isp-primary-actions > button:first-child:not(:disabled) { background: var(--teal); color: #fff; border-color: var(--teal); }
+#ispToolsHost #ispWorkspace .isp-primary-actions > button:first-child:not(:disabled):hover { background: var(--teal-dark); border-color: var(--teal-dark); }
+#ispToolsHost #ispWorkspace .isp-primary-actions > button:disabled { background: var(--paper); color: var(--muted); border-color: var(--line); }
+#ispToolsHost #ispWorkspace .isp-context-help { margin: 1rem 0; background: var(--surface); border-color: var(--line); }
+#ispToolsHost #ispWorkspace .isp-context-help > summary { font-size: .8125rem; color: var(--ink); line-height: 1.5; min-height: 44px; display: list-item; }
+#ispToolsHost #ispWorkspace .isp-context-help .isp-help-body { color: var(--muted); font-size: .875rem; }
+#ispToolsHost #ispWorkspace .isp-table { font-size: .8125rem; line-height: 1.55; }
+#ispToolsHost #ispWorkspace .isp-table th { font-size: .75rem; line-height: 1.5; letter-spacing: .01em; }
+#ispToolsHost #ispWorkspace .isp-table small { font-size: .75rem; line-height: 1.6; }
+#ispToolsHost #ispWorkspace .isp-table td { padding-block: .75rem; }
+#ispToolsHost #ispWorkspace .isp-work-toolbar { gap: .75rem; align-items: end; }
+#ispToolsHost #ispWorkspace .isp-work-toolbar > label { display: grid; gap: .375rem; font-size: .75rem; }
+#ispToolsHost #ispWorkspace .isp-work-toolbar > span { font-size: .8125rem; line-height: 1.6; }
+#ispToolsHost #ispDialog .isp-dialog-head h2 { line-height: 1.35; }
+#ispToolsHost #ispDialog :is(input, select, textarea) { font-size: .875rem; }
+@media (max-width: 600px) {
+  #ispToolsHost #ispWorkspace .isp-task-heading { gap: .875rem; }
+  #ispToolsHost #ispWorkspace .isp-primary-actions { width: 100%; display: flex; flex-wrap: wrap; align-items: stretch; }
+  #ispToolsHost #ispWorkspace .isp-primary-actions > button { flex: 1 1 auto; min-height: 44px; }
+  #ispToolsHost #ispWorkspace .isp-work-toolbar > label { flex: 1 1 7rem; min-width: 0; }
+  #ispToolsHost #ispWorkspace .isp-work-toolbar > span { flex-basis: 100%; }
+}
+@media (min-width: 768px) {
+  #ispToolsHost #ispWorkspace .isp-task-heading { flex-direction: row; }
+  #ispToolsHost #ispWorkspace .isp-primary-actions { flex-shrink: 0; max-width: 60%; }
+}
+#ispToolsHost #ispWorkspace .isp-badge { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+/* Keep observed management health in view; technical configuration is secondary. */
+#ispWorkspace .isp-tr-network-status { grid-template-columns: repeat(3,minmax(0,1fr)); margin-bottom: .625rem; }
+#ispWorkspace .isp-tr-network-observed { color: var(--isp-muted); font-size: .75rem; line-height: 1.6; margin: .625rem 0; overflow-wrap: anywhere; }
+#ispWorkspace .isp-tr-network-details { margin-bottom: 0; }
+#ispWorkspace .isp-tr-network-detail-body { padding-top: .875rem; }
+#ispToolsHost #ispWorkspace .isp-tr-network .isp-tr-network-status { grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; }
+#ispToolsHost #ispWorkspace .isp-tr-network-status dt { font-size: .75rem; }
+#ispToolsHost #ispWorkspace .isp-tr-network-status dd { font-size: .8125rem; }
+#ispToolsHost #ispWorkspace .isp-tr-network-observed { font-size: .75rem; margin: .625rem 0; }
+#ispToolsHost #ispWorkspace .isp-tr-network-details > summary { font-size: .8125rem; min-height: 44px; }

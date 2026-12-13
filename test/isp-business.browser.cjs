@@ -134,9 +134,13 @@ async function setup(page){
 
 async function idle(page){await page.waitForFunction(()=>document.querySelector('.business-workspace')?.getAttribute('aria-busy')==='false');}
 
-async function click(page,key,idValue){await page.locator('[data-biz="'+key+'"]'+(idValue?'[data-id="'+idValue+'"]':'')).first().click();await idle(page);}
+async function reveal(locator){await locator.evaluate(node=>{const parents=[];for(let parent=node.parentElement;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parents.unshift(parent);for(const parent of parents)parent.open=true;});}
 
-async function fill(page,values){for(const [key,value]of Object.entries(values)){const n=page.locator('.business-dialog [name="'+key+'"]');if(await n.evaluate(el=>el.tagName==='SELECT'))await n.selectOption(String(value));else await n.fill(String(value));}}
+async function mainNavigate(page,key){const target=page.locator('#erpNav [data-view="'+key+'"]');if(!await target.isVisible())await page.locator('#workspaceMenuButton').click();await target.click();}
+
+async function click(page,key,idValue){const locator=page.locator('[data-biz="'+key+'"]'+(idValue?'[data-id="'+idValue+'"]':'')).first();await reveal(locator);await locator.click();await idle(page);}
+
+async function fill(page,values){for(const [key,value]of Object.entries(values)){const n=page.locator('.business-dialog [name="'+key+'"]');await reveal(n);if(await n.evaluate(el=>el.tagName==='SELECT'))await n.selectOption(String(value));else await n.fill(String(value));}}
 
 async function submit(page,{review=false,stay=false}={}){await page.locator('.business-dialog [type=submit]').click();if(review){await page.locator('.business-dialog [data-stage=review]:not([hidden])').waitFor();return;}if(stay)return;await page.locator('.business-dialog').waitFor({state:'detached'});await idle(page);}
 
@@ -189,7 +193,7 @@ async function layoutMatrix(browser){
     if(phase!=='before'&&width>=1366){
       for(let i=0;i<80;i++)f.db.orders.push({...f.db.orders[0],id:id(2000+i),reference:'PO-SCROLL-'+String(i).padStart(3,'0')});await click(page,'tab','purchasing');await click(page,'sub','orders');const region=page.getByRole('region',{name:'Purchase orders table',exact:true});await region.waitFor();await page.waitForFunction(()=>{const r=document.querySelector('.business-workspace [role=region]');return r&&r.scrollHeight>r.clientHeight&&r.clientHeight>0;});await region.focus();await page.keyboard.press('End');await page.waitForFunction(()=>document.querySelector('.business-workspace [role=region]')?.scrollTop>0);const scrolled=await region.evaluate(el=>({top:el.getBoundingClientRect().top,header:el.querySelector('th').getBoundingClientRect().top,scroll:el.scrollTop,height:el.clientHeight,visibleRows:[...el.querySelectorAll('tbody tr')].filter(row=>{const r=row.getBoundingClientRect(),b=el.getBoundingClientRect(),h=el.querySelector('th').getBoundingClientRect();return r.top>=h.bottom-1&&r.bottom<=b.bottom+1;}).length}));assert.ok(Math.abs(scrolled.top-scrolled.header)<=2,'Column headings must remain visible while keyboard-scrolling records');assert.ok(scrolled.visibleRows>=2,'The scroll region must display multiple complete records with its column headings');await overflow(page);f.db.orders.splice(1);
     }
-    await page.locator('#erpNav [data-view=customers]').click();await customerReady(page);await page.locator('.business-workspace').waitFor({state:'detached'});const customersAfter=await layoutMetrics(page);assert.deepEqual(customersAfter,customersBefore,'Leaving Business must restore the unchanged Customers layout');await overflow(page);assert.deepEqual(f.core.errors,[]);results.push({width,height,screens,customers:customersAfter});await context.close();
+    await mainNavigate(page,'customers');await customerReady(page);await page.locator('.business-workspace').waitFor({state:'detached'});const customersAfter=await layoutMetrics(page);assert.deepEqual(customersAfter,customersBefore,'Leaving Business must restore the unchanged Customers layout');await overflow(page);assert.deepEqual(f.core.errors,[]);results.push({width,height,screens,customers:customersAfter});await context.close();
 
   }
 
@@ -239,7 +243,9 @@ async function payrollJourney(page,f,width){
 
 }
 
-(async()=>{fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});try{if(process.env.QA_LAYOUT_ONLY==='1'){await layoutMatrix(browser);return;}for(const width of (process.env.QA_WIDTHS||'320,390,768,1366,1600,2560').split(',').map(Number)){
+module.exports={setup,id,idle,reveal,mainNavigate,click,fill,submit,reviewed,overflow};
+
+if(require.main===module)(async()=>{fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});try{if(process.env.QA_LAYOUT_ONLY==='1'){await layoutMatrix(browser);return;}for(const width of (process.env.QA_WIDTHS||'320,390,768,1366,1600,2560').split(',').map(Number)){
 
   const height=Number(process.env.QA_JOURNEY_HEIGHT||900),context=await browser.newContext({viewport:{width,height}}),page=await context.newPage(),f=await setup(page);await context.addInitScript(()=>localStorage.setItem('vendo_admin_token','qa'));
 
@@ -285,6 +291,6 @@ async function payrollJourney(page,f,width){
 
   f.db.tech=true;f.db.readonly=false;await page.locator('#refreshButton').click();await idle(page);assert.equal(await page.locator('.business-tabs [data-id=accounting]').count(),0);assert.equal(await page.locator('.business-tabs [data-id=purchasing]').count(),0);assert.equal(await page.locator('.business-tabs [aria-selected=true]').textContent(),'Expenses');assert.equal(await page.locator('[data-biz=expense-new]').isEnabled(),true);await click(page,'expense-new');assert.equal(await page.locator('[name=kind] option[value=company_paid]').count(),0);await click(page,'modal-close');
 
-  f.db.tech=false;f.db.readonly=false;f.db.defer=true;await page.goto('http://erp.test/isp#business/purchasing');await page.waitForFunction(()=>document.querySelector('.business-workspace')?.getAttribute('aria-busy')==='true');while(!f.db.release)await new Promise(r=>setTimeout(r,20));await page.locator('#erpNav [data-view=customers]').click();f.db.release();await page.locator('.business-workspace').waitFor({state:'detached'});assert.equal(await page.locator('.business-dialog').count(),0);assert.deepEqual(f.core.errors,[]);await context.close();console.log(JSON.stringify({width,height,purchasing:true,expenses:true,staff:true,accounting:true,uuidRetry:true,printing:true,readonly:true,scopedTabs:true,staleContext:true,overflow:false}));
+  f.db.tech=false;f.db.readonly=false;f.db.defer=true;await page.goto('http://erp.test/isp#business/purchasing');await page.waitForFunction(()=>document.querySelector('.business-workspace')?.getAttribute('aria-busy')==='true');while(!f.db.release)await new Promise(r=>setTimeout(r,20));await mainNavigate(page,'customers');f.db.release();await page.locator('.business-workspace').waitFor({state:'detached'});assert.equal(await page.locator('.business-dialog').count(),0);assert.deepEqual(f.core.errors,[]);await context.close();console.log(JSON.stringify({width,height,purchasing:true,expenses:true,staff:true,accounting:true,uuidRetry:true,printing:true,readonly:true,scopedTabs:true,staleContext:true,overflow:false}));
 
 }}finally{await browser.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

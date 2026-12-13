@@ -1,4 +1,7 @@
 /* Shared ERP workspace rules. Components inherit the existing Kingslink theme. */
+.isp-erp :is(.workforce-dialog,.branch-payment-dialog,.sales-tax-dialog,.rem-dialog,.ros-dialog,.dop-dialog,.onu-dialog){font-family:inherit;line-height:1.5;color:var(--ink,#162b36);border-radius:var(--radius,12px)}
+.isp-erp :is(.workforce-dialog,.branch-payment-dialog,.sales-tax-dialog,.rem-dialog,.ros-dialog,.dop-dialog,.onu-dialog) :is(button,input,select,textarea){font-family:inherit;min-height:44px}
+.isp-erp :is(.workforce-dialog,.branch-payment-dialog,.sales-tax-dialog,.rem-dialog,.ros-dialog,.dop-dialog,.onu-dialog) :focus-visible{outline:3px solid var(--teal,#087e77);outline-offset:3px}
 :is(.cf-dialog,.ws-dialog,.fiber-drums-dialog,.isp-setup-status){font-family:inherit;line-height:1.5;color:var(--ink,#162b36);background:var(--surface,#fff);border-color:var(--line,#dfe7e8);border-radius:var(--radius,12px)}
 :is(.cf-dialog,.ws-dialog,.fiber-drums-dialog,.isp-setup-status)::backdrop{background:#122a3566}
 :is(.cf-dialog,.ws-dialog,.fiber-drums-dialog,.isp-setup-status) :is(button,input,select,textarea){font-family:inherit;min-height:44px;border-color:var(--line,#dfe7e8);border-radius:7px}

@@ -1,5 +1,7 @@
 # Kingslink ISP ERP: operator experience and system design
 
+Current interface detail and local acceptance: [0.43.0 workspace refinement](ISP-UX-REFINEMENT.md). Company reports now sit under **Business → Accounting → Accounting tools**; the core service flow and backend boundaries below remain authoritative.
+
 ## Purpose and evidence boundary
 
 Kingslink operates one company with multiple branches, shared books and one ISP workspace at `/isp`. Branch is an operational and reporting dimension, not a separate tenant, database or login. The existing VendoOS staff session and PostgreSQL APIs remain authoritative. `/erp` is a compatibility address for the same application.
