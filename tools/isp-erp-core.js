@@ -12,6 +12,7 @@ const hash=v=>createHash('sha256').update(JSON.stringify(canonical(v))).digest('
 const ACCOUNTS=[
  ['cash_clearing','Receipts and payments clearing','asset'],['bank','Bank','asset'],['accounts_receivable','Customer receivables','asset'],['inventory_asset','Materials inventory','asset'],
  ['goods_received_not_invoiced','Goods received, awaiting supplier bill','liability'],['accounts_payable','Supplier payables','liability'],['employee_payable','Staff reimbursements payable','liability'],
+ ['payroll_payable','Employee net payroll payable','liability'],['payroll_deductions_payable','Payroll deductions payable','liability'],['payroll_expense','Gross payroll expense','expense'],
  ['equity_opening','Opening balances','equity'],['service_revenue','Internet service revenue','revenue'],['other_revenue','Other revenue','revenue'],['operating_expense','Operating expenses','expense'],['supplies_expense','Materials consumed','expense'],['staff_expense','Staff expenses','expense']
 ];
 

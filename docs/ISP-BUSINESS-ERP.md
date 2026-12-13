@@ -11,6 +11,7 @@ The ISP dashboard uses one staff login, branch access model and PostgreSQL datab
 | Use materials | Receive → issue to a work order → return unused stock or consume used stock | Quantity custody stays separate from cost recognition |
 | Reimburse staff | Expense draft → submit → review → approve → partial or full reimbursement | Immutable approval and payment evidence with the remaining payable |
 | Manage a team | Link an existing staff login → attendance → reviewed corrections → leave request and decision | No second authentication account or duplicate technician identity |
+| Pay staff | Pay-period terms → prepare and review → approve → record salary payment and deduction remittance → payslip | Gross salary expense, separate liabilities, immutable payslips and settled balances |
 | Check the books | Source documents → balanced journal → trial balance / income statement / balance sheet / cash reconciliation | Posted entries stay immutable; corrections append new evidence |
 
 ```mermaid
@@ -20,12 +21,17 @@ flowchart LR
   Supplier --> PurchaseOrder --> Receipt --> Inventory --> Installation
   Receipt --> SupplierBill --> SupplierPayment
   Staff --> Expense --> Approval --> Reimbursement
+  Staff --> Payroll --> SalaryPayment
+  Payroll --> DeductionRemittance
   Billing --> Ledger
   Collections --> Ledger
   Receipt --> Ledger
   SupplierBill --> Ledger
   SupplierPayment --> Ledger
   Reimbursement --> Ledger
+  Payroll --> Ledger
+  SalaryPayment --> Ledger
+  DeductionRemittance --> Ledger
   Ledger --> Reports
   BankStatement --> Reconciliation
   Ledger --> Reconciliation
@@ -51,7 +57,7 @@ Trial balance and balance sheet are as of the selected end date. Income statemen
 
 Business mutations belong on the central controller. Branch gateways retain their existing local subscriber behavior. Owners and administrators manage purchasing and accounting. A linked technician sees their own staff, attendance, leave and expense records. Hiding a tab does not replace API authorization. All new writes use the existing identity and branch checks.
 
-Recorded payments are office bookkeeping confirmations, not bank transfers. Payroll and statutory tax calculations are unconfigured; attendance, leave and reimbursements do not imply payroll processing. Reports reflect entered operational records and opening valuations. Hardware provisioning, internet access and physical stock delivery still require their respective recorded evidence.
+Recorded payments are office bookkeeping confirmations, not bank transfers. Payroll adds reviewed pay terms, salary runs, deductions, payments and printable payslips under Staff; see [Payroll](ISP-PAYROLL.md). Statutory tax and contribution calculations require company-reviewed configured deductions. Reports reflect entered operational records and opening valuations. Hardware provisioning, internet access and physical stock delivery still require their respective recorded evidence.
 
 ## Code ownership and validation
 
@@ -59,6 +65,7 @@ Recorded payments are office bookkeeping confirmations, not bank transfers. Payr
 - `tools/isp-erp-finance.js`: combined ledger, reports, manual journals, closing and cash reconciliation.
 - `tools/isp-erp-purchasing.js` and `tools/isp-erp-stock.js`: supplier-to-payment workflow and inventory valuation.
 - `tools/isp-erp-staff.js` and `tools/isp-erp-expenses.js`: existing-login staff operations and expenses.
+- `tools/isp-erp-payroll.js`: reviewed pay terms, payroll snapshots, salary payments, deduction remittances and controlled voids.
 - `public/isp-business.js`: compact dashboard workspace with a scoped request lifecycle.
 
 Tests use isolated PostgreSQL schemas, fictional records and the actual HTTP application. No test pays a supplier, transfers money, changes a live subscriber or operates equipment.

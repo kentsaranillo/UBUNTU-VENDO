@@ -2,7 +2,7 @@
 
 Staff, attendance, leave, work assignments and expense claims use the existing ISP dashboard, selected branch, PostgreSQL database and login. A staff member may link one existing eligible owner, administrator or technician login per branch. The same login can represent staff in multiple assigned branches. Creating staff never creates another authentication account.
 
-Owners and administrators manage branch staff. Technicians read their own linked staff record, shifts, leave and claims; they cannot enumerate colleagues or their amounts. Payroll, statutory contributions and tax computation remain **unconfigured**. There are no automatic payroll calculations, bank transfers or messages.
+Owners and administrators manage branch staff. Technicians read their own linked staff record, shifts, leave and claims; they cannot enumerate colleagues or their amounts. [Payroll](ISP-PAYROLL.md) provides salary per pay period, reviewed deductions, accounting accruals, payments and printable payslips under Staff. Statutory contribution schedules and tax computation are not inferred. Payment recording does not transfer funds or send messages.
 
 All writes require a request UUID and the central server role. Retries with the same actor, action and exact payload return the recorded result. Reusing that UUID with changed details conflicts. Existing rows require their optimistic revision. A managed edge retains scoped reads and refuses writes. Existing CSRF checks apply to these admin ISP routes.
 

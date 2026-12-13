@@ -1,6 +1,6 @@
 'use strict';
 const {randomUUID}=require('node:crypto'),c=require('./isp-erp-core');
-const CONTROLLED=new Set(['accounts_receivable','accounts_payable','goods_received_not_invoiced','inventory_asset','employee_payable','service_revenue']);
+const CONTROLLED=new Set(['accounts_receivable','accounts_payable','goods_received_not_invoiced','inventory_asset','employee_payable','payroll_payable','payroll_deductions_payable','payroll_expense','service_revenue']);
 const CASH=new Set(['cash_clearing','bank']);
 const integer=(v,min,max)=>{const n=Number(v);if(!Number.isSafeInteger(n)||n<min||n>max)c.fail('Choose a valid page');return n;};
 function range(params){const to=c.date(params.get('to')||c.today()),from=c.date(params.get('from')||to.slice(0,7)+'-01');if(from>to)c.fail('Start date must precede end date');return {from,to};}
