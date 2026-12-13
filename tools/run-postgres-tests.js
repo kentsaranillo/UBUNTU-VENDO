@@ -5,6 +5,11 @@ if(!process.env.TEST_DATABASE_URL){console.error('Set TEST_DATABASE_URL to a ded
 const env={...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL};
 delete env.TEST_API_ONLY;delete env.TEST_STATIC_ONLY;delete env.TEST_PG_RUNTIME;
 const node=env.NODE_BINARY||process.execPath;
+// Cover additive ERP schemas and operator workflows against native PostgreSQL.
+for(const file of ['isp-schema-lock.test.js','isp-ftth-map.test.js','isp-setup-status.test.js','isp-fiber-drums.test.js','isp-company-finance.test.js','isp-work-schedule.test.js','isp-olt-telemetry.test.js','isp-notification-delivery.test.js']){
+  const result=spawnSync(node,[path.join(__dirname,'../test',file)],{env,stdio:'inherit'});
+  if(result.error||result.status!==0){console.error('PostgreSQL tests failed:',file);process.exit(result.status||1);}
+}
 // Rehearse the operator journey against the actual HTTP application first.
 for (const file of ['isp-company-settings.test.js','isp-radius-settings.test.js','isp-billing-reminders.test.js','isp-branch-payments.test.js','isp-routeros.test.js','isp-cpe-controls.test.js','isp-sales-tax.test.js','isp-workforce.test.js','isp-erp-payroll.test.js','isp-payroll-flow.test.js','isp-erp-finance.test.js','isp-erp-purchasing.test.js','isp-erp-staff.test.js','isp-erp-expenses.test.js','isp-business-flow.test.js','isp-device-config.test.js','isp-device-diagnostics.test.js','isp-firmware.test.js','isp-firmware-delivery.test.cjs','isp-onu-flow.test.js','tr069-dynamic.test.js','vlan-recovery.test.js','subscriber-pool.test.js','isp-subscriber-network.test.js','erp-auth.test.js','erp-flow.test.js','tr069-network.test.js','tr069-network-api.test.js','isp-acs-ingress.test.cjs','isp-devices-http.test.js','isp-tr069.test.js','isp-olt.test.js','isp-policy-rollout.test.js','isp-billing-enrollment.test.js','isp-billing-automation.test.js','isp-billing-access.test.js','isp-billing-terms.test.js','isp-billing-modes.test.js','isp-signup-http.test.js','isp-client-workflow.test.js','isp-guided-http.test.js']) {
   const result=spawnSync(node,[path.join(__dirname,'../test',file)],{env,stdio:'inherit'});

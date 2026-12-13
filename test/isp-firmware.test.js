@@ -25,13 +25,13 @@ test('private delivery readiness requires protected fresh root status and byte r
  assert.deepEqual(firmware.range('bytes=2-5',10),{start:2,end:5,status:206});assert.deepEqual(firmware.range('bytes=-3',10),{start:7,end:9,status:206});assert.deepEqual(firmware.range('bytes=0-999',10),{start:0,end:9,status:206});
  for(const value of ['bytes=0-1,3-4','bytes=10-','bytes=4-3','bytes=-0','bytes=','items=1-3','bytes=999999999999999999999-'])assert.equal(firmware.range(value,10),null,value);
 });
-test('private content-addressed storage verifies opaque bytes and refuses altered files and symlinks',{skip:process.platform==='win32'},async t=>{
+test('private content-addressed storage verifies opaque bytes and refuses altered files and symlinks',{skip:process.platform==='win32'?'Requires POSIX owner/mode/symlink semantics; enforced by the Linux CI gate':false},async t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'firmware-file-'));let target;
  try{const root=firmware.repository(dir);target=path.join(root,sha+'.bin');fs.writeFileSync(target,bytes,{mode:0o400});assert.equal((await firmware.artifact(metadata(),dir)).stat.size,bytes.length);await assert.rejects(firmware.artifact({...metadata(),sha256:'../bad'},dir),e=>e.status===409);fs.chmodSync(target,0o600);await assert.rejects(firmware.artifact(metadata(),dir),e=>e.status===409);fs.writeFileSync(target,Buffer.alloc(bytes.length,33));fs.chmodSync(target,0o400);await assert.rejects(firmware.artifact(metadata(),dir),e=>e.status===409);
   if(process.platform!=='win32'){fs.unlinkSync(target);fs.symlinkSync('/etc/passwd',target);await assert.rejects(firmware.artifact(metadata(),dir),e=>e.status===409);}
  }finally{if(target&&fs.existsSync(target)&&!fs.lstatSync(target).isSymbolicLink())fs.chmodSync(target,0o600);fs.rmSync(dir,{recursive:true,force:true});}
 });
-test('native PostgreSQL controlled firmware upload, canary evidence, authorization and private streaming',{skip:!process.env.TEST_DATABASE_URL},async t=>{
+test('native PostgreSQL controlled firmware upload, canary evidence, authorization and private streaming',{skip:!process.env.TEST_DATABASE_URL?'Set TEST_DATABASE_URL for isolated PostgreSQL tests':process.platform==='win32'?'Controlled private uploads/streaming require POSIX mode and ownership; enforced by the Linux CI gate':false},async t=>{
  process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;process.env.PG_SCHEMA='firmware_'+randomBytes(5).toString('hex');const {PostgresDatabase}=require('../postgres-db'),db=new PostgresDatabase(),dir=fs.mkdtempSync(path.join(os.tmpdir(),'isp-firmware-')),store=require('../tools/subscribers').secretStore(dir),options={dataDir:dir,deliveryFn:ready};let branch,other,pkg,devices=[],rollout,preview,input,server;
  const getPackage=()=>db.get('SELECT * FROM isp_firmware_packages WHERE id=$1',[pkg.id]);
  const current=()=>db.get('SELECT * FROM isp_firmware_rollouts WHERE id=$1',[rollout.id]);

@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFileSync}=require('node:child_process'),http=require('node:http'),https=require('node:https');
 const {createProxy,cleanHeaders}=require('../deploy/debian/genieacs-cwmp-proxy.cjs');
-const openssl=process.env.OPENSSL||'openssl';
+const openssl=process.env.OPENSSL||process.env.OPENSSL_BINARY||'openssl';
 function listen(server){return new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>resolve(server.address().port));});}
 function request(port,options={},body=''){return new Promise((resolve,reject)=>{const req=https.request({hostname:'127.0.0.1',port,path:'/',method:'POST',...options},res=>{const parts=[];res.on('data',p=>parts.push(p));res.on('end',()=>resolve({code:res.statusCode,headers:res.headers,body:Buffer.concat(parts).toString()}));});req.on('error',reject);req.end(body);});}
 test('hop-by-hop stripping preserves CWMP authentication and cookies',()=>{

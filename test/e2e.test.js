@@ -2,7 +2,7 @@ process.env.PG_SCHEMA='test_'+require('node:crypto').randomBytes(8).toString('he
 'use strict';
 
 const runner = require('node:test');
-function test(name,fn){return runner(name,{skip:(process.env.TEST_API_ONLY==='1'&&name!=='complete Debian-native vendo flow')||(process.env.TEST_STATIC_ONLY==='1'&&name==='complete Debian-native vendo flow')},fn)}
+function test(name,fn){return runner(name,{skip:(process.platform==='win32'&&name==='complete Debian-native vendo flow'?'Debian-native backup/restore requires /usr/bin/pg_dump and POSIX filesystem semantics; covered by Linux CI':false)||(process.env.TEST_API_ONLY==='1'&&name!=='complete Debian-native vendo flow')||(process.env.TEST_STATIC_ONLY==='1'&&name==='complete Debian-native vendo flow')},fn)}
 Object.assign(test,runner);
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

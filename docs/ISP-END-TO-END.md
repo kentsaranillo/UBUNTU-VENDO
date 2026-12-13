@@ -1,5 +1,7 @@
 # ISP service delivery: from customer to confirmed access
 
+This document records the earlier advanced/manual enrollment workflow. For the current unified dashboard, start with the [simple client and automatic billing guide](ISP-CLIENT-DIRECTORY.md) and [current ERP workflow and UX design](ISP-ERP-UX-AND-SYSTEM-DESIGN.md). The current Add client flow saves prepaid/postpaid billing terms and starts the agreement after completed installation; it does not require the separate manual enrollment sequence described below.
+
 Use the central dashboard as the record of customers, agreements, invoices and
 field work. A branch gateway enforces local subscriber access and reports its
 result. A saved form, completed checklist or posted payment is evidence of that

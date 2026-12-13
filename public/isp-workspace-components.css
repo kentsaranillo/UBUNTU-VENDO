@@ -1,0 +1,27 @@
+/* Shared ERP workspace rules. Components inherit the existing Kingslink theme. */
+:is(.cf-dialog,.ws-dialog,.fiber-drums-dialog,.isp-setup-status){font-family:inherit;line-height:1.5;color:var(--ink,#162b36);background:var(--surface,#fff);border-color:var(--line,#dfe7e8);border-radius:var(--radius,12px)}
+:is(.cf-dialog,.ws-dialog,.fiber-drums-dialog,.isp-setup-status)::backdrop{background:#122a3566}
+:is(.cf-dialog,.ws-dialog,.fiber-drums-dialog,.isp-setup-status) :is(button,input,select,textarea){font-family:inherit;min-height:44px;border-color:var(--line,#dfe7e8);border-radius:7px}
+:is(.cf-dialog,.ws-dialog,.fiber-drums-dialog,.isp-setup-status) :focus-visible{outline:3px solid var(--teal,#087e77);outline-offset:3px}
+:is(.cf-dialog,.ws-dialog,.fiber-drums-dialog,.isp-setup-status) :is(small,.cf-help,.ws-help){color:var(--muted,#667982)}
+:is(.cf-table,.ws-table,.fd-table){border-color:var(--line,#dfe7e8)}
+:is(.cf-table,.ws-table,.fd-table) th{background:var(--paper,#f3f6f6);color:var(--ink,#162b36);font-weight:650}
+:is(.cf-table,.ws-table,.fd-table) :is(th,td){border-bottom-color:var(--line,#dfe7e8)}
+.cf-dialog .cf-ok{color:var(--teal-dark,#08655f)}
+.cf-dialog .cf-filters,.ws-dialog .ws-range,.ws-dialog fieldset{grid-template-columns:minmax(0,1fr)}
+.isp-setup-status{width:min(72rem,calc(100vw - 1rem));max-height:calc(100dvh - 1rem)}
+.isp-setup-status>header,.isp-setup-status>section{padding:1rem}
+.isp-setup-status .setup-cards{grid-template-columns:minmax(0,1fr)}
+.isp-setup-status .setup-toolbar{align-items:stretch;flex-direction:column}
+.isp-setup-status .setup-toolbar>div{justify-content:flex-end;flex-wrap:wrap}
+.isp-setup-status article>div{flex-wrap:wrap}
+.isp-setup-status .setup-cards article p{font-size:.875rem}
+.isp-setup-status .setup-state{font-size:.75rem}
+.isp-setup-status article a{min-height:44px;display:inline-flex;align-items:center;color:var(--teal,#087e77)}
+.isp-setup-status details{margin-top:1rem;border-top:1px solid var(--line,#dfe7e8);padding-top:.5rem}
+.isp-setup-status details>summary{min-height:44px;display:list-item;list-style-position:inside;line-height:44px;cursor:pointer;font-weight:650}
+.isp-setup-status details .setup-cards{margin-top:.5rem}
+@media(min-width:40rem){.cf-dialog .cf-filters,.ws-dialog .ws-range,.ws-dialog fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:48rem){.isp-setup-status{width:min(72rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem)}.isp-setup-status>header,.isp-setup-status>section{padding:1.2rem 1.4rem}.isp-setup-status .setup-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.isp-setup-status .setup-toolbar{flex-direction:row;align-items:center}.cf-dialog .cf-filters,.ws-dialog .ws-range{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:70rem){.isp-setup-status .setup-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media print{.isp-setup-status .setup-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.isp-setup-status{width:100%;max-height:none}}

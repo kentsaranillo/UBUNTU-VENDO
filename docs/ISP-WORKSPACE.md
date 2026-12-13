@@ -1,5 +1,7 @@
 # ISP workspace navigation (v0.17)
 
+This is the v0.17 navigation snapshot. The current unified ISP dashboard uses the [current ERP navigation and task flows](ISP-ERP-UX-AND-SYSTEM-DESIGN.md#navigation-follows-the-days-work), including Business, Reports and Settings.
+
 Open Admin, select the ISP workspace, and choose a branch in the header. The sidebar is shared with Vendo: switch workspaces to change its contents.
 
 | Main task | Sections |

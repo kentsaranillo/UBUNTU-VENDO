@@ -1,0 +1,102 @@
+name: ISP ERP Linux verification
+
+on:
+  push:
+    branches: [main, 'codex/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: isp-erp-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-linux:
+    name: PostgreSQL 18 and Linux application contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: vendo_erp_ci
+          POSTGRES_DB: vendo_erp_ci
+          # Disposable job database only; published solely on runner loopback.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:55432:5432
+        options: >-
+          --health-cmd "pg_isready -U vendo_erp_ci -d vendo_erp_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://vendo_erp_ci@127.0.0.1:55432/vendo_erp_ci
+      RUN_RADIUS_REHEARSAL: '1'
+      DISABLE_SYSTEM_POWER: '1'
+    steps:
+      - name: Check out the tested revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install isolated protocol-test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends freeradius freeradius-rest freeradius-utils openssl python3 curl ca-certificates gpg
+          # Tests launch their own bounded loopback daemon, never the stock service.
+          sudo systemctl stop freeradius.service || true
+      - name: Install PostgreSQL 18 backup clients from the official signed repository
+        run: |
+          key="$RUNNER_TEMP/postgresql-repository.asc"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc --output "$key"
+          fingerprint=$(gpg --batch --with-colons --show-keys "$key" | awk -F: '$1 == "fpr" {print $10; exit}')
+          test "$fingerprint" = B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+          sudo install -d -m 755 /usr/share/postgresql-common/pgdg
+          sudo install -m 644 "$key" /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          printf '%s\n' \
+            'Types: deb' \
+            'URIs: https://apt.postgresql.org/pub/repos/apt' \
+            'Suites: noble-pgdg' \
+            'Architectures: amd64' \
+            'Components: main' \
+            'Signed-By: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc' \
+            | sudo tee /etc/apt/sources.list.d/vendo-ci-pgdg.sources >/dev/null
+          sudo apt-get update
+          # Client tools only: the server is the disposable job service container.
+          sudo apt-get install -y --no-install-recommends postgresql-client-18
+          /usr/bin/pg_dump --version
+          /usr/bin/pg_restore --version
+      - name: Install locked application dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run syntax and sequential native PostgreSQL suite
+        env:
+          CI_POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+        run: bash tools/ci-isp-postgres.sh
+
+  installer-fixture:
+    name: Root installer rehearsal (fixture only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the tested revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Run all five root installer fixture tests
+        # Tests redirect installation paths and mock apt/git/systemctl/IP commands.
+        # There is no real installation, network change or deployment step.
+        run: sudo env -u TEST_DATABASE_URL -u DATABASE_URL "$(command -v node)" --test test/installer.test.js

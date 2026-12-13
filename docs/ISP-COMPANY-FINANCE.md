@@ -1,0 +1,17 @@
+# Company financial reports
+
+Kingslink is one company. Branches remain accounting dimensions within the existing shared chart and PostgreSQL database. The owner can view a consolidated trial balance, income statement, balance sheet or globally paginated general ledger, with branch totals and current period-close dates.
+
+`GET /api/admin/isp/company-finance?branch=<current authorized UUID>` accepts the existing report names `trial_balance`, `profit_loss`, `balance_sheet`, `ledger`; valid `from`/`to` ISO dates; optional `branches` as up to 200 distinct comma-separated UUIDs; optional ledger `account`; and `offset`/`limit` (1–100). Omitted branch filters include every company branch. Unknown filters fail rather than selecting another branch. The central owner role is required; admins and edge gateways are denied. All writes are rejected.
+
+This adapter reads `isp_erp_ledger`, the same union of legacy billing journals and immutable ERP journal lines used by branch accounting. It neither copies journals nor posts consolidation entries. Taxed invoices remain on their existing ERP source; ordinary invoices remain on their existing legacy source. A repeatable-read, read-only transaction keeps account totals, branch breakdown and ledger pages consistent within each response. Totals outside exact JavaScript integer centavos fail explicitly. Separate requests/pages can reflect newly posted source records; they are not an exported frozen accounting snapshot.
+
+The response identifies company versus selected-branch scope, included and available branches, accounts, report basis, rows, totals, branch breakdown, pagination, and informational close status. Ledger rows include branch ID, code and name. Income statement covers the selected period; trial balance and balance sheet include cumulative entries through the end date. Accumulated earnings follow the existing branch report treatment. Company totals net the same account across branches, rather than summing separate debit/credit presentation columns incorrectly.
+
+The browser launcher is `window.VendoCompanyFinance.open({api,branch,user,valid,onAccessChanged,onClose})`, returning `{close,destroy}`. The parent must close it on logout/branch changes and should provide its existing scoped API/lifecycle validity function. API authorization is authoritative. No credentials or reports are stored in browser storage. Print is read-only; general-ledger printing deliberately includes only the visible page while totals cover all selected matching records.
+
+There is no company-wide period-close mutation or inter-company elimination: there is one company. Branch close dates are displayed without changing them. Existing source immutability and close fences continue to govern postings. The feature does not generate statutory filings or certify accounting policy.
+
+Verification: `test/isp-company-finance.test.js` uses an isolated PostgreSQL schema to compare company totals with existing branch reports, mix concurrent branch postings and taxed/untaxed invoice sources, check paging/account filters, deny admins/edges/writes, and prove reads leave source counts unchanged. Browser fixtures exercise four widths without provider or hardware calls.
+
+Design reference: [ERPNext accounting dimensions](https://docs.frappe.io/erpnext/accounting-dimensions) demonstrates analysing one chart by branch/business dimensions. This implementation adapts Kingslink's existing ledger; it does not add ERPNext or another database.

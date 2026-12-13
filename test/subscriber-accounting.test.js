@@ -1,5 +1,21 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),accounting=require('../tools/subscriber-accounting');
+
+test('managed notification restore verifies both immutable credentials and request secrets with the original key',async()=>{
+ const {verify}=require('../tools/subscriber-restore-check'),{secretStore}=require('../tools/subscribers');
+ const original=fs.mkdtempSync(path.join(os.tmpdir(),'notification-restore-')),foreign=fs.mkdtempSync(path.join(os.tmpdir(),'notification-foreign-'));
+ try{
+  const cipher=secretStore(original).encrypt(JSON.stringify({api_key:'fixture-only'}));
+  for(const [table,column] of [['isp_notification_versions','credentials_cipher'],['isp_notification_requests','secrets_cipher']]){
+   let corrupt=false;const queried=[];
+   const db={get:async sql=>({ready:sql.includes("'"+table+"'")}),all:async sql=>{queried.push(sql);return [{password_cipher:corrupt?'broken-fixture':cipher}];}};
+   assert.deepEqual(await verify(db,original),{checked:1});
+   assert.ok(queried.some(sql=>sql.includes(column+' AS password_cipher FROM '+table)));
+   await assert.rejects(verify(db,foreign),/No database was replaced/);
+   corrupt=true;await assert.rejects(verify(db,original),/No database was replaced/);
+  }
+ }finally{fs.rmSync(original,{recursive:true,force:true});fs.rmSync(foreign,{recursive:true,force:true});}
+});
 test('subscriber accounting rejects invalid or duplicate samples without querying',async()=>{for(const readings of [[{id:1,ip:'bad',counter:1}],[{id:1,ip:'100.64.10.10',counter:-1}],[{id:1,ip:'100.64.10.10',counter:1},{id:1,ip:'100.64.10.10',counter:2}]])await assert.rejects(accounting.record({},'epoch','bytes_in',readings),/Invalid/);});
 test('subscriber accounting is atomic, repeatable, and isolates address reuse and counter generations',{skip:!process.env.TEST_DATABASE_URL},async()=>{const {PostgresDatabase}=require('../postgres-db');process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;process.env.PG_SCHEMA='subscriber_usage_'+crypto.randomBytes(5).toString('hex');const db=new PostgresDatabase();try{await db.initialize();await db.query("CREATE TABLE subscriber_accounts(id bigint PRIMARY KEY,ip_address text,bytes_in bigint DEFAULT 0,bytes_out bigint DEFAULT 0);INSERT INTO subscriber_accounts(id,ip_address) VALUES(1,'100.64.10.10'),(2,'100.64.10.11')");await accounting.initialize(db);const sample=(counter,ip='100.64.10.10')=>[{id:1,ip,counter}],total=async()=>(await db.get('SELECT bytes_in FROM subscriber_accounts WHERE id=1')).bytes_in;await accounting.record(db,'boot1','bytes_in',sample(0));await accounting.record(db,'boot1','bytes_in',sample(100));assert.equal(await total(),100);await Promise.all([accounting.record(db,'boot1','bytes_in',sample(200)),accounting.record(db,'boot1','bytes_in',sample(200))]);assert.equal(await total(),200);
  await db.query("CREATE FUNCTION fail_cursor() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected checkpoint failure'; END $$; CREATE TRIGGER failed_checkpoint BEFORE INSERT OR UPDATE ON subscriber_accounting_cursors FOR EACH ROW EXECUTE FUNCTION fail_cursor()");await assert.rejects(accounting.record(db,'boot1','bytes_in',sample(300)),/injected/);assert.equal(await total(),200);assert.equal((await db.get('SELECT counter FROM subscriber_accounting_cursors WHERE account_id=1')).counter,200);await db.query('DROP TRIGGER failed_checkpoint ON subscriber_accounting_cursors');await accounting.record(db,'boot1','bytes_in',sample(300));assert.equal(await total(),300);

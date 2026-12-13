@@ -31,7 +31,7 @@ test('PostgreSQL monthly invoices, partial receipts and activation revisions are
  const {PostgresDatabase}=require('../postgres-db');process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;process.env.PG_SCHEMA='isp_bill_'+randomBytes(5).toString('hex');
  const db=new PostgresDatabase(),dir=fs.mkdtempSync(path.join(os.tmpdir(),'isp-billing-key-')),store=require('../tools/subscribers').secretStore(dir),isp=require('../tools/isp-platform');
  try{
-  await db.initialize();await isp.initialize(db);await billing.initialize(db);await billing.initialize(db);
+  await db.initialize();await require('./fixtures/isp-test-identity.cjs').initialize(db);await isp.initialize(db);await billing.initialize(db);await billing.initialize(db);
   const branch=(await db.get('SELECT id FROM isp_branches')).id,gateway=(await db.get('SELECT id FROM isp_gateways')).id,customer=randomUUID(),service=randomUUID(),other=randomUUID();
   await db.query('INSERT INTO isp_branches(id,name,code) VALUES($1,$2,$3)',[other,'Other','OTHER']);
   await db.query('INSERT INTO isp_customers(id,branch_id,name) VALUES($1,$2,$3)',[customer,branch,'Monthly subscriber']);

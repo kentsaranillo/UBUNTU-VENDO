@@ -2,6 +2,8 @@
 
 ## Central ISP workspace
 
+The current [ERP workflow and UX design](docs/ISP-ERP-UX-AND-SYSTEM-DESIGN.md) brings the Kingslink branches into one operating model: one login, shared customer/service context, one company ledger and branch-scoped permissions. Start with **ISP → Settings → Company setup checklist**. Core service steps appear first; additional tools expand when needed. Use **Business → Accounting → All branch reports**, **Operations → Work orders → Dispatcher**, and **Fiber drums** in Purchasing or Inventory for company reporting, technician bookings and measured cable custody. See [company reports](docs/ISP-COMPANY-FINANCE.md), [dispatch](docs/ISP-WORK-SCHEDULE.md) and [cable inventory](docs/ISP-FIBER-DRUMS.md). This current design supersedes the operating sequence in older, dated research snapshots.
+
 The central multi-branch workspace is available under **Admin → ISP platform** on the existing server. It includes branch access assignments, customer/service inventory, invoices and partial manual payments, a financial journal, gateway enrollment and cached telemetry, durable sale receipt synchronization, FTTH inventory/port assignments, pole survey printing and work orders. See [setup, billing rules and current limits](docs/ISP-OPERATIONS.md).
 
 HSGQ and VSOL use read-only standard SNMP monitoring with configurable model OIDs. Enrolled monthly services receive recurring prepaid invoices and payment-triggered activation with gateway acknowledgements. Private FreeRADIUS provides PAP/CHAP and bounded PPPoE subscription roaming; the built-in gateway has an explicit RADIUS mode. Optical OIDs need the actual model MIB, and OLT write provisioning and shared coin-wallet roaming remain separate stages. Existing local paid access continues independently. See the [architecture](docs/CENTRAL-ISP-PLATFORM.md) and [feature roadmap](docs/FEATURE-ROADMAP.md).
@@ -11,6 +13,8 @@ The [research-led customer workflow](docs/ISP-CUSTOMER-WORKFLOW.md) adds a plan 
 The [support and customer portal](docs/ISP-SUPPORT-AND-PORTAL.md) connects scoped tickets, SLA queues, correlated incidents and physical circuits. Customers can use [hosted invoice checkout](docs/ISP-INVOICE-CHECKOUT.md) when the gateway is configured. Provisioning readiness exposes missing hardware qualifications rather than guessing OLT write commands.
 
 The current workflow is **Add client → plan and billing policy → Done**. Complete installation to start the saved prepaid or postpaid monthly agreement automatically. Future invoices, overdue suspension and confirmed-payment reconnection follow that policy. The customer directory has separate connection and billing status, row actions and printable statements. See [the simple client guide](docs/ISP-CLIENT-DIRECTORY.md).
+
+Optional [managed reminder delivery](docs/ISP-MANAGED-NOTIFICATIONS.md) connects Android SMS Gateway and Resend through the existing Billing reminders screen. New routes start paused; branch overrides, consent, original message identity and delivery evidence stay explicit.
 
 ## TR-069 and OLT management
 
