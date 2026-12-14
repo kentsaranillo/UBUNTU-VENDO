@@ -43,3 +43,5 @@
 .ros-table td[colspan]::before{display:none}
 .ros-table small{display:block;color:#657d87;font-size:.7rem;margin-top:.3rem}
 @media(min-width:48rem){.ros-body{padding:1.25rem}.ros-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ros-dialog input,.ros-dialog select,.ros-dialog textarea{font-size:.85rem}.ros-table table{display:table}.ros-table thead{display:table-header-group}.ros-table tbody{display:table-row-group}.ros-table tr{display:table-row;padding:0}.ros-table td,.ros-table th{display:table-cell;width:auto;text-align:left;vertical-align:top;padding:.65rem .75rem;border-bottom:1px solid #e2ebec}.ros-table th{font-size:.7rem;background:#f3f7f7;color:#54717b}.ros-table td::before{display:none}.ros-table tr:last-child td{border:0}}
+
+.ros-restricted textarea{font-family:ui-monospace,Consolas,monospace;line-height:1.5;overflow-wrap:anywhere}

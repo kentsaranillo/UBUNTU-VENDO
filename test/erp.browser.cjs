@@ -66,6 +66,7 @@ function fixture(role='owner'){
    else if(p.endsWith('/inventory'))result={items:[],units:[],reservations:[],permissions:permissions()};
    else if(p.endsWith('/checkout-orders'))result={orders:[]};
    else if(p.endsWith('/portal-accounts'))result={accounts:[]};
+   else if(p.endsWith('/payment-access'))result={profile:{enabled:false,portal_ipv4:'',allowed_hosts:[],revision:0},portal_url:'',suggested_portal_ipv4:'172.20.0.1',listener_configured:true,permissions:{manage:state.role==='owner'}};
    else if(p.endsWith('/company-profile'))result={scope:'company',configured:true,profile:structuredClone(state.company),logo_options:[],permissions:{manage:state.role==='owner'}};
    else if(p.endsWith('/support-policy'))result={policy:{}};
    else throw Error('Unexpected ERP read: '+p);

@@ -105,6 +105,7 @@ async function initialize(db){
  await require('./isp-policy-rollout').initialize(db);
  await require('./isp-billing-enrollment').initialize(db);
  await require('./isp-billing-automation').initialize(db);
+ await require('./isp-payment-access').initialize(db);
  });
 }
 function validatePolicy(input,prior,service){
@@ -190,6 +191,7 @@ async function reconcileService(db,store,serviceId,options={}){
   const paidUntil=end?boundary(end):null,postpaidUntil=terms.billing_mode==='postpaid'?require('./isp-billing-terms').postpaidUntil(nextMonth(next,p.billing_day),terms,periods):null,base=postpaidUntil?new Date(postpaidUntil):paidUntil,expiry=base?new Date(base.getTime()+p.grace_days*DAY):null;
   if(history){const window=rollout.accessWindow(p,next,periods,terms);p.access_expires_at=window.cutoff;p.access_base_until=window.base;}
   const desired={enabled:Boolean(entitlementUntil({...p,paid_until:paidUntil,postpaid_until:postpaidUntil},now)),username:p.username,kind:p.access_kind,mac:p.mac,ip_address:p.ip_address,download_kbps:p.download_kbps,upload_kbps:p.upload_kbps,expires_at:p.access_expires_at||expiry?.toISOString()||null,paid_until:paidUntil?.toISOString()||null,roaming:p.roaming,offline_seconds:p.offline_seconds,label:p.service_name};
+  Object.assign(desired,await require('./isp-payment-access').accessFor(db,p,desired,accessState({...p,paid_until:paidUntil,postpaid_until:postpaidUntil},now),now));
   const fingerprint=createHash('sha256').update(JSON.stringify({desired,gateway_id:p.gateway_id,password_cipher:p.password_cipher})).digest('hex');
   let revision=p.revision,commandId=null;
   if(fingerprint!==p.desired_fingerprint){

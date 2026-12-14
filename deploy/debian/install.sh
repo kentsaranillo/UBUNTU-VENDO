@@ -37,6 +37,7 @@ DHCP_START=${DHCP_START:-10.88.0.20}
 DHCP_END=${DHCP_END:-10.88.0.250}
 DHCP_LEASE=${DHCP_LEASE:-12h}
 PORT=${PORT:-3080}
+[ "$PORT" != 3081 ] || { echo "Port 3081 is reserved for the customer-only payment portal. Choose another main PORT." >&2; exit 1; }
 PORTAL_URL=${PORTAL_URL:-http://$HOTSPOT_ADDRESS:$PORT/}
 
 case "$CUSTOMER_IF$WAN_IF" in *[!A-Za-z0-9_.:-]*) echo "Invalid network interface name" >&2; exit 1;; esac
@@ -114,6 +115,7 @@ if [ ! -f "$CONFIG_DIR/vendo.env" ]; then
   cat > "$CONFIG_DIR/vendo.env" <<EOF
 PORT=$PORT
 HOST=0.0.0.0
+CUSTOMER_PORTAL_PORT=3081
 DATA_DIR=$DATA_DIR_DEFAULT
 DATABASE_URL=postgresql:///vendoos?host=/var/run/postgresql
 POSTGRES_DB=vendoos
