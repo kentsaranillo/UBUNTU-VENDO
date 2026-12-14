@@ -20,7 +20,7 @@ async function read(db,branch,user,path){
  const url=new URL(path,'http://adapter.local'),p=url.pathname,q=url.searchParams;
  if(p==='/auth/me')return {user:{id:user.id||user.user_id,username:user.username,role:'support',vendoos_role:user.role}};
  if(p==='/access/me')return {is_admin:false,modules:['clients','plans','invoices'],perms:{clients:'read',plans:'read',invoices:'read'}};
- if(p==='/settings/company'){const b=await db.get('SELECT name,code,area FROM isp_branches WHERE id=$1',[branch]);return {name:'Kingslink',company_name:'Kingslink',address:b.area||b.name,receipt_footer:'Generated from VendoOS PostgreSQL',branch:b.name};}
+ if(p==='/settings/company'){const b=await db.get('SELECT name,code,area FROM isp_branches WHERE id=$1',[branch]),profile=await require('./isp-company-profile').current(db);return {name:profile.display_name,company_name:profile.display_name,address:profile.address,cp_name:profile.display_name,cp_address:profile.address,cp_phone:profile.phone,cp_email:profile.email,cp_website:profile.website,logo:profile.logo_url,profile,receipt_footer:'Generated from VendoOS PostgreSQL',branch:b.name};}
  if(p==='/clients')return clients(db,branch);
  if(p==='/plans')return (await db.all('SELECT id,name,monthly_centavos,download_kbps,upload_kbps,enabled FROM isp_plans WHERE branch_id=$1 ORDER BY name',[branch])).map(r=>({id:alias('plan',r.id),name:r.name,price:r.monthly_centavos/100,billing_cycle:'month',speed_down:r.download_kbps/1000,speed_up:r.upload_kbps/1000,description:'VendoOS saved service plan',speed:r.download_kbps/1000+' / '+r.upload_kbps/1000+' Mbps',enabled:r.enabled}));
  if(p==='/invoices')return invoices(db,branch,q);

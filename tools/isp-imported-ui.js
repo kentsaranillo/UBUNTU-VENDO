@@ -4,7 +4,7 @@ const ROOT=path.join(__dirname,'../integrations/mikrotik-billing/public');
 function headers(nonce){if(!/^[a-zA-Z0-9+/_-]{16,80}={0,2}$/.test(nonce))throw Error('Invalid billing page nonce');return {'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'nonce-"+nonce+"'; script-src-attr 'unsafe-inline'; connect-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'"};}
 function html(nonce){
  let s=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
- s=s.replace(/<head>/i,'<head><link rel="stylesheet" href="/assets/print-documents.css?v=1"><script src="/assets/print-documents.js?v=1"></script><script src="/assets/isp-billing-bridge.js?v=1"></script>');
+ s=s.replace(/<head>/i,'<head><link rel="stylesheet" href="/assets/print-documents.css?v=2"><script src="/assets/print-documents.js?v=3"></script><script src="/assets/isp-billing-bridge.js?v=2"></script>');
  s=s.replace(/(src|href)="\/(?!\/)/g,'$1="/isp-billing/assets/');
  // The inserted VendoOS files use the current shared public asset boundary.
  s=s.replaceAll('/isp-billing/assets/assets/','/assets/');

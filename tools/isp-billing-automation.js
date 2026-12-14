@@ -43,7 +43,7 @@ async function installationCompleted(db,store,order,input={}){
  const mac=input.subscriber_mac||draft?.mac||'';if(draft?.mac&&String(mac).toLowerCase()!==draft.mac)fail('Use the MAC saved for this subscriber account');
  if(plan.access_kind==='ipoe'&&!require('./customer-bypass').mac(String(mac).toLowerCase()))fail('Enter the customer router’s valid unicast MAC address to start IPoE billing.');
  const billing=require('./isp-billing'),actor='billing-automation',start=billing.localDate(new Date(order.updated_at));
- const policy=await billing.savePolicy(db,store,order.branch_id,{service_id:service.id,expected_config_revision:0,enabled:true,access_kind:plan.access_kind,username:plan.access_kind==='pppoe'?(draft?.username||'isp-'+service.id.replaceAll('-','')):'',password:plan.access_kind==='pppoe'?(draft?store.decrypt(draft.password_cipher):randomBytes(24).toString('base64url')):'',mac:plan.access_kind==='ipoe'?String(mac).toLowerCase():null,download_kbps:plan.download_kbps,upload_kbps:plan.upload_kbps,billing_start:start,...terms,roaming:false,offline_seconds:300},actor);
+ const policy=await billing.savePolicy(db,store,order.branch_id,{service_id:service.id,expected_config_revision:0,enabled:true,access_kind:plan.access_kind,username:plan.access_kind==='pppoe'?(draft?.username||'isp-'+service.id.replaceAll('-','')):'',password:plan.access_kind==='pppoe'?(draft?store.decrypt(draft.password_cipher):randomBytes(24).toString('base64url')):'',mac:plan.access_kind==='ipoe'?String(mac).toLowerCase():null,ip_address:draft?.ip_address||'',download_kbps:plan.download_kbps,upload_kbps:plan.upload_kbps,billing_start:start,...terms,roaming:false,offline_seconds:300},actor);
  const reconciliation=await billing.reconcileService(db,store,service.id,{actor});
  await db.query('INSERT INTO isp_audit(branch_id,actor,action,record_id) VALUES($1,$2,$3,$4)',[order.branch_id,actor,'billing.installation_enrolled',service.id]);
  return {state:'started',service_id:service.id,username:policy.username,access_kind:policy.access_kind,created_invoices:reconciliation.created_invoices,billing_start:start,billing_mode:terms.billing_mode};
@@ -54,10 +54,10 @@ async function access(db,store,branch,input,user){
  if(!input||Object.keys(input).some(k=>k!=='service_id'))fail('Choose a service');const id=uuid(input.service_id);
  return db.transaction(async()=>{
   await require('./isp-connection').writable(db);
-  const row=await db.get('SELECT p.access_kind,p.username,p.password_cipher,p.mac,s.name,false AS prepared FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id WHERE s.id=$1 AND s.branch_id=$2 UNION ALL SELECT d.access_kind,d.username,d.password_cipher,d.mac,s.name,true AS prepared FROM isp_service_access_drafts d JOIN isp_services s ON s.id=d.service_id WHERE s.id=$1 AND s.branch_id=$2 AND NOT EXISTS(SELECT 1 FROM isp_service_policies WHERE service_id=d.service_id) LIMIT 1',[id,branch]);
+  const row=await db.get('SELECT p.access_kind,p.username,p.password_cipher,p.mac,p.ip_address,s.name,false AS prepared FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id WHERE s.id=$1 AND s.branch_id=$2 UNION ALL SELECT d.access_kind,d.username,d.password_cipher,d.mac,d.ip_address,s.name,true AS prepared FROM isp_service_access_drafts d JOIN isp_services s ON s.id=d.service_id WHERE s.id=$1 AND s.branch_id=$2 AND NOT EXISTS(SELECT 1 FROM isp_service_policies WHERE service_id=d.service_id) LIMIT 1',[id,branch]);
   if(!row)fail('Billing access details are not available for this service',404);
   await db.query('INSERT INTO isp_audit(branch_id,actor,action,record_id) VALUES($1,$2,$3,$4)',[branch,user.username,'billing.credentials_viewed',id]);
-  return {service_id:id,name:row.name,access_kind:row.access_kind,username:row.username,password:row.access_kind==='pppoe'?store.decrypt(row.password_cipher):'',mac:row.mac,prepared:row.prepared};
+  return {service_id:id,name:row.name,access_kind:row.access_kind,username:row.username,password:row.access_kind==='pppoe'?store.decrypt(row.password_cipher):'',mac:row.mac,ip_address:row.ip_address||'',prepared:row.prepared};
  });
 }
 module.exports={initialize,status,configure,installationCompleted,access};

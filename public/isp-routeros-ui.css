@@ -22,6 +22,12 @@
 .ros-dialog textarea{resize:vertical;min-height:5rem}
 .ros-advanced{margin:.8rem 0;padding:.8rem;border:1px solid #dce7e8;border-radius:.55rem}
 .ros-advanced summary{cursor:pointer;font-size:.8rem;font-weight:700;min-height:2rem}
+.ros-setup ol{padding-left:1.35rem;margin:.5rem 0;font-size:.8rem;line-height:1.6;color:#34545e}
+.ros-setup li+li{margin-top:.45rem}
+.ros-setup p{font-size:.8rem;line-height:1.55;margin:.6rem 0 0}
+.ros-setup a{color:#116b64;text-underline-offset:.2em}
+.ros-protocols{display:flex;gap:.35rem;flex-wrap:wrap;margin:.4rem 0}
+.ros-body .ros-evidence-heading{margin-top:1rem}
 .ros-error{color:#a52938;font-size:.8rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .ros-issues{padding:.8rem 1.5rem;background:#fff7e5;color:#7c581e;font-size:.8rem;border-radius:.5rem}
 .ros-badge{display:inline-block;padding:.18rem .45rem;border-radius:.35rem;font-size:.7rem;font-weight:800;background:#edf1f3;color:#435e69}
