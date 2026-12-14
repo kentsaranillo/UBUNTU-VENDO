@@ -1,4 +1,5 @@
 'use strict';
+const {selectBranch}=require('./erp.browser.cjs');
 // GET-only acceptance audit against an explicitly disposable, native HTTP/PG fixture.
 // node test/isp-workspace-refinement.browser.cjs <private connection.json> [output] [search-fixtures.json]
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
@@ -74,8 +75,8 @@ async function main(){
   if(other){
    phase=width+' native branch race';await go('overview');let releaseBranch,arriveBranch;const branchHeld=new Promise(r=>releaseBranch=r),branchArrived=new Promise(r=>arriveBranch=r);
    await page.route('**/api/admin/isp/snapshot?*',async route=>{if(new URL(route.request().url()).searchParams.get('branch')!==m.branch)return route.continue();const response=await route.fetch();arriveBranch();await Promise.race([branchHeld,new Promise((_,reject)=>setTimeout(()=>reject(Error('Held branch timeout')),15000))]);await route.fulfill({response}).catch(()=>{});},{times:1});
-   await page.locator('#refreshButton').click();await branchArrived;await page.locator('#branchSelect').selectOption(other);await idle();releaseBranch();await page.waitForTimeout(250);assert.equal(await page.locator('#branchSelect').inputValue(),other);assert.equal(await page.getByText(apple.name,{exact:true}).count(),0);assert.equal(await page.getByText('QA ONU Customer',{exact:true}).count(),0,'Old branch customer returned');
-   const emptyText=await page.locator('#erpMain').innerText();assert(/plan|client|customer|connection/i.test(emptyText),'No empty branch operating guidance');await page.screenshot({path:path.join(out,'empty-branch-'+width+'.png'),fullPage:true});await page.unroute('**/api/admin/isp/snapshot?*');await page.locator('#branchSelect').selectOption(m.branch);await idle();assert.equal(await page.locator('#branchSelect').inputValue(),m.branch);
+   await page.locator('#refreshButton').click();await branchArrived;await selectBranch(page,other);await idle();releaseBranch();await page.waitForTimeout(250);assert.equal(await page.locator('#branchSelect').inputValue(),other);assert.equal(await page.getByText(apple.name,{exact:true}).count(),0);assert.equal(await page.getByText('QA ONU Customer',{exact:true}).count(),0,'Old branch customer returned');
+   const emptyText=await page.locator('#erpMain').innerText();assert(/plan|client|customer|connection/i.test(emptyText),'No empty branch operating guidance');await page.screenshot({path:path.join(out,'empty-branch-'+width+'.png'),fullPage:true});await page.unroute('**/api/admin/isp/snapshot?*');await selectBranch(page,m.branch);await idle();assert.equal(await page.locator('#branchSelect').inputValue(),m.branch);
   }
   await go('business/accounting');const peer=await context.newPage();await peer.goto(m.base+'/isp/assets/style.css');await peer.evaluate(()=>localStorage.removeItem('vendo_admin_token'));await peer.close();await page.waitForURL('**/admin?return=isp');assert.equal(await page.locator('.business-workspace,.cf-dialog,#ispWorkspace[data-view]').count(),0,'Private module retained on session removal');
   assert.deepEqual(writes,[],'Navigation attempted mutation/external call');assert.deepEqual(errors,[],'Browser script errors');

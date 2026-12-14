@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>ISP · Kingslink</title>
-  <link rel="stylesheet" href="/isp/assets/style.css?v=14">
+  <link rel="stylesheet" href="/isp/assets/style.css?v=15">
   <link rel="stylesheet" href="/isp/assets/tools-base.css?v=3">
   <link rel="stylesheet" href="/isp/assets/tools.css?v=1">
   <link rel="stylesheet" href="/assets/isp-onu.css?v=1">
@@ -37,8 +37,9 @@
   <div class="app-shell" id="erpApp" hidden>
     <aside class="sidebar" aria-label="Main navigation">
       <div class="brand-row"><a class="brand" href="/isp"><span class="brand-mark" aria-hidden="true">K</span><span>ISP<small>KINGSLINK OPERATIONS</small></span></a><button type="button" id="workspaceMenuButton" class="workspace-menu-button" aria-expanded="false" aria-controls="erpNav"><span data-icon="menu"></span>Menu</button></div>
-      <div class="nav-label">WORKSPACE</div>
       <nav id="erpNav" aria-label="Main workspace">
+        <label class="branch-field" for="branchSelect"><span class="micro-label">BRANCH</span><select id="branchSelect" aria-label="Branch"></select></label>
+        <div class="nav-label">WORKSPACE</div>
         <button type="button" data-view="overview"><span data-icon="overview"></span>Overview</button>
         <button type="button" data-view="customers"><span data-icon="customers"></span>Customers</button>
         <button type="button" data-view="billing"><span data-icon="billing"></span>Billing</button>
@@ -52,7 +53,6 @@
     </aside>
     <div class="workspace">
       <header class="topbar">
-        <div class="branch-field"><span class="micro-label">BRANCH</span><select id="branchSelect" aria-label="Branch"></select></div>
         <div class="topbar-right"><span id="erpUser" class="user-label"></span><button type="button" class="icon-button" id="refreshButton" aria-label="Refresh workspace" title="Refresh workspace"><span data-icon="refresh"></span></button><button type="button" class="quiet-button" id="logoutButton">Sign out</button></div>
       </header>
       <div class="workspace-body">

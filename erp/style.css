@@ -12,10 +12,14 @@
 .isp-erp .search-scope{order:3;flex-basis:100%;color:var(--muted);font-size:.75rem}
 .isp-erp .workspace-tool-actions{display:flex;align-items:center;justify-content:flex-end;gap:.75rem;margin-left:auto;flex-wrap:wrap}
 .isp-erp .updated{font-size:.6875rem}
-.isp-erp .topbar{min-height:60px}
+.isp-erp .topbar{min-height:3.5rem;padding-block:.3125rem;justify-content:flex-end}
+.isp-erp .topbar-right{margin-left:auto}
 .isp-erp :is(.icon-button,.quiet-button,.primary-button,.secondary-button){min-height:44px}
 .isp-erp .icon-button{min-width:44px}
-.isp-erp .branch-field select{min-height:44px}
+.isp-erp .sidebar .branch-field{display:grid;grid-column:1/-1;gap:.375rem;flex:none;min-width:0;margin:0 0 .5rem;padding:.75rem;border:1px solid #36535d;border-radius:.5rem;background:#193944}
+.isp-erp .sidebar .branch-field .micro-label{color:#a8c1c9;font-size:.625rem;letter-spacing:.1em}
+.isp-erp .sidebar .branch-field select{display:block;width:100%;min-width:0;min-height:44px;padding:.5rem 1.75rem .5rem .625rem;border:1px solid #54717c;border-radius:.375rem;background:#193944;color:#fff;font-size:.875rem;color-scheme:dark}
+.isp-erp .sidebar .nav-label{margin:.75rem .875rem .375rem}
 .isp-erp .workspace-body{padding-top:20px}
 .isp-erp .page-heading{align-items:center;margin-bottom:18px}
 .isp-erp .page-heading h1{font-size:clamp(1.5rem,2.4vw,1.9rem);line-height:1.2;letter-spacing:-.025em}
@@ -47,7 +51,7 @@
 .isp-erp :is(.table-wrap,.client-table-wrap):focus-visible{outline:3px solid var(--teal);outline-offset:-3px}
 .isp-erp .micro-label{font-size:.625rem}
 @media(min-width:48rem){.isp-erp .settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.isp-erp .workspace-body{padding-top:24px}.isp-erp .search-scope{flex:1 1 14rem;order:initial;max-width:28rem}}
-@media(min-width:64rem){.isp-erp .sidebar{padding:24px 14px 18px}.isp-erp .workspace-menu-button{display:none}.isp-erp #erpNav,.isp-erp .sidebar[data-menu-open] #erpNav{display:flex;flex-direction:column;grid-template-columns:none;padding-top:0}.isp-erp :is(.table-button,.client-action,.row-actions>summary){min-height:36px;font-size:.75rem}.isp-erp .metric{padding:16px 18px}.isp-erp .panel-heading{padding:14px 18px}.isp-erp .workspace-tool-actions{flex-wrap:nowrap}.isp-erp .split-grid{grid-template-columns:minmax(0,1.7fr) minmax(16rem,1fr)}}
+@media(min-width:64rem){.isp-erp .sidebar{padding:24px 14px 18px}.isp-erp .sidebar .branch-field{margin-top:1rem}.isp-erp .workspace-menu-button{display:none}.isp-erp #erpNav,.isp-erp .sidebar[data-menu-open] #erpNav{display:flex;flex-direction:column;grid-template-columns:none;padding-top:0}.isp-erp :is(.table-button,.client-action,.row-actions>summary){min-height:36px;font-size:.75rem}.isp-erp .metric{padding:16px 18px}.isp-erp .panel-heading{padding:14px 18px}.isp-erp .workspace-tool-actions{flex-wrap:nowrap}.isp-erp .split-grid{grid-template-columns:minmax(0,1.7fr) minmax(16rem,1fr)}}
 @media print{.isp-erp .workspace-menu-button,.isp-erp .workspace-disclosure>summary,.isp-erp .row-actions{display:none!important}.isp-erp .settings-grid{display:block}}
 :root{--ink:#162b36;--muted:#53666f;--paper:#f3f6f6;--surface:#fff;--line:#dfe7e8;--nav:#122a35;--teal:#087e77;--teal-dark:#08655f;--teal-soft:#e5f3ef;--amber:#986013;--amber-soft:#fff3df;--red:#a94444;--red-soft:#fcecec;--blue:#245c89;--blue-soft:#eaf2f9;--radius:12px;font-family:"Segoe UI Variable","Segoe UI",sans-serif;color:var(--ink);font-synthesis:none;line-height:1.5;background:var(--paper)}
 *{box-sizing:border-box}body{margin:0;font-size:.875rem}button,input,select,textarea{font:inherit}button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}button,a{touch-action:manipulation}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.5}a{color:var(--teal);text-underline-offset:3px}h1,h2,h3,p{margin:0}h1{font-size:clamp(1.75rem,3vw,2.2rem);font-weight:650;letter-spacing:-.04em;line-height:1.15}h2{font-size:1.08rem;letter-spacing:-.02em;font-weight:650}h3{font-size:.94rem;font-weight:650}small{font-size:.75rem}svg{width:19px;height:19px;display:block;flex-shrink:0}button svg{pointer-events:none}span:has(>svg){display:inline-flex;flex-shrink:0}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #28a699;outline-offset:3px}[hidden]{display:none!important}.skip-link{position:fixed;top:-80px;left:12px;background:var(--nav);color:white;padding:12px;z-index:100}.skip-link:focus{top:12px}

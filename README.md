@@ -2,6 +2,8 @@
 
 ## Central ISP workspace
 
+Release [0.43.1](docs/releases/v0.43.1.md) moves branch selection into the workspace menu and corrects authenticated subscriber DNS when streaming policies redirect requests. See the [controlled live billing test boundaries](docs/ISP-LIVE-BILLING-VERIFICATION.md).
+
 The [0.43.0 workspace refinement](docs/ISP-UX-REFINEMENT.md) simplifies all eight ISP task groups, phone navigation, billing search, customer actions and Business workflows. Start with **Settings → Company setup checklist**. Company reports are under **Business → Accounting → Accounting tools → All branch reports**. See the [release and inspected screenshots](docs/releases/v0.43.0.md).
 
 The current [ERP workflow and UX design](docs/ISP-ERP-UX-AND-SYSTEM-DESIGN.md) brings the Kingslink branches into one operating model: one login, shared customer/service context, one company ledger and branch-scoped permissions. Start with **ISP → Settings → Company setup checklist**. Core service steps appear first; additional tools expand when needed. Use **Business → Accounting → All branch reports**, **Operations → Work orders → Dispatcher**, and **Fiber drums** in Purchasing or Inventory for company reporting, technician bookings and measured cable custody. See [company reports](docs/ISP-COMPANY-FINANCE.md), [dispatch](docs/ISP-WORK-SCHEDULE.md) and [cable inventory](docs/ISP-FIBER-DRUMS.md). This current design supersedes the operating sequence in older, dated research snapshots.

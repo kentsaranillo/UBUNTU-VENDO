@@ -10,8 +10,9 @@ function firewall(c,sessions,accounts=[]){const intf=c.parent_interface?c.parent
  set accounting_upload { type ipv4_addr; counter; }
  set accounting_download { type ipv4_addr; counter; }
  chain input { type filter hook input priority -5; policy accept;
- ${intf?'iifname "'+intf+'" udp dport 67 accept\niifname "'+intf+'" ether saddr . ip saddr @ipoe_pairs ip protocol icmp accept\niifname "'+intf+'" drop':''}
+ ${intf?'iifname "'+intf+'" udp dport 67 accept\niifname "'+intf+'" ether saddr . ip saddr @ipoe_pairs ip protocol icmp accept\niifname "'+intf+'" ether saddr . ip saddr @ipoe_pairs meta l4proto { tcp, udp } ct status dnat ct original proto-dst 53 th dport 5354 accept\niifname "'+intf+'" drop':''}
  iifname "vppp*" ip protocol icmp accept
+ iifname "vppp*" meta iifname . ip saddr @authorized meta l4proto { tcp, udp } ct status dnat ct original proto-dst 53 th dport 5354 accept
  iifname "vppp*" drop
  }
  chain forward { type filter hook forward priority -5; policy accept;
