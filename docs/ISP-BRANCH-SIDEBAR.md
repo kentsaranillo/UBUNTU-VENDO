@@ -6,7 +6,7 @@ existing 64rem breakpoint, the same selector opens and closes with Menu. A visib
 label and a native select preserve keyboard and browser selection behavior.
 
 The header contains the existing user, refresh and sign-out controls, aligned to
-the right in a compact 56px strip. There is no second selector or branch slot in
+the left in a compact 56px strip as of 0.43.2. There is no second selector or branch slot in
 the header. This change uses only HTML and CSS; the existing branch/session
 guards, selection handler and per-user session-storage key remain in control.
 

@@ -20,8 +20,8 @@ async function layout(page,width){
  const header=await page.locator('.topbar').boundingBox(),actions=await page.locator('.topbar-right').boundingBox();
  assert(header&&actions&&header.height<=56,'Actions header remains compact');
  assert(actions.x+actions.width<=width&&actions.x>=header.x,'User actions fit the header');
- const inset=await page.locator('.topbar').evaluate(el=>parseFloat(getComputedStyle(el).paddingRight));
- assert(Math.abs(header.x+header.width-actions.x-actions.width-inset)<1,'User actions remain right aligned');
+ const inset=await page.locator('.topbar').evaluate(el=>parseFloat(getComputedStyle(el).paddingLeft));
+ assert(Math.abs(actions.x-header.x-inset)<1,'User actions align to the left of the workspace header');
  await noOverflow(page);
 }
 async function main(){

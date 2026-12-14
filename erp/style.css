@@ -12,8 +12,8 @@
 .isp-erp .search-scope{order:3;flex-basis:100%;color:var(--muted);font-size:.75rem}
 .isp-erp .workspace-tool-actions{display:flex;align-items:center;justify-content:flex-end;gap:.75rem;margin-left:auto;flex-wrap:wrap}
 .isp-erp .updated{font-size:.6875rem}
-.isp-erp .topbar{min-height:3.5rem;padding-block:.3125rem;justify-content:flex-end}
-.isp-erp .topbar-right{margin-left:auto}
+.isp-erp .topbar{min-height:3.5rem;padding-block:.3125rem;justify-content:flex-start}
+.isp-erp .topbar-right{margin-left:0}
 .isp-erp :is(.icon-button,.quiet-button,.primary-button,.secondary-button){min-height:44px}
 .isp-erp .icon-button{min-width:44px}
 .isp-erp .sidebar .branch-field{display:grid;grid-column:1/-1;gap:.375rem;flex:none;min-width:0;margin:0 0 .5rem;padding:.75rem;border:1px solid #36535d;border-radius:.5rem;background:#193944}
