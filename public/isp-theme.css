@@ -21,6 +21,12 @@
   --teal: #214e3d;
   --teal-dark: #163c2d;
   --teal-soft: #e1eedf;
+  --amber: #986013;
+  --amber-soft: #fff3df;
+  --red: #a94444;
+  --red-soft: #fcecec;
+  --blue: #245c89;
+  --blue-soft: #eaf2f9;
   --radius: 1.25rem;
   --theme-honey: #e8cf86;
   --theme-shadow: 0 3px 16px #28482d05;
@@ -127,8 +133,15 @@
 .isp-source-theme :is(.vendoos-source-bar button, .btn) { border-radius: 999px; min-height: 44px; }
 .isp-source-theme .vendoos-source-bar button { color: var(--teal-dark); border-color: #becfbd; background: var(--surface); }
 .isp-source-theme :is(.form-control, .form-select) { border-color: #afc1af; border-radius: .75rem; min-height: 44px; }
+.isp-source-theme :is(.form-control, .form-select).is-invalid { border-color: var(--red); }
 .isp-source-theme :is(.table thead th, .card-footer) { background: #f2f6ee; }
-.isp-source-theme :is(button, a, input, select, textarea):focus-visible { outline: 3px solid #517c58; outline-offset: 3px; }
+.isp-source-theme :is(.btn-outline-secondary, .btn-outline-success, .btn-outline-primary, .btn-outline-info) { color: var(--teal-dark); border-color: #afc1af; }
+.isp-source-theme :is(.btn-outline-secondary, .btn-outline-success, .btn-outline-primary, .btn-outline-info):hover { color: #fff; background: var(--teal); border-color: var(--teal); }
+.isp-source-theme .text-success { color: var(--teal-dark) !important; }
+.isp-source-theme .text-danger { color: var(--red) !important; }
+.isp-source-theme code { color: var(--teal-dark); }
+.isp-source-theme .alert-info { --bs-alert-bg: var(--teal-soft); --bs-alert-color: var(--teal-dark); --bs-alert-border-color: var(--line); }
+.isp-source-theme :is(button, a, input, select, textarea, [tabindex="0"]):focus-visible { outline: 3px solid #517c58; outline-offset: 3px; }
 
 @media (min-width: 64rem) {
   .isp-erp .sidebar { border-right: 1px solid var(--line); border-bottom: 0; }
