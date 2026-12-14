@@ -4670,7 +4670,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   const stopIspTransport=require('./tools/isp-transport').start({db,dataDir:DATA_DIR,route,httpPort:PORT});
   const customerPortalPort=process.env.CUSTOMER_PORTAL_PORT;
   if(customerPortalPort!==undefined&&(!/^[1-9][0-9]{0,4}$/.test(customerPortalPort)||Number(customerPortalPort)>65535||Number(customerPortalPort)===Number(PORT)))throw Error('INVALID_CUSTOMER_PORTAL_PORT');
-  const customerPortal=customerPortalPort?await require('./tools/isp-customer-listener').start({port:Number(customerPortalPort),host:HOST,handler:(req,res)=>server.emit('request',req,res)}):null;
+  const customerPortal=customerPortalPort?await require('./tools/isp-customer-listener').start({port:Number(customerPortalPort),host:HOST,trustLoopbackHttps:process.env.CUSTOMER_PORTAL_SECURE_COOKIES==='1',handler:(req,res)=>server.emit('request',req,res)}):null;
   server.listen(PORT, HOST, () => console.log(`Debian VendoOS listening on http://${HOST}:${PORT}`));
   function shutdown() {
     clearInterval(maintenance);

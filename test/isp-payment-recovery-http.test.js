@@ -130,11 +130,17 @@ test('isolated customer HTTP recovery waits for fresh native evidence after veri
 
   async function request(origin, url, {token, cookie, body, method = body ? 'POST' : 'GET', headers = {}, raw, status = 200} = {}) {
     assert.equal(new URL(origin).hostname, '127.0.0.1', 'test HTTP is loopback only');
-    const response = await fetch(origin + url, {
+    const options={
       method, redirect: 'manual', signal: AbortSignal.timeout(10000),
       headers: {...(token ? {authorization: 'Bearer ' + token} : {}), ...(cookie ? {cookie} : {}), ...(body ? {'content-type': 'application/json', origin} : {}), ...headers},
       body: raw || (body ? JSON.stringify(body) : undefined)
-    });
+    };
+    // Fetch intentionally replaces Host; use a real loopback proxy request for this case.
+    const response = headers.host ? await new Promise((resolve,reject)=>{
+      const req=require('node:http').request(origin+url,{method,headers:options.headers,signal:options.signal},res=>{
+        const chunks=[];res.on('data',chunk=>chunks.push(chunk));res.on('end',()=>resolve(new Response(Buffer.concat(chunks),{status:res.statusCode,headers:Object.fromEntries(Object.entries(res.headers).map(([key,value])=>[key,Array.isArray(value)?value.join(', '):value]))})));
+      });req.on('error',reject);req.end(options.body);
+    }) : await fetch(origin+url,options);
     const result = await response.json().catch(() => null);
     assert.equal(response.status, status, url + ' status ' + JSON.stringify(result));
     return {body: result, response};
@@ -168,7 +174,7 @@ test('isolated customer HTTP recovery waits for fresh native evidence after veri
     base = 'http://127.0.0.1:' + port;
     child = spawn(process.execPath, ['-r', guardFile, path.join(ROOT, 'server.js')], {
       cwd: ROOT, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
-      env: {...process.env, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: directory, BACKUP_DIR: path.join(directory, 'backups'), ADMIN_USERNAME: 'qa-owner', ADMIN_PASSWORD: adminPassword, PROVISION_KEY: 'Fictional-Independent-Provision-Key-2026', DISABLE_SYSTEM_POWER: '1', NETWORK_SAFE_APPLY: '0', NETWORK_TELEMETRY_FILE: '-', QA_NETWORK_GUARD_LOG: guardLog,QA_CHECKOUT_FIXTURE:checkoutFixture,QA_CHECKOUT_CALLS:checkoutCalls}
+      env: {...process.env, CUSTOMER_PORTAL_SECURE_COOKIES:'1', PORT: String(port), HOST: '127.0.0.1', DATA_DIR: directory, BACKUP_DIR: path.join(directory, 'backups'), ADMIN_USERNAME: 'qa-owner', ADMIN_PASSWORD: adminPassword, PROVISION_KEY: 'Fictional-Independent-Provision-Key-2026', DISABLE_SYSTEM_POWER: '1', NETWORK_SAFE_APPLY: '0', NETWORK_TELEMETRY_FILE: '-', QA_NETWORK_GUARD_LOG: guardLog,QA_CHECKOUT_FIXTURE:checkoutFixture,QA_CHECKOUT_CALLS:checkoutCalls}
     });
     child.stdout.on('data', bytes => { stdout += bytes; });
     child.stderr.on('data', bytes => { stderr += bytes; });
@@ -216,6 +222,12 @@ test('isolated customer HTTP recovery waits for fresh native evidence after veri
     await service(prepaid, 'prepaid', billing.localDate(new Date()));
     const customerLogin = await request(privateBase, '/api/customer/login', {body: {login: 'independent.customer', password: customerPassword}});
     assert.ok(customerLogin.response.headers.get('set-cookie').includes('HttpOnly'));
+    assert.ok(!customerLogin.response.headers.get('set-cookie').includes('; Secure'),'direct native HTTP remains usable with public HTTPS cookies configured');
+    const proxyHeaders={host:'accounts.example.test',origin:'https://accounts.example.test','x-forwarded-proto':'https','x-forwarded-for':'203.0.113.42'};
+    const proxyLogin=await request(privateBase,'/api/customer/login',{headers:proxyHeaders,body:{login:'independent.customer',password:customerPassword}});
+    assert.ok(proxyLogin.response.headers.get('set-cookie').includes('; Secure'),'explicit loopback HTTPS terminator receives secure cookies');
+    await request(privateBase,'/api/customer/login',{headers:{...proxyHeaders,'x-forwarded-proto':'http'},body:{login:'independent.customer',password:customerPassword},status:403});
+    await request(base,'/api/customer/login',{headers:{origin:base,'x-forwarded-proto':'https'},body:{login:'independent.customer',password:customerPassword},status:403});
     const cookie = customerLogin.response.headers.get('set-cookie').split(';')[0];
     const summary = async () => (await request(privateBase, '/api/customer/summary', {cookie})).body;
     await request(privateBase, '/api/customer/logout', {cookie, body: {}, status: 403});

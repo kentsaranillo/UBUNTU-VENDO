@@ -27,6 +27,17 @@ test('customer-only listener rejects administrative paths, traversal, proxy and 
  }finally{await server.close();}
 });
 
+test('customer security trusts HTTPS forwarding only from an explicitly enabled loopback proxy',()=>{
+ const req=(peer,headers={})=>({socket:{remoteAddress:peer},headers});
+ const headers={'x-forwarded-proto':'https','x-forwarded-for':'203.0.113.42'};
+ for(const peer of ['172.20.0.10','::ffff:172.20.0.10'])assert.deepEqual(listener.deriveSecurity(req(peer,headers),true),{secure:false,client_address:peer});
+ assert.deepEqual(listener.deriveSecurity(req('127.0.0.1',headers)),{secure:false,client_address:'127.0.0.1'});
+ for(const peer of ['127.0.0.1','::1','::ffff:127.0.0.1'])assert.deepEqual(listener.deriveSecurity(req(peer,headers),true),{secure:true,client_address:'203.0.113.42'});
+ for(const value of ['203.0.113.42, 127.0.0.1','garbage',' 203.0.113.42'])assert.equal(listener.deriveSecurity(req('127.0.0.1',{...headers,'x-forwarded-for':value}),true).client_address,'127.0.0.1');
+ assert.equal(listener.deriveSecurity(req('127.0.0.1',{'x-forwarded-proto':'https,http'}),true).secure,false);
+ assert.equal(listener.requestSecurity(req('127.0.0.1',headers)),undefined,'HTTP headers cannot create the internal listener marker');
+});
+
 test('native payment recovery settings preserve holds, billing entitlement and revision boundaries',{skip:!process.env.TEST_DATABASE_URL},async t=>{
  process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;process.env.PG_SCHEMA='payment_access_'+randomBytes(5).toString('hex');
  const {PostgresDatabase}=require('../postgres-db'),db=new PostgresDatabase(),platform=require('../tools/isp-platform'),billing=require('../tools/isp-billing'),subscribers=require('../tools/subscribers');

@@ -86,20 +86,21 @@ async function summary(db,account){
 function createApi({db,json,readBody,paymentConfig=async()=>({enabled:false}),store,secureCookies=process.env.CUSTOMER_PORTAL_SECURE_COOKIES==='1'}){
  return async(req,res,method,pathname,url)=>{
   if(!pathname.startsWith('/api/customer/'))return false;
+  const listenerSecurity=require('./isp-customer-listener').requestSecurity(req),requestSecure=listenerSecurity?listenerSecurity.secure:secureCookies;
   res.setHeader('cache-control','no-store');res.setHeader('pragma','no-cache');
   const reply=(status,value)=>{json(res,status,value);return true;};
   try{
    if(await require('./isp-connection').isEdge(db))fail('Use the central customer portal for this account',503);
-   if(method==='POST'){if(!/^application\/json(?:;|$)/i.test(String(req.headers['content-type']||'')))fail('Send this request as JSON',415);sameOrigin(req,secureCookies);}
+   if(method==='POST'){if(!/^application\/json(?:;|$)/i.test(String(req.headers['content-type']||'')))fail('Send this request as JSON',415);sameOrigin(req,requestSecure);}
    if(pathname==='/api/customer/login'&&method==='POST'){
     const input=await readBody(req);let login='';try{login=normalizeLogin(input?.login);}catch{}
-    admit(String(req.socket?.remoteAddress||'unknown'),login||'invalid-login');
+    admit(listenerSecurity?.client_address||String(req.socket?.remoteAddress||'unknown'),login||'invalid-login');
     const dummyPassword=await dummyHash(),account=login?await db.get('SELECT id,customer_id,branch_id,login,enabled,password_hash,revision FROM isp_portal_accounts WHERE login=$1',[login]):null;
     const valid=await verifyPassword(typeof input?.password==='string'?input.password:'',account?.enabled?account.password_hash:dummyPassword);
     if(!account?.enabled||!valid)fail('Invalid login or password',401);
     const token=randomBytes(32).toString('hex'),csrfToken=csrf(token),expires=new Date(Date.now()+SESSION_SECONDS*1000);
     await db.transaction(async()=>{await require('./isp-connection').writable(db);const current=await db.get('SELECT enabled,revision FROM isp_portal_accounts WHERE id=$1 FOR UPDATE',[account.id]);if(!current?.enabled||current.revision!==account.revision)fail('Invalid login or password',401);await db.query('DELETE FROM isp_portal_sessions WHERE expires_at<=now()');await db.query('DELETE FROM isp_portal_sessions WHERE token_hash IN (SELECT token_hash FROM isp_portal_sessions WHERE account_id=$1 ORDER BY created_at DESC OFFSET 4)',[account.id]);await db.query('INSERT INTO isp_portal_sessions(token_hash,account_id,account_revision,csrf_hash,expires_at) VALUES($1,$2,$3,$4,$5)',[hash(token),account.id,account.revision,hash(csrfToken),expires.toISOString()]);});
-    cookie(req,res,token,SESSION_SECONDS,secureCookies);return reply(200,{user:{id:account.customer_id,login:account.login},csrfToken,expires_at:expires.toISOString()});
+    cookie(req,res,token,SESSION_SECONDS,requestSecure);return reply(200,{user:{id:account.customer_id,login:account.login},csrfToken,expires_at:expires.toISOString()});
    }
    const session=await authenticated(db,req),account=session.account;
    if(method==='POST')mutation(req,session);
@@ -108,10 +109,10 @@ function createApi({db,json,readBody,paymentConfig=async()=>({enabled:false}),st
    if(pathname==='/api/customer/summary'&&method==='GET'){const checkout=require('./isp-checkout'),orders=await checkout.status(db,account);return reply(200,{...await summary(db,account),user:{id:account.customer_id,login:account.login},csrfToken:session.csrfToken,expires_at:account.expires_at,checkout:checkout.available(await require('./isp-branch-payments').resolve(db,account.branch_id,store,await paymentConfig())),checkouts:orders.orders});}
    if(pathname==='/api/customer/checkout'&&method==='GET')return reply(200,await require('./isp-checkout').status(db,account,(url||new URL(req.url,'http://localhost')).searchParams.get('order')));
    if(pathname==='/api/customer/checkout'&&method==='POST')return reply(200,await require('./isp-checkout').create(db,account,await readBody(req),await paymentConfig(),{store}));
-   if(pathname==='/api/customer/logout'&&method==='POST'){await db.transaction(async()=>{await require('./isp-connection').writable(db);await db.query('DELETE FROM isp_portal_sessions WHERE account_id=$1',[account.id]);});cookie(req,res,'',0,secureCookies);return reply(200,{ok:true});}
+   if(pathname==='/api/customer/logout'&&method==='POST'){await db.transaction(async()=>{await require('./isp-connection').writable(db);await db.query('DELETE FROM isp_portal_sessions WHERE account_id=$1',[account.id]);});cookie(req,res,'',0,requestSecure);return reply(200,{ok:true});}
    if(pathname==='/api/customer/password'&&method==='POST'){
     const input=await readBody(req),row=await db.get('SELECT password_hash,revision FROM isp_portal_accounts WHERE id=$1',[account.id]);if(!await verifyPassword(input?.current_password,row?.password_hash))fail('The current password is incorrect',400);const encoded=await hashPassword(input.new_password);
-    await db.transaction(async()=>{await require('./isp-connection').writable(db);const latest=await db.get('SELECT revision FROM isp_portal_accounts WHERE id=$1 FOR UPDATE',[account.id]);if(latest?.revision!==account.revision||latest.revision!==row.revision)fail('Sign in again before changing the password',401);await db.query('UPDATE isp_portal_accounts SET password_hash=$1,revision=revision+1,updated_at=now() WHERE id=$2',[encoded,account.id]);await db.query('DELETE FROM isp_portal_sessions WHERE account_id=$1',[account.id]);await db.query('INSERT INTO isp_audit(branch_id,actor,action,record_id) VALUES($1,$2,$3,$4)',[account.branch_id,'customer:'+account.id,'portal.password_changed',account.customer_id]);});cookie(req,res,'',0,secureCookies);return reply(200,{ok:true,sign_in_required:true});
+    await db.transaction(async()=>{await require('./isp-connection').writable(db);const latest=await db.get('SELECT revision FROM isp_portal_accounts WHERE id=$1 FOR UPDATE',[account.id]);if(latest?.revision!==account.revision||latest.revision!==row.revision)fail('Sign in again before changing the password',401);await db.query('UPDATE isp_portal_accounts SET password_hash=$1,revision=revision+1,updated_at=now() WHERE id=$2',[encoded,account.id]);await db.query('DELETE FROM isp_portal_sessions WHERE account_id=$1',[account.id]);await db.query('INSERT INTO isp_audit(branch_id,actor,action,record_id) VALUES($1,$2,$3,$4)',[account.branch_id,'customer:'+account.id,'portal.password_changed',account.customer_id]);});cookie(req,res,'',0,requestSecure);return reply(200,{ok:true,sign_in_required:true});
    }
    const support=require('./isp-support'),actor={id:account.id,customer_id:account.customer_id,branch_id:account.branch_id,login:account.login};
    if(pathname==='/api/customer/tickets'&&method==='GET'){const result=await support.customerList(db,actor);return reply(200,{tickets:result.tickets.map(publicTicket),limit:result.limit});}
@@ -119,7 +120,7 @@ function createApi({db,json,readBody,paymentConfig=async()=>({enabled:false}),st
    if(pathname==='/api/customer/ticket'&&method==='GET'){const result=await support.customerDetail(db,actor,(url||new URL(req.url,'http://localhost')).searchParams.get('ticket'));return reply(200,{ticket:publicTicket(result.ticket),messages:result.messages.map(publicMessage).filter(Boolean),limits:result.limits});}
    if(pathname==='/api/customer/ticket-reply'&&method==='POST'){const body=await readBody(req);if(!body||typeof body!=='object'||Array.isArray(body))fail('Send a ticket reply');const {ticket_id,...input}=body,result=await support.customerReply(db,actor,uuid(ticket_id),input);return reply(200,{ticket:publicTicket(result.ticket),message:publicMessage(result.message),replayed:Boolean(result.replayed)});}
    return reply(404,{error:'Not found'});
-  }catch(error){if(error.status===401)cookie(req,res,'',0,secureCookies);if(error.status)return reply(error.status,{error:error.message});throw error;}
+  }catch(error){if(error.status===401)cookie(req,res,'',0,requestSecure);if(error.status)return reply(error.status,{error:error.message});throw error;}
  };
 }
 

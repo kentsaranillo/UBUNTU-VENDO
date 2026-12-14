@@ -5,6 +5,19 @@ const grant=(time=Date.now())=>policy.makeGrant({revision:1,portal_ipv4:'172.20.
 const account=(mode='restricted',time=Date.now())=>({id:1,kind:'pppoe',username:'fixture-payment',password_cipher:'Fixture-Password!',ip_address:'172.20.0.10',enabled:mode==='full',access_mode:mode,access_reason:mode==='restricted'?'overdue':'paid',expires_at:new Date(time+60000).toISOString(),payment_access:grant(time),download_kbps:10000,upload_kbps:2000});
 function query(host,type=1){const labels=host.split('.').map(label=>Buffer.concat([Buffer.from([label.length]),Buffer.from(label)])),header=Buffer.alloc(12);header.writeUInt16BE(0x1234);header.writeUInt16BE(0x0100,2);header.writeUInt16BE(1,4);const tail=Buffer.alloc(5);tail.writeUInt16BE(type,1);tail.writeUInt16BE(1,3);return Buffer.concat([header,...labels,tail]);}
 
+test('nft batches use private regular files and clean up after success, command failure and rejected input',()=>{
+ const {runNftBatch,MAX_NFT_BYTES}=require('../tools/subscriber-payment-firewall'),directory=fs.mkdtempSync(path.join(os.tmpdir(),'payment-nft-test-'));let captured;
+ try{
+  const content='flush set inet vendo_subscribers payment_destinations\n';
+  assert.equal(runNftBatch(content,{directory,args:['-c','-f','-'],execute:(binary,args,options)=>{
+   assert.equal(binary,'/usr/sbin/nft');assert.deepEqual(args.slice(0,-1),['-c','-f']);assert.equal(args.includes('-'),false);captured=args.at(-1);assert.equal(fs.lstatSync(captured).isFile(),true);assert.equal(fs.readFileSync(captured,'utf8'),content);assert.equal(options.input,undefined);assert.equal(options.stdio[0],'ignore');assert.ok(options.timeout>0);assert.equal(path.dirname(path.dirname(captured)),directory);
+   if(process.platform!=='win32'){assert.equal(fs.statSync(captured).mode&0o777,0o600);assert.equal(fs.statSync(path.dirname(captured)).mode&0o777,0o700);}return 'checked';
+  }}),'checked');assert.equal(fs.existsSync(captured),false);assert.deepEqual(fs.readdirSync(directory),[]);
+  const failure=Error('Fixture nft parser error');assert.throws(()=>runNftBatch(content,{directory,execute:(_binary,args)=>{captured=args.at(-1);assert.equal(fs.statSync(captured).isFile(),true);throw failure;}}),error=>error===failure);assert.equal(fs.existsSync(captured),false);assert.deepEqual(fs.readdirSync(directory),[]);
+  assert.throws(()=>runNftBatch(Buffer.alloc(MAX_NFT_BYTES+1),{directory,execute:()=>assert.fail('Oversized batch must not execute')}),/bounded input/);assert.throws(()=>runNftBatch(content,{directory,args:['list','ruleset']}),/Unsupported/);assert.deepEqual(fs.readdirSync(directory),[]);
+ }finally{fs.rmdirSync(directory);}
+});
+
 test('payment-only transport never becomes full entitlement and expiry falls back only with a live explicit grant',()=>{
  const now=Date.now(),a=account('restricted',now);assert.equal(s.active(a,now),false);assert.equal(s.admitted(a,now),true);assert.equal(payment.mode(a,now),'restricted');assert.deepEqual(s.effectiveRates(a,now),{download_kbps:512,upload_kbps:256});
  const full=account('full',now);assert.equal(payment.mode(full,now),'full');assert.equal(payment.mode({...full,expires_at:new Date(now-1).toISOString()},now),'restricted');

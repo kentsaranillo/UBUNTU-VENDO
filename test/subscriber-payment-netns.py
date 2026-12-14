@@ -24,9 +24,9 @@ MAC, BAD_MAC = '02:00:00:53:00:10', '02:00:00:53:00:11'
 PAYMENT, OTHER, DNS = '8.8.4.4', '8.8.4.5', '1.1.1.1'
 
 SERVER = r'''
-const fs=require('node:fs'),http=require('node:http'),{execFileSync}=require('node:child_process');
+const fs=require('node:fs'),http=require('node:http');
 const b=JSON.parse(fs.readFileSync(process.argv[1])),directory=process.argv[2],worker=require('./tools/subscriber-worker'),dns=require('./tools/subscriber-payment-dns');
-const nft=batch=>execFileSync('nft',['-f','-'],{input:batch,stdio:['pipe','ignore','pipe']});
+const nft=batch=>require('./tools/subscriber-payment-firewall').runNftBatch(batch,{directory});
 const resolver=dns.createPaymentDns({resolve4:async()=>[{address:'8.8.4.4',ttl:2}],onPins:(_all,added)=>{if(added?.length)nft(dns.pinBatch(added,Date.now(),false));}});
 function tick(){const raw=fs.readFileSync(directory+'/mode','utf8').trim(),mode=['full','restricted','blocked'].includes(raw)?raw:'blocked',accounts=b.accounts.map(a=>({...a,enabled:mode==='full',access_mode:mode==='blocked'?'blocked':mode,access_reason:mode==='restricted'?'overdue':mode==='full'?'paid':'manual_hold',payment_access:mode==='blocked'?null:a.payment_access})),sessions=mode==='blocked'?[]:b.sessions.map(r=>({...r,access_mode:mode}));resolver.update(accounts);nft(worker.authBatch(b.config,sessions,accounts,{ready:true,pins:resolver.snapshot()}));}
 (async()=>{tick();await resolver.start();for(const port of [3080,3081])await new Promise(resolve=>http.createServer((req,res)=>{res.end(port===3081?'customer-only-fixture':'admin-fixture-must-stay-blocked');}).listen(port,'0.0.0.0',resolve));setInterval(tick,350);fs.writeFileSync(directory+'/ready','ready');})().catch(e=>{console.error(e.message);process.exit(1);});
