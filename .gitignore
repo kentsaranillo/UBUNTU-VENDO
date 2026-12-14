@@ -15,3 +15,6 @@ __pycache__/
 *.pem
 *.tgz
 *.tar.gz
+
+# Separate upstream design preview; never part of the live ERP application.
+/my-app/

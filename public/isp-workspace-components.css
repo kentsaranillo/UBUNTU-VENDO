@@ -1,30 +1,167 @@
-/* Shared ERP workspace rules. Components inherit the existing Kingslink theme. */
-.isp-erp :is(.workforce-dialog,.branch-payment-dialog,.sales-tax-dialog,.rem-dialog,.ros-dialog,.dop-dialog,.onu-dialog){font-family:inherit;line-height:1.5;color:var(--ink,#162b36);border-radius:var(--radius,12px)}
-.isp-erp :is(.workforce-dialog,.branch-payment-dialog,.sales-tax-dialog,.rem-dialog,.ros-dialog,.dop-dialog,.onu-dialog) :is(button,input,select,textarea){font-family:inherit;min-height:44px}
-.isp-erp :is(.workforce-dialog,.branch-payment-dialog,.sales-tax-dialog,.rem-dialog,.ros-dialog,.dop-dialog,.onu-dialog) :focus-visible{outline:3px solid var(--teal,#087e77);outline-offset:3px}
-:is(.cf-dialog,.ws-dialog,.fiber-drums-dialog,.isp-setup-status){font-family:inherit;line-height:1.5;color:var(--ink,#162b36);background:var(--surface,#fff);border-color:var(--line,#dfe7e8);border-radius:var(--radius,12px)}
-:is(.cf-dialog,.ws-dialog,.fiber-drums-dialog,.isp-setup-status)::backdrop{background:#122a3566}
-:is(.cf-dialog,.ws-dialog,.fiber-drums-dialog,.isp-setup-status) :is(button,input,select,textarea){font-family:inherit;min-height:44px;border-color:var(--line,#dfe7e8);border-radius:7px}
-:is(.cf-dialog,.ws-dialog,.fiber-drums-dialog,.isp-setup-status) :focus-visible{outline:3px solid var(--teal,#087e77);outline-offset:3px}
-:is(.cf-dialog,.ws-dialog,.fiber-drums-dialog,.isp-setup-status) :is(small,.cf-help,.ws-help){color:var(--muted,#667982)}
-:is(.cf-table,.ws-table,.fd-table){border-color:var(--line,#dfe7e8)}
-:is(.cf-table,.ws-table,.fd-table) th{background:var(--paper,#f3f6f6);color:var(--ink,#162b36);font-weight:650}
-:is(.cf-table,.ws-table,.fd-table) :is(th,td){border-bottom-color:var(--line,#dfe7e8)}
-.cf-dialog .cf-ok{color:var(--teal-dark,#08655f)}
-.cf-dialog .cf-filters,.ws-dialog .ws-range,.ws-dialog fieldset{grid-template-columns:minmax(0,1fr)}
-.isp-setup-status{width:min(72rem,calc(100vw - 1rem));max-height:calc(100dvh - 1rem)}
-.isp-setup-status>header,.isp-setup-status>section{padding:1rem}
-.isp-setup-status .setup-cards{grid-template-columns:minmax(0,1fr)}
-.isp-setup-status .setup-toolbar{align-items:stretch;flex-direction:column}
-.isp-setup-status .setup-toolbar>div{justify-content:flex-end;flex-wrap:wrap}
-.isp-setup-status article>div{flex-wrap:wrap}
-.isp-setup-status .setup-cards article p{font-size:.875rem}
-.isp-setup-status .setup-state{font-size:.75rem}
-.isp-setup-status article a{min-height:44px;display:inline-flex;align-items:center;color:var(--teal,#087e77)}
-.isp-setup-status details{margin-top:1rem;border-top:1px solid var(--line,#dfe7e8);padding-top:.5rem}
-.isp-setup-status details>summary{min-height:44px;display:list-item;list-style-position:inside;line-height:44px;cursor:pointer;font-weight:650}
-.isp-setup-status details .setup-cards{margin-top:.5rem}
-@media(min-width:40rem){.cf-dialog .cf-filters,.ws-dialog .ws-range,.ws-dialog fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(min-width:48rem){.isp-setup-status{width:min(72rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem)}.isp-setup-status>header,.isp-setup-status>section{padding:1.2rem 1.4rem}.isp-setup-status .setup-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.isp-setup-status .setup-toolbar{flex-direction:row;align-items:center}.cf-dialog .cf-filters,.ws-dialog .ws-range{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(min-width:70rem){.isp-setup-status .setup-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media print{.isp-setup-status .setup-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.isp-setup-status{width:100%;max-height:none}}
+/* Theme bridge for dialogs opened from the Kingslink ISP workspace.
+   Keep every rule under .isp-erp: the legacy admin uses the same components. */
+.isp-erp :is(.workforce-dialog, .branch-payment-dialog, .sales-tax-dialog, .rem-dialog, .ros-dialog, .dop-dialog, .onu-dialog, .cf-dialog, .ws-dialog, .fiber-drums-dialog, .isp-setup-status) {
+  color-scheme: light;
+  font-family: inherit;
+  font-size: .875rem;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 80px #122a3529;
+}
+.isp-erp :is(.workforce-dialog, .branch-payment-dialog, .sales-tax-dialog, .rem-dialog, .ros-dialog, .dop-dialog, .onu-dialog, .cf-dialog, .ws-dialog, .fiber-drums-dialog, .isp-setup-status)::backdrop { background: #122a3566; }
+.isp-erp :is(.workforce-dialog, .branch-payment-dialog, .sales-tax-dialog, .rem-dialog, .ros-dialog, .dop-dialog, .onu-dialog, .cf-dialog, .ws-dialog, .fiber-drums-dialog, .isp-setup-status) :is(button, input, select, textarea) {
+  font-family: inherit;
+  border-color: var(--line);
+  border-radius: 7px;
+}
+.isp-erp :is(.workforce-dialog, .branch-payment-dialog, .sales-tax-dialog, .rem-dialog, .ros-dialog, .dop-dialog, .onu-dialog, .cf-dialog, .ws-dialog, .fiber-drums-dialog, .isp-setup-status) button {
+  min-height: 44px;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--surface);
+}
+.isp-erp :is(.workforce-dialog, .branch-payment-dialog, .sales-tax-dialog, .rem-dialog, .ros-dialog, .dop-dialog, .onu-dialog, .cf-dialog, .ws-dialog, .fiber-drums-dialog, .isp-setup-status) button:hover:not(:disabled) {
+  border-color: var(--teal);
+  color: var(--teal-dark);
+  background: #f8fbfa;
+}
+.isp-erp :is(.workforce-dialog, .branch-payment-dialog, .sales-tax-dialog, .rem-dialog, .ros-dialog, .dop-dialog, .onu-dialog, .cf-dialog, .ws-dialog, .fiber-drums-dialog, .isp-setup-status) :is(input:not([type=checkbox]):not([type=radio]), select, textarea) {
+  min-height: 44px;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--surface);
+  border-color: #cad9dc;
+}
+.isp-erp :is(.workforce-dialog, .branch-payment-dialog, .sales-tax-dialog, .rem-dialog, .ros-dialog, .dop-dialog, .onu-dialog, .cf-dialog, .ws-dialog, .fiber-drums-dialog, .isp-setup-status) input:is([type=checkbox], [type=radio]) {
+  min-height: 0;
+  accent-color: var(--teal);
+}
+.isp-erp :is(.workforce-dialog, .branch-payment-dialog, .sales-tax-dialog, .rem-dialog, .ros-dialog, .dop-dialog, .onu-dialog, .cf-dialog, .ws-dialog, .fiber-drums-dialog, .isp-setup-status) :is(button, input, select, textarea):disabled {
+  color: var(--muted);
+  background: var(--paper);
+  border-color: var(--line);
+  opacity: 1;
+  cursor: not-allowed;
+}
+.isp-erp :is(.workforce-dialog, .branch-payment-dialog, .sales-tax-dialog, .rem-dialog, .ros-dialog, .dop-dialog, .onu-dialog, .cf-dialog, .ws-dialog, .fiber-drums-dialog, .isp-setup-status) :focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+.isp-erp :is(.workforce-dialog, .branch-payment-dialog, .sales-tax-dialog, .rem-dialog, .ros-dialog, .dop-dialog, .onu-dialog, .cf-dialog, .ws-dialog, .fiber-drums-dialog, .isp-setup-status) :is(label, small, summary) { font-size: .875rem; }
+.isp-erp :is(.workforce-dialog, .branch-payment-dialog, .sales-tax-dialog, .rem-dialog, .ros-dialog, .dop-dialog, .onu-dialog, .cf-dialog, .ws-dialog, .fiber-drums-dialog, .isp-setup-status) summary { min-height: 44px; align-content: center; }
+.isp-erp :is(.workforce-dialog, .branch-payment-dialog, .sales-tax-dialog, .rem-dialog, .ros-dialog, .dop-dialog, .onu-dialog, .cf-dialog, .ws-dialog, .fiber-drums-dialog, .isp-setup-status) label { color: var(--ink); }
+.isp-erp :is(.workforce-dialog, .branch-payment-dialog, .sales-tax-dialog, .rem-dialog, .ros-dialog, .dop-dialog, .onu-dialog, .cf-dialog, .ws-dialog, .fiber-drums-dialog, .isp-setup-status) small { color: var(--muted); }
+
+/* Primary commands stay solid; selected navigation uses the shell's soft teal. */
+.isp-erp :is(.branch-payment-dialog, .sales-tax-dialog) button.primary,
+.isp-erp .workforce-dialog button[type=submit],
+.isp-erp .fiber-drums-dialog :is(.fd-primary, [data-fd-action=confirm]),
+.isp-erp .rem-dialog .rem-primary,
+.isp-erp .ros-dialog .ros-primary {
+  color: #fff;
+  background: var(--teal);
+  border-color: var(--teal);
+}
+.isp-erp .dop-dialog .dop-primary,
+.isp-erp .onu-dialog .onu-primary {
+  color: #fff !important;
+  background: var(--teal) !important;
+  border-color: var(--teal) !important;
+}
+.isp-erp :is(.branch-payment-dialog, .sales-tax-dialog) button.primary:hover:not(:disabled),
+.isp-erp .workforce-dialog button[type=submit]:hover:not(:disabled),
+.isp-erp .fiber-drums-dialog :is(.fd-primary, [data-fd-action=confirm]):hover:not(:disabled),
+.isp-erp .rem-dialog .rem-primary:hover:not(:disabled),
+.isp-erp .ros-dialog .ros-primary:hover:not(:disabled) { background: var(--teal-dark); color: #fff; }
+.isp-erp .dop-dialog .dop-primary:hover:not(:disabled),
+.isp-erp .onu-dialog .onu-primary:hover:not(:disabled) { background: var(--teal-dark) !important; }
+.isp-erp .workforce-dialog nav button[aria-current=page],
+.isp-erp .branch-payment-dialog .branch-payment-scopes [aria-pressed=true],
+.isp-erp .dop-dialog .dop-tabs button[aria-selected=true],
+.isp-erp .rem-dialog .rem-tabs button[aria-pressed=true] {
+  color: var(--teal-dark);
+  background: var(--teal-soft);
+  border-color: #c6e2d9;
+  font-weight: 650;
+}
+
+/* Shared heading, table and supporting surfaces retain each module's layout. */
+.isp-erp :is(.branch-payment-heading, .sales-tax-dialog header, .rem-header, .ros-header, .dop-header, .onu-dialog header, .workforce-dialog > header, .fd-header, .isp-setup-status > header) {
+  color: var(--ink);
+  background: var(--paper);
+  border-bottom-color: var(--line);
+}
+.isp-erp :is(.branch-payment-heading, .sales-tax-dialog header, .rem-header, .ros-header, .dop-header, .onu-dialog header, .workforce-dialog > header, .fd-header, .cf-dialog header, .ws-dialog header, .isp-setup-status > header) h2 { font-size: 1.125rem; line-height: 1.35; overflow-wrap: anywhere; }
+.isp-erp :is(.cf-help, .ws-help, .ros-note, .ros-section p, .rem-note, .rem-section p, .rem-status, .dop-section-head p, .dop-pager, .dop-facts dt, .fd-panel-head p, .fd-panel-head > span, .fd-header p, .branch-payment-heading p, .branch-payment-history p, .branch-payment-callback p) { color: var(--muted); font-size: .875rem; }
+.isp-erp :is(.wf-note, .sales-tax-note, .branch-payment-note, .branch-payment-callback, .rem-advanced, .ros-advanced, .dop-note, .dop-picker, .dop-advanced, .onu-note, .onu-review, .onu-result, .fd-note) {
+  color: var(--muted);
+  background: #f8fbfb;
+  border-color: var(--line);
+}
+.isp-erp :is(.branch-payment-note, .sales-tax-note, .fd-note) { border-left-color: #a6c1c3; }
+.isp-erp :is(.branch-payment-review, .sales-tax-dialog [data-tax-review], .fd-review) { color: var(--ink); background: var(--teal-soft); border-color: #c6e2d9; }
+.isp-erp :is(.cf-table, .ws-table, .fd-table, .wf-table, .ros-table, .rem-table, .dop-table-wrap, .fd-panel, .fd-form-panel, .onu-connection-card, .dop-parameter, .branch-payment-credentials) { border-color: var(--line); background: var(--surface); }
+.isp-erp :is(.cf-dialog, .ws-dialog, .fiber-drums-dialog, .workforce-dialog, .ros-dialog, .rem-dialog, .dop-dialog, .branch-payment-dialog, .sales-tax-dialog) table { font-size: .875rem; font-variant-numeric: tabular-nums; }
+.isp-erp :is(.cf-dialog, .ws-dialog, .fiber-drums-dialog, .workforce-dialog, .ros-dialog, .rem-dialog, .dop-dialog, .branch-payment-dialog, .sales-tax-dialog) th { color: var(--muted); background: var(--paper); font-size: .8125rem; font-weight: 600; }
+.isp-erp :is(.cf-dialog, .ws-dialog, .fiber-drums-dialog, .workforce-dialog, .ros-dialog, .rem-dialog, .dop-dialog, .branch-payment-dialog, .sales-tax-dialog) :is(th, td) { border-bottom-color: var(--line); }
+.isp-erp :is(.ros-table, .rem-table, .dop-table-wrap) td::before { color: var(--muted); font-size: .8125rem; }
+.isp-erp :is(.rem-badge, .ros-badge, .dop-badge, .setup-state) { font-size: .75rem; line-height: 1.5; }
+.isp-erp :is(.rem-badge.good, .ros-badge.good, .dop-badge.good, .isp-setup-status .setup-state.ready) { color: var(--teal-dark); background: var(--teal-soft); border-color: #c6e2d9; }
+.isp-erp :is(.rem-badge.warn, .ros-badge.warn, .dop-badge.warn, .isp-setup-status .setup-state.review, .rem-issues, .ros-issues) { color: var(--amber); background: var(--amber-soft); border-color: #ead8b8; }
+.isp-erp .dop-badge.bad { color: var(--red); background: var(--red-soft); border-color: #e9c8c8; }
+.isp-erp :is(.cf-warning, .ws-warning) { color: var(--amber); }
+.isp-erp :is(.cf-status, .ws-status, .rem-error, .ros-error, .onu-error, .setup-error, .sales-tax-message[data-error=true], .branch-payment-message[data-error=true], .fd-message[data-error=true], .workforce-dialog [data-wf-status].error) { color: var(--red); }
+.isp-erp .dop-dialog .dop-error { color: var(--red) !important; }
+.isp-erp :is(.dop-violations, .fd-message[data-error=true]) { color: var(--red); background: var(--red-soft); border-color: #e9c8c8; }
+.isp-erp .cf-dialog .cf-ok { color: var(--teal-dark); }
+
+/* One-column filters and setup cards are the narrow-screen starting point. */
+.isp-erp .cf-dialog .cf-filters,
+.isp-erp .ws-dialog .ws-range,
+.isp-erp .ws-dialog fieldset { grid-template-columns: minmax(0, 1fr); }
+.isp-erp .isp-setup-status { width: min(72rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); }
+.isp-erp .isp-setup-status > header,
+.isp-erp .isp-setup-status > section { padding: 1rem; }
+.isp-erp .isp-setup-status .setup-cards { grid-template-columns: minmax(0, 1fr); }
+.isp-erp .isp-setup-status .setup-toolbar { align-items: stretch; flex-direction: column; }
+.isp-erp .isp-setup-status .setup-toolbar > div { justify-content: flex-end; flex-wrap: wrap; }
+.isp-erp .isp-setup-status article > div { flex-wrap: wrap; }
+.isp-erp .isp-setup-status .setup-cards article p { font-size: .875rem; }
+.isp-erp .isp-setup-status article a { min-height: 44px; display: inline-flex; align-items: center; color: var(--teal-dark); }
+.isp-erp .isp-setup-status details { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .5rem; }
+.isp-erp .isp-setup-status details > summary { display: list-item; list-style-position: inside; line-height: 1.5; padding: .625rem 0; cursor: pointer; font-weight: 650; }
+.isp-erp .isp-setup-status details .setup-cards { margin-top: .5rem; }
+@media (min-width: 40rem) {
+  .isp-erp .cf-dialog .cf-filters,
+  .isp-erp .ws-dialog .ws-range,
+  .isp-erp .ws-dialog fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 48rem) {
+  .isp-erp .isp-setup-status { width: min(72rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); }
+  .isp-erp .isp-setup-status > header,
+  .isp-erp .isp-setup-status > section { padding: 1.2rem 1.4rem; }
+  .isp-erp .isp-setup-status .setup-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .isp-erp .isp-setup-status .setup-toolbar { flex-direction: row; align-items: center; }
+  .isp-erp .cf-dialog .cf-filters,
+  .isp-erp .ws-dialog .ws-range { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 70rem) { .isp-erp .isp-setup-status .setup-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media print {
+  .isp-erp .isp-setup-status .setup-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .isp-erp .isp-setup-status { width: 100%; max-height: none; }
+  .isp-erp :is(.workforce-dialog, .branch-payment-dialog, .sales-tax-dialog, .rem-dialog, .ros-dialog, .dop-dialog, .onu-dialog, .cf-dialog, .ws-dialog, .fiber-drums-dialog, .isp-setup-status) { box-shadow: none; }
+}
+
+/* Disabled primary actions and checkbox labels keep the same usable treatment. */
+.isp-erp :is(.workforce-dialog, .branch-payment-dialog, .sales-tax-dialog, .rem-dialog, .ros-dialog, .dop-dialog, .onu-dialog, .cf-dialog, .ws-dialog, .fiber-drums-dialog, .isp-setup-status) button:disabled { color: var(--muted); background: var(--paper); border-color: var(--line); }
+.isp-erp .dop-dialog .dop-primary:disabled,
+.isp-erp .onu-dialog .onu-primary:disabled { color: var(--muted) !important; background: var(--paper) !important; border-color: var(--line) !important; }
+.isp-erp :is(.wf-check, .branch-payment-check, .sales-tax-check, .rem-check, .dop-check) { min-height: 44px; }
+.isp-erp :is(.ros-header, .rem-header, .dop-header) small,
+.isp-erp .isp-setup-status .setup-eyebrow { color: var(--muted); font-size: .75rem; letter-spacing: .1em; }

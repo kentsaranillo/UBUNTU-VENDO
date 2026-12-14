@@ -5,10 +5,13 @@ Desktop shows the branch selector in the left rail below the brand. Below the
 existing 64rem breakpoint, the same selector opens and closes with Menu. A visible
 label and a native select preserve keyboard and browser selection behavior.
 
-The header contains the existing user, refresh and sign-out controls, aligned to
-the left in a compact 56px strip as of 0.43.2. There is no second selector or branch slot in
-the header. This change uses only HTML and CSS; the existing branch/session
-guards, selection handler and per-user session-storage key remain in control.
+The existing user, refresh and sign-out controls sit together after Settings
+inside the same left menu as of 0.43.2. On phones, Menu reveals these account
+controls together with branch selection and the main tasks. The empty workspace
+header has been removed. Account controls use their existing IDs and handlers.
+The delegated navigation handler matches only task buttons, so refreshing a
+customer detail or technical tool preserves the current route. Existing
+branch/session guards and the per-user session-storage key remain in control.
 
 ## Verification
 

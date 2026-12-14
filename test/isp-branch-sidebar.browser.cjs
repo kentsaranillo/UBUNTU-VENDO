@@ -2,7 +2,7 @@
 // The real ERP shell/controller with the deterministic API fixture; no live writes.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright-core');
-const {start,id,noOverflow,navigateMain}=require('./erp.browser.cjs');
+const {start,id,noOverflow,navigateMain,clickWorkspaceAction}=require('./erp.browser.cjs');
 const MAIN=id(1),OTHER=id(2),CUSTOMER=id(5),out=process.env.QA_OUTPUT||path.join(os.tmpdir(),'vendo-branch-sidebar');
 let phase='launch';
 async function idle(page){await page.locator('#erpMain[aria-busy="false"]').waitFor();}
@@ -17,11 +17,11 @@ async function layout(page,width){
  assert(box&&rail&&box.height>=44,'Branch selection has a touch-sized target');
  assert(box.x>=rail.x&&box.x+box.width<=rail.x+rail.width+1,'Branch selector stays within navigation');
  if(width>=1024)assert(rail.x===0&&rail.width<=250,'Desktop branch selector stays on the left');
- const header=await page.locator('.topbar').boundingBox(),actions=await page.locator('.topbar-right').boundingBox();
- assert(header&&actions&&header.height<=56,'Actions header remains compact');
- assert(actions.x+actions.width<=width&&actions.x>=header.x,'User actions fit the header');
- const inset=await page.locator('.topbar').evaluate(el=>parseFloat(getComputedStyle(el).paddingLeft));
- assert(Math.abs(actions.x-header.x-inset)<1,'User actions align to the left of the workspace header');
+ assert.equal(await page.locator('.workspace > .topbar').count(),0,'No empty account header remains');
+ const controls=page.locator('#erpNav .workspace-account-controls'),account=await controls.boundingBox();
+ assert(account&&account.x>=rail.x&&account.x+account.width<=rail.x+rail.width+1,'Account actions stay with the left menu');
+ for(const id of ['erpUser','refreshButton','logoutButton'])assert(await controls.locator('#'+id).isVisible(),'Account control visible in Menu: '+id);
+ for(const id of ['refreshButton','logoutButton'])assert((await controls.locator('#'+id).boundingBox()).height>=44,'Account control retains touch target');
  await noOverflow(page);
 }
 async function main(){
@@ -46,7 +46,7 @@ async function main(){
   if(width>=1024)await page.screenshot({path:path.join(out,'sidebar-'+width+'.png'),fullPage:true});
   phase=width+' real branch controls';
   f.state.customers.push({id:CUSTOMER,name:'Main scope customer',revision:1});
-  await page.locator('#refreshButton').click();await idle(page);await navigateMain(page,'Customers');
+  await clickWorkspaceAction(page,'#refreshButton');await idle(page);await navigateMain(page,'Customers');
   await page.getByText('Main scope customer',{exact:true}).waitFor();
   f.state.delayedDetail=true;await page.getByRole('button',{name:'Open',exact:true}).first().click();
   while(!f.state.releaseDetail)await page.waitForTimeout(10);
@@ -66,7 +66,7 @@ async function main(){
   phase=width+' session guard';
   await page.evaluate(()=>{localStorage.removeItem('vendo_admin_token');window.dispatchEvent(new StorageEvent('storage',{key:'vendo_admin_token',newValue:null}));});
   await page.locator('#erpApp').waitFor({state:'hidden'});assert.equal(await branch.isVisible(),false,'Session teardown also hides branch scope');
-  assert.deepEqual(errors,[]);results.push({width,singleSidebarSelector:true,keyboardDisclosure:width<1024,branchSwitch:true,branchPersists:true,lateDetailFenced:true,sessionGuard:true,compactHeader:true,overflow:false,writes:0});
+  assert.deepEqual(errors,[]);results.push({width,singleSidebarSelector:true,keyboardDisclosure:width<1024,branchSwitch:true,branchPersists:true,lateDetailFenced:true,sessionGuard:true,accountControlsWithMenu:true,overflow:false,writes:0});
   await context.close();
  }
  phase='viewer scope';const viewer=await start(browser,390,'viewer');await idle(viewer.page);await openMenu(viewer.page);assert.equal(await viewer.page.locator('#branchSelect option').count(),1,'Viewer retains only its assigned branch');await layout(viewer.page,390);assert.equal(viewer.f.state.writes.length,0);assert.deepEqual(viewer.errors,[]);await viewer.context.close();

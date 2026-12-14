@@ -36,7 +36,7 @@
  const taskHead=(title,copy,actions='')=>head(title,copy,actions,true);
  const contextHelp=(title,copy)=>`<details class="isp-disclosure isp-context-help"><summary>${title}</summary><div class="isp-help-body"><p>${copy}</p></div></details>`;
  const badge=(s,kind='')=>`<span class="isp-badge ${kind}">${e(s)}</span>`;
- function table(headers,rows,empty){return `<div class="isp-table-scroll"><table class="isp-table"><thead><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(row=>`<tr>${row.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${headers.length}" class="isp-empty">${empty||'No records yet. Add your first record to get started.'}</td></tr>`}</tbody></table></div>`;}
+ function table(headers,rows,empty){return `<div class="isp-table-scroll" tabindex="0" role="region" aria-label="Scrollable records"><table class="isp-table"><thead><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(row=>`<tr>${row.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${headers.length}" class="isp-empty">${empty||'No records yet. Add your first record to get started.'}</td></tr>`}</tbody></table></div>`;}
  const filtered=rows=>rows.filter(r=>JSON.stringify(r).toLowerCase().includes(query.toLowerCase()));
  const customer=id=>data.customers.find(c=>c.id===id)?.name||id;
  const asset=id=>data.assets.find(a=>a.id===id)?.name||id;

@@ -95,3 +95,64 @@ ol.biz-flow>li::before{content:counter(business-step)".";font-weight:700;color:#
 .biz-dialog-body .biz-facts dt{font-weight:600}
 @media(min-width:48rem){.biz-report-controls{grid-template-columns:minmax(0,1fr) minmax(12rem,20rem)}.biz-report-controls>.biz-filters{margin:0;align-items:end}.biz-dialog-footer{padding-top:.875rem}.biz-table .biz-actions{align-items:center}.biz-compact-cards tr{display:table-row}}
 @media print{.biz-disclosure>summary,.biz-dialog-step,.biz-loading-lines{display:none!important}.biz-disclosure{border:0}.biz-dialog-head,.biz-dialog-footer{position:static}.biz-compact-cards tr{display:table-row}}
+
+/* The ERP host supplies one palette for records, navigation and financial dialogs. */
+.isp-erp :is(.business-workspace, .business-dialog) {
+  --biz-ink: var(--ink);
+  --biz-muted: var(--muted);
+  --biz-line: var(--line);
+  --biz-teal: var(--teal);
+  color: var(--ink);
+  font-family: inherit;
+  line-height: 1.5;
+  color-scheme: light;
+}
+.isp-erp :is(.business-workspace, .business-dialog) button {
+  border-color: var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  background: var(--surface);
+  line-height: 1.4;
+  font-weight: 600;
+}
+.isp-erp :is(.business-workspace, .business-dialog) button:hover:not(:disabled) { color: var(--teal-dark); background: #f8fbfa; border-color: var(--teal); }
+.isp-erp :is(.business-workspace, .business-dialog) .biz-primary { color: #fff; background: var(--teal); border-color: var(--teal); }
+.isp-erp :is(.business-workspace, .business-dialog) .biz-primary:hover:not(:disabled) { color: #fff; background: var(--teal-dark); }
+.isp-erp :is(.business-workspace, .business-dialog) button:disabled { opacity: 1; color: var(--muted); background: var(--paper); border-color: var(--line); cursor: not-allowed; }
+.isp-erp :is(.business-workspace, .business-dialog) :focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+.isp-erp :is(.business-workspace, .business-dialog) label { color: var(--ink); }
+.isp-erp :is(.business-workspace, .business-dialog) :is(input, select, textarea) { color: var(--ink); background: var(--surface); border-color: #cad9dc; border-radius: 7px; }
+.isp-erp :is(.business-workspace, .business-dialog) :is(input, select, textarea):disabled { color: var(--muted); background: var(--paper); border-color: var(--line); }
+.isp-erp :is(.business-workspace, .business-dialog) input[type=checkbox] { accent-color: var(--teal); }
+.isp-erp :is(.biz-header p, .biz-note, .biz-empty, .biz-pager, .biz-summary span, .biz-table td small, .biz-table td::before, .biz-facts dt, .biz-dialog-step, .biz-print-hint, .biz-payroll-select small) { color: var(--muted); }
+.isp-erp :is(.business-navigation, .business-content, .biz-summary > div, .biz-table-wrap, .biz-detail, .biz-line, .biz-disclosure, .biz-payroll-select) { color: var(--ink); background: var(--surface); border-color: var(--line); }
+.isp-erp .business-navigation .business-tabs button { border-radius: 0; color: var(--muted); background: transparent; border-color: transparent; }
+.isp-erp .business-navigation .business-tabs button[aria-selected=true] { color: var(--teal-dark); background: var(--teal-soft); border-bottom-color: var(--teal); }
+.isp-erp .business-contextbar { background: #fbfdfd; border-color: var(--line); }
+.isp-erp .business-contextbar .business-subnav button { border-radius: 0; background: transparent; border-color: transparent; color: var(--muted); }
+.isp-erp .business-contextbar .business-subnav button[aria-current=page] { color: var(--teal-dark); border-bottom-color: var(--teal); }
+.isp-erp .business-contextbar .business-context-detail { border-color: var(--line); }
+.isp-erp .business-contextbar .business-context-detail button[aria-current=page] { color: var(--ink); border-bottom-color: var(--ink); }
+.isp-erp :is(.biz-filters, .biz-filter-box > summary, .biz-note-panel, .biz-disclosure[open] > summary, .biz-more[open] > summary) { color: var(--muted); background: #f8fbfb; border-color: var(--line); }
+.isp-erp .biz-flow { color: var(--ink); background: var(--teal-soft); border-color: #c6e2d9; }
+.isp-erp :is(.biz-flow strong, ol.biz-flow > li::before) { color: var(--teal-dark); }
+.isp-erp .biz-disclosure > summary { color: var(--ink); }
+.isp-erp .biz-more > summary { color: var(--ink); background: var(--surface); border-color: var(--line); }
+.isp-erp .biz-table th { color: var(--muted); background: var(--paper); font-weight: 600; }
+.isp-erp .biz-table :is(th, td),
+.isp-erp :is(.biz-facts > div, .biz-pay-rule) { border-color: var(--line); }
+.isp-erp .biz-badge { color: var(--muted); background: var(--paper); border-color: var(--line); }
+.isp-erp .biz-badge.good { color: var(--teal-dark); background: var(--teal-soft); border-color: #c6e2d9; }
+.isp-erp .biz-badge.warn { color: var(--amber); background: var(--amber-soft); border-color: #ead8b8; }
+.isp-erp .biz-badge.bad { color: var(--red); background: var(--red-soft); border-color: #e9c8c8; }
+.isp-erp .biz-message { color: var(--teal-dark); }
+.isp-erp .biz-error { color: var(--red); }
+.isp-erp .biz-state-panel { color: var(--muted); }
+.isp-erp .biz-state-panel h2 { color: var(--ink); }
+.isp-erp .business-dialog { color: var(--ink); background: var(--surface); border-color: var(--line); border-radius: var(--radius); box-shadow: 0 24px 80px #122a3529; }
+.isp-erp .business-dialog::backdrop { background: #122a3566; }
+.isp-erp .biz-dialog-head { background: var(--paper); border-color: var(--line); }
+.isp-erp .biz-dialog-head h2 { line-height: 1.35; }
+.isp-erp .biz-dialog-footer { background: var(--surface); border-color: var(--line); }
+.isp-erp .biz-dialog-body > .biz-error:not(:empty) { padding: .625rem .75rem; border: 1px solid #e9c8c8; border-radius: 7px; background: var(--red-soft); }
+@media print { .isp-erp .business-dialog { box-shadow: none; } }

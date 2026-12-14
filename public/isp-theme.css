@@ -1,0 +1,147 @@
+@font-face {
+  font-family: "Geist"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/assets/fonts/geist-latin-ext-wght-normal.woff2?v=1") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: "Geist"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/assets/fonts/geist-latin-wght-normal.woff2?v=1") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* Fernwise finance-dashboard visual language, adapted for Kingslink operations.
+   Reference and MIT attribution: docs/design/finance-dashboard-LICENSE.txt. */
+.isp-erp,
+.isp-source-theme {
+  --ink: #203d32;
+  --muted: #52685b;
+  --paper: #edf2eb;
+  --surface: #fcfdf9;
+  --line: #d3dfd4;
+  --nav: #e7eee4;
+  --teal: #214e3d;
+  --teal-dark: #163c2d;
+  --teal-soft: #e1eedf;
+  --radius: 1.25rem;
+  --theme-honey: #e8cf86;
+  --theme-shadow: 0 3px 16px #28482d05;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Geist", "Segoe UI Variable", "Segoe UI", sans-serif;
+  font-size: .9375rem;
+  line-height: 1.5;
+}
+.isp-erp .app-shell { background: var(--paper); }
+.isp-erp .sidebar { background: var(--nav); color: var(--ink); border-bottom: 1px solid var(--line); }
+.isp-erp .brand { color: var(--teal-dark); }
+.isp-erp .brand small,
+.isp-erp .sidebar .nav-label { color: var(--muted); }
+.isp-erp .brand-mark { background: var(--teal); color: #fff; border-radius: .75rem; }
+.isp-erp .workspace-menu-button { border-color: #a0b69f; color: var(--ink); border-radius: 999px; }
+.isp-erp #erpNav > button { color: var(--ink); border-radius: 999px; }
+.isp-erp #erpNav > button:hover { color: var(--teal-dark); background: #dbe7d8; }
+.isp-erp #erpNav > button[aria-current=page] { color: #fff; background: var(--teal); }
+.isp-erp #erpNav > button[aria-current=page] svg { color: #c9e6c8; }
+.isp-erp .sidebar .branch-field { background: #f6f9f2; border-color: #cad8c9; border-radius: 1rem; }
+.isp-erp .sidebar .branch-field .micro-label { color: var(--muted); font-size: .6875rem; }
+.isp-erp .sidebar .branch-field select { background: var(--surface); border-color: #a8bca9; color: var(--ink); color-scheme: light; border-radius: .625rem; }
+.isp-erp .workspace-account-controls { border-color: #bdcfbd; }
+.isp-erp .workspace-account-controls .user-label { color: var(--ink); font-size: .75rem; }
+.isp-erp #erpNav .workspace-account-actions button { border-color: #a0b69f; color: var(--teal-dark); border-radius: 999px; }
+.isp-erp #erpNav .workspace-account-actions button:hover { background: #dbe7d8; color: var(--teal-dark); }
+.isp-erp .sidebar-bottom a { color: var(--ink); }
+.isp-erp .shared-note { border-color: #bdcfbd; color: var(--muted); }
+.isp-erp .shared-note small { color: var(--muted); }
+.isp-erp .shared-note i { background: var(--teal); }
+.isp-erp .workspace-body { max-width: none; }
+.isp-erp .page-heading h1 { font-weight: 550; letter-spacing: -.035em; }
+.isp-erp .page-heading p { font-size: .875rem; }
+.isp-erp .eyebrow { font-size: .6875rem; letter-spacing: .12em; }
+.isp-erp :is(.panel, .metric, .service-card, .customer-banner, .loading-state, .business-content) { background: var(--surface); border-color: var(--line); border-radius: var(--radius); box-shadow: var(--theme-shadow); }
+.isp-erp .panel-heading { background: transparent; }
+.isp-erp :is(.panel-heading p, .metric-label, .metric-note, .note, .limit-note, .updated, .search-scope) { color: var(--muted); }
+.isp-erp .metric-label { font-size: .8125rem; }
+.isp-erp .metric-note { font-size: .75rem; }
+.isp-erp .metric-value { font-weight: 500; font-variant-numeric: tabular-nums; }
+.isp-erp #erpApp[data-view=overview] .metrics > .metric:first-child { background: var(--teal); color: #fff; border-color: var(--teal); }
+.isp-erp #erpApp[data-view=overview] .metrics > .metric:first-child :is(.metric-label, .metric-note, svg) { color: #e1eedf; }
+.isp-erp :is(.primary-button, .secondary-button, .table-button, .client-action, .icon-button, .row-actions > summary) { border-radius: 999px; }
+.isp-erp :is(.primary-button, .secondary-button) { font-size: .8125rem; }
+.isp-erp :is(.primary-button, .table-button.strong) { background: var(--teal); color: #fff; border-color: var(--teal); }
+.isp-erp :is(.primary-button, .table-button.strong):hover:not(:disabled) { background: var(--teal-dark); color: #fff; }
+.isp-erp :is(.secondary-button, .table-button, .client-action) { background: var(--surface); border-color: #becfbd; }
+.isp-erp :is(.search-field, .form-fields input, .form-fields select, .form-fields textarea) { border-color: #afc1af; border-radius: .75rem; background: var(--surface); }
+.isp-erp .search-field { border-radius: 999px; }
+.isp-erp .form-fields label { font-size: .8125rem; }
+.isp-erp .form-fields label small { font-size: .75rem; }
+.isp-erp .form-intro { font-size: .875rem; }
+.isp-erp .form-fields :is(input, select, textarea) { font-size: 1rem; }
+.isp-erp :is(.data-table th, .directory-filters, .billing-controls, .dialog-footer, .note-box) { background: #f2f6ee; }
+.isp-erp .data-table th { color: var(--muted); font-size: .75rem; text-transform: none; letter-spacing: 0; }
+.isp-erp .data-table td { border-color: #e0e8dc; }
+.isp-erp .data-table tbody tr:hover { background: #f2f6ee; }
+.isp-erp :is(.badge, .count-pill) { border-radius: 999px; }
+.isp-erp :is(.module-tabs, .billing-tabs) { gap: .375rem; }
+.isp-erp :is(.module-tabs, .billing-tabs) button { border-radius: 999px; }
+.isp-erp .module-tabs button[aria-current=page],
+.isp-erp .billing-tabs button[aria-pressed=true] { background: var(--teal); border-color: var(--teal); color: #fff; }
+.isp-erp dialog { border-radius: var(--radius); background: var(--surface); }
+.isp-erp dialog::backdrop { background: #183b2d66; }
+.isp-erp :is(button, a, input, select, textarea, summary, [tabindex="0"]):focus-visible { outline: 3px solid #517c58; outline-offset: 3px; }
+.isp-erp .workspace-footer { color: var(--muted); font-size: .75rem; }
+
+/* Embedded tools and body-mounted dialogs inherit the same finance palette. */
+.isp-erp #ispToolsHost :is(button, .button, .mini-button) { border-radius: 999px; }
+.isp-erp #ispToolsHost #ispWorkspace :is(.isp-table-scroll, .isp-stat, .isp-card) { border-radius: var(--radius); }
+.isp-erp #ispToolsHost #ispWorkspace :is(input, select, textarea) { border-color: #afc1af; border-radius: .75rem; }
+.isp-erp #ispToolsHost #ispWorkspace .isp-table-scroll:focus-visible { outline: 3px solid #517c58; outline-offset: 3px; }
+.isp-erp #ispToolsHost #ispWorkspace .isp-note:not(.isp-error):not(.isp-warning),
+.isp-erp :is(.onu-fleet-progress, .onu-note, .onu-review, .onu-result, .fd-note, .wf-note, .sales-tax-note, .branch-payment-note, .branch-payment-callback, .rem-advanced, .ros-advanced, .dop-note, .dop-picker, .dop-advanced) { background: #f2f6ee; border-color: var(--line); color: var(--muted); }
+.isp-erp :is(.business-workspace, .business-dialog) button { border-radius: 999px; }
+.isp-erp .business-navigation { border-radius: var(--radius); }
+.isp-erp .business-navigation .business-tabs { padding: .5rem; gap: .375rem; }
+.isp-erp .business-navigation .business-tabs button { border-radius: 999px; border: 1px solid transparent; }
+.isp-erp .business-navigation .business-tabs button[aria-selected=true] { color: #fff; background: var(--teal); border-color: var(--teal); }
+.isp-erp .business-contextbar { background: #f2f6ee; }
+.isp-erp :is(.biz-summary > div, .biz-detail, .biz-filter-box, .biz-disclosure) { border-radius: 1rem; }
+.isp-erp :is(.business-workspace, .business-dialog) :is(input, select, textarea) { border-color: #afc1af; border-radius: .75rem; }
+.isp-erp :is(.cf-dialog, .ws-dialog, .fiber-drums-dialog, .workforce-dialog, .ros-dialog, .rem-dialog, .dop-dialog, .branch-payment-dialog, .sales-tax-dialog, .onu-dialog, .isp-setup-status) button { border-radius: 999px; }
+.isp-erp :is(.cf-dialog, .ws-dialog, .fiber-drums-dialog, .workforce-dialog, .ros-dialog, .rem-dialog, .dop-dialog, .branch-payment-dialog, .sales-tax-dialog, .onu-dialog) :is(input:not([type=checkbox]), select, textarea) { border-color: #afc1af; border-radius: .75rem; }
+.isp-erp .isp-setup-status nav span { background: #f2f6ee; border-radius: 999px; }
+.isp-erp .isp-setup-status nav b { background: var(--teal-soft); color: var(--teal-dark); }
+.isp-erp .isp-setup-status .setup-state { background: var(--paper); border-radius: 999px; color: var(--muted); }
+.isp-erp .isp-setup-status .setup-state.ready { background: var(--teal-soft); color: var(--teal-dark); }
+.isp-erp .isp-setup-status .setup-state.review { background: var(--amber-soft); color: var(--amber); }
+
+/* The read-only imported billing view remains in its own same-origin frame. */
+.isp-source-theme {
+  --accent: var(--teal); --accent-dark: var(--teal-dark); --accent-light: var(--teal-soft);
+  --border: var(--line); --surface-2: #f2f6ee;
+  --text-primary: var(--ink); --text-secondary: var(--muted); --text-muted: var(--muted);
+  --bs-primary: var(--teal); --bs-primary-rgb: 33,78,61;
+  --bs-link-color: var(--teal); --bs-link-hover-color: var(--teal-dark);
+  --bs-body-color: var(--ink); --bs-body-bg: var(--paper);
+  background: var(--paper) !important;
+}
+.isp-source-theme :is(.card, .stat-card) { border-radius: var(--radius); background: var(--surface); }
+.isp-source-theme .vendoos-source-bar { color: var(--ink); background: var(--paper); border-color: var(--line); font-family: inherit; }
+.isp-source-theme :is(.vendoos-source-bar button, .btn) { border-radius: 999px; min-height: 44px; }
+.isp-source-theme .vendoos-source-bar button { color: var(--teal-dark); border-color: #becfbd; background: var(--surface); }
+.isp-source-theme :is(.form-control, .form-select) { border-color: #afc1af; border-radius: .75rem; min-height: 44px; }
+.isp-source-theme :is(.table thead th, .card-footer) { background: #f2f6ee; }
+.isp-source-theme :is(button, a, input, select, textarea):focus-visible { outline: 3px solid #517c58; outline-offset: 3px; }
+
+@media (min-width: 64rem) {
+  .isp-erp .sidebar { border-right: 1px solid var(--line); border-bottom: 0; }
+  .isp-erp .workspace-body { padding: 1.75rem 2rem 1rem; }
+  .isp-erp .form-fields :is(input, select, textarea) { font-size: .875rem; }
+}
+@media (prefers-contrast: more) {
+  .isp-erp,
+.isp-source-theme { --line: #879e86; --muted: #38513d; }
+}
+@media print {
+  .isp-erp, .isp-erp .app-shell { background: #fff; color: #000; }
+  .isp-erp :is(.panel, .metric, .service-card, .business-content) { box-shadow: none; }
+  .isp-erp #erpApp[data-view=overview] .metrics > .metric:first-child { background: #fff; color: #000; border-color: #777; }
+  .isp-erp #erpApp[data-view=overview] .metrics > .metric:first-child :is(.metric-label, .metric-note, svg) { color: #333; }
+}
