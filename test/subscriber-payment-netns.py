@@ -92,8 +92,17 @@ sys.exit(5 if data else 0)
 '''
 
 
-def run(args, **kwargs):
-    return subprocess.run(args, text=True, capture_output=True, check=True, timeout=15, **kwargs).stdout
+def run(args, label=None, **kwargs):
+    result = subprocess.run(args, text=True, capture_output=True, timeout=15, **kwargs)
+    if result.returncode:
+        details = ['Fixture command failed: ' + (label or repr(args)),
+                   'Exit status: ' + str(result.returncode),
+                   'stdout:\n' + result.stdout, 'stderr:\n' + result.stderr]
+        if isinstance(kwargs.get('input'), str):
+            details.append('Numbered command input:\n' + '\n'.join(
+                f'{number:4}: {line}' for number, line in enumerate(kwargs['input'].splitlines(), 1)))
+        raise RuntimeError('\n'.join(details))
+    return result.stdout
 
 
 def ns(name, *args):
@@ -144,8 +153,17 @@ const accounts=[{...a,ip_address:b.ppp_ip},{...a,kind:'ipoe',ip_address:b.ipoe_i
 process.stdout.write(JSON.stringify({config,accounts,sessions,firewall:w.firewall(config,[])}));
 '''
             payload = json.loads(run(['node', '-e', script, json.dumps({'gateway': PPP_GW, 'trunk': trunk, 'ppp_ip': PPP_IP, 'ipoe_ip': IPOE_IP, 'mac': MAC, 'ppp': ppp})], cwd=ROOT))
-            for rules in (payload['firewall'], 'table inet fixture_established { chain forward { type filter hook forward priority 0; policy accept; ct state established,related accept; } }\n'):
-                run(ns(server, 'nft', '-c', '-f', '-'), input=rules);run(ns(server, 'nft', '-f', '-'), input=rules)
+            established = '''table inet fixture_established {
+ chain forward {
+  type filter hook forward priority 0; policy accept;
+  ct state established,related accept
+ }
+}
+'''
+            for label, rules in (('subscriber payment firewall', payload['firewall']),
+                                 ('fixture established-connection base chain', established)):
+                run(ns(server, 'nft', '-c', '-f', '-'), input=rules, label=label + ' syntax check')
+                run(ns(server, 'nft', '-f', '-'), input=rules, label=label + ' apply')
             run(ns(server, 'nft', '-f', '-'), input='add element inet vendo_subscribers accounting_upload { '+PPP_IP+', '+IPOE_IP+' }\nadd element inet vendo_subscribers accounting_download { '+PPP_IP+', '+IPOE_IP+' }\n')
             (directory / 'payload.json').write_text(json.dumps(payload));(directory / 'mode').write_text('restricted')
             processes.append(subprocess.Popen(ns(server, 'node', '-e', SERVER, str(directory / 'payload.json'), temporary), cwd=ROOT, stdout=log, stderr=log))
