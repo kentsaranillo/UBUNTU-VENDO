@@ -132,7 +132,7 @@ class TestISPBusiness(IntegrationTestCase):
         for label,abbr,kind,formula in (("Base","QB"+token,"Earning","base / 2"),("Fixed","QF"+token,"Deduction","100"),("Percent","QP"+token,"Deduction","base * 0.05 / 2")):
             component = frappe.get_doc({"doctype":"Salary Component","salary_component":"QA "+label+" "+token,
                 "salary_component_abbr":abbr,"type":kind,"depends_on_payment_days":0,
-                "accounts":[{"company":"Kingslink","default_account":expense if kind=="Earning" else deductions_account}]}).insert()
+                "accounts":[{"company":"Kingslink","account":expense if kind=="Earning" else deductions_account}]}).insert()
             components.append((component.name,kind,formula))
         structure = frappe.get_doc({"doctype":"Salary Structure","name":"QA-BIMONTHLY-"+token,"company":"Kingslink","currency":"PHP",
             "is_active":"Yes","payroll_frequency":"Bimonthly","payment_account":cash,"mode_of_payment":"Cash"})
