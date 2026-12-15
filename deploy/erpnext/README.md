@@ -54,6 +54,11 @@ database secrets. Credentials are random, remain in private storage, and are not
 default passwords. Owner login is native **Administrator**; the password is the
 private `ERP_ADMIN_PASSWORD`. Never commit the env file, certificates or backups.
 
+Bootstrap creates the editable native `Kingslink Sales Invoice` format from the
+built-in Classic layout, with the native **Default** font using packaged assets.
+It leaves the upstream standard format intact and preserves existing custom
+formats/defaults on later runs. Explicit Google fonts can still require internet.
+
 Default HTTP access is loopback8088. On the shared development server keep that
 binding and use an SSH forward from the development PC:
 

@@ -47,8 +47,24 @@ try:
     owner = frappe.get_doc("User", "Administrator")
     owner.default_app = "kingslink_isp"
     owner.save(ignore_permissions=True)
+    # Keep the native invoice layout editable without changing upstream formats.
+    # The native Default font uses packaged assets instead of Google Fonts.
+    invoice_format = "Kingslink Sales Invoice"
+    if not frappe.db.exists("Print Format", invoice_format):
+        printable = frappe.copy_doc(frappe.get_doc("Print Format", "Sales Invoice Classic"), ignore_no_copy=False)
+        printable.name = invoice_format
+        printable.standard = "No"
+        printable.font = "Default"
+        printable.insert(ignore_permissions=True)
+    else:
+        printable = frappe.get_doc("Print Format", invoice_format)
+        if printable.doc_type != "Sales Invoice" or printable.standard != "No":
+            raise RuntimeError("Existing invoice format preserved; review its identity")
+    if frappe.get_meta("Sales Invoice").default_print_format in (None, "", "Standard", "Sales Invoice Classic"):
+        from frappe.printing.doctype.print_format.print_format import make_default
+        make_default(invoice_format)
     frappe.db.commit()
     frappe.clear_cache()
-    print("Development company Kingslink/PHP, Asia/Manila, Nexus github-light Compact configured.")
+    print("Development company, owner, Nexus theme and editable local-font invoice format configured.")
 finally:
     frappe.destroy()
