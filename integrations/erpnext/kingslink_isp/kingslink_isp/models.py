@@ -46,7 +46,7 @@ def plan_price(doc, old=None):
 
 
 def before_insert(doc):
-    if doc.meta.has_field("external_key") and doc.doctype not in ("ISP Branch", "ISP Gateway") and not doc.external_key:
+    if doc.meta.has_field("external_key") and doc.doctype != "ISP Gateway" and not doc.external_key:
         doc.external_key = str(uuid4())
 
 
@@ -86,12 +86,25 @@ def validate_record(doc):
             doc.set(field, old.get(field))
     if doc.doctype == "ISP Plan":
         plan_price(doc, old)
+        for field in ("due_days", "grace_days"):
+            if not isinstance(doc.get(field), int) or not 0 <= doc.get(field) <= 31:
+                frappe.throw("Plan due and grace days must be whole days between 0 and 31")
         if not 1 <= len(doc.plan_name or "") <= 80: frappe.throw("Plan name must be 1–80 characters")
         if not isinstance(doc.monthly_centavos, int) or not 0 < doc.monthly_centavos <= 100000000: frappe.throw("Use a positive whole centavo price")
         for key in ("download_kbps", "upload_kbps"):
             if not isinstance(doc.get(key), int) or not 64 <= doc.get(key) <= 10000000: frappe.throw("Use whole speeds from 64 to 10,000,000 kbps")
         item = frappe.get_doc("Item", doc.item)
         if item.disabled or item.is_stock_item: frappe.throw("Choose an enabled non-stock service Item")
+    if doc.doctype == "ISP Branch":
+        if doc.get("cost_center"):
+            center = frappe.db.get_value("Cost Center", doc.cost_center, ["company", "is_group", "disabled"], as_dict=True)
+            if not center or center.company != doc.company or center.is_group or center.disabled:
+                frappe.throw("Choose an enabled leaf cost center in this company")
+        if doc.get("collection_account"):
+            account = frappe.db.get_value("Account", doc.collection_account,
+                ["company", "is_group", "disabled", "account_currency", "account_type"], as_dict=True)
+            if not account or account.company != doc.company or account.is_group or account.disabled or account.account_currency != "PHP" or account.account_type not in ("Cash", "Bank"):
+                frappe.throw("Choose an enabled PHP cash or bank collection account in this company")
     if doc.doctype == "ISP Subscription":
         if not internal:
             if old and doc.configuration_revision != old.configuration_revision: frappe.throw("Configuration revision is system generated")

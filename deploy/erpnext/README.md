@@ -41,7 +41,7 @@ From the repository root:
 ```sh
 python3 deploy/erpnext/create-preview.py --directory /home/administrator/isp-erp-development/private
 docker build -f deploy/erpnext/Dockerfile.apps -t kingslink/erpnext-apps:16.63.0 deploy/erpnext
-docker build -f deploy/erpnext/Dockerfile -t kingslink/isp-erpnext:0.1.0 integrations/erpnext
+docker build -f deploy/erpnext/Dockerfile -t kingslink/isp-erpnext:0.2.0 integrations/erpnext
 docker build -f deploy/erpnext/Dockerfile.gateway -t kingslink/vendo-gateway-test:0.45.0 .
 docker compose -p kingslink-erpnext-dev --env-file /home/administrator/isp-erp-development/private/preview.env -f deploy/erpnext/compose.yaml --profile gateway-test config --quiet
 docker compose -p kingslink-erpnext-dev --env-file /home/administrator/isp-erp-development/private/preview.env -f deploy/erpnext/compose.yaml --profile gateway-test up -d

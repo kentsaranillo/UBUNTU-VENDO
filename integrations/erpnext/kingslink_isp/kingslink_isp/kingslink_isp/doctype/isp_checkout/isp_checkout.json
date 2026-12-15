@@ -1,0 +1,222 @@
+{
+  "doctype": "DocType",
+  "name": "ISP Checkout",
+  "module": "Kingslink ISP",
+  "custom": 0,
+  "autoname": "field:checkout_id",
+  "track_changes": 1,
+  "engine": "InnoDB",
+  "field_order": [
+    "branch",
+    "company",
+    "checkout_id",
+    "route",
+    "invoice",
+    "customer",
+    "amount_centavos",
+    "mode",
+    "collection_account",
+    "request_id",
+    "actor",
+    "fingerprint",
+    "state",
+    "checkout_url",
+    "provider_session_id",
+    "provider_payment_id",
+    "payment_entry",
+    "error_code",
+    "credential_cipher",
+    "public_base_url",
+    "active_invoice_key"
+  ],
+  "fields": [
+    {
+      "fieldname": "branch",
+      "label": "Branch",
+      "fieldtype": "Link",
+      "options": "ISP Branch",
+      "reqd": 1
+    },
+    {
+      "fieldname": "company",
+      "label": "Company",
+      "fieldtype": "Link",
+      "options": "Company",
+      "reqd": 1
+    },
+    {
+      "fieldname": "checkout_id",
+      "label": "Checkout Id",
+      "fieldtype": "Data",
+      "unique": 1,
+      "reqd": 1,
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "route",
+      "label": "Route",
+      "fieldtype": "Link",
+      "options": "ISP Payment Route",
+      "reqd": 1
+    },
+    {
+      "fieldname": "invoice",
+      "label": "Invoice",
+      "fieldtype": "Link",
+      "options": "Sales Invoice",
+      "reqd": 1
+    },
+    {
+      "fieldname": "customer",
+      "label": "Customer",
+      "fieldtype": "Link",
+      "options": "Customer",
+      "reqd": 1
+    },
+    {
+      "fieldname": "amount_centavos",
+      "label": "Amount Centavos",
+      "fieldtype": "Int",
+      "reqd": 1
+    },
+    {
+      "fieldname": "mode",
+      "label": "Mode",
+      "fieldtype": "Select",
+      "options": "Test\nLive",
+      "reqd": 1
+    },
+    {
+      "fieldname": "collection_account",
+      "label": "Collection Account",
+      "fieldtype": "Link",
+      "options": "Account",
+      "reqd": 1
+    },
+    {
+      "fieldname": "request_id",
+      "label": "Request Id",
+      "fieldtype": "Data",
+      "unique": 1,
+      "reqd": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "actor",
+      "label": "Actor",
+      "fieldtype": "Link",
+      "options": "User",
+      "reqd": 1
+    },
+    {
+      "fieldname": "fingerprint",
+      "label": "Fingerprint",
+      "fieldtype": "Data",
+      "hidden": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "state",
+      "label": "State",
+      "fieldtype": "Select",
+      "options": "Submitting\nReady\nUncertain\nFailed\nExpired\nPaid\nReview\nTest Verified",
+      "default": "Submitting",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "checkout_url",
+      "label": "Checkout Url",
+      "fieldtype": "Small Text",
+      "read_only": 1
+    },
+    {
+      "fieldname": "provider_session_id",
+      "label": "Provider Session Id",
+      "fieldtype": "Data",
+      "unique": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "provider_payment_id",
+      "label": "Provider Payment Id",
+      "fieldtype": "Data",
+      "unique": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "payment_entry",
+      "label": "Payment Entry",
+      "fieldtype": "Link",
+      "options": "Payment Entry",
+      "read_only": 1
+    },
+    {
+      "fieldname": "error_code",
+      "label": "Error Code",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "credential_cipher",
+      "label": "Credential Cipher",
+      "fieldtype": "Long Text",
+      "hidden": 1,
+      "permlevel": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "public_base_url",
+      "label": "Public Base Url",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "active_invoice_key",
+      "label": "Active Invoice Key",
+      "fieldtype": "Data",
+      "unique": 1,
+      "hidden": 1,
+      "read_only": 1,
+      "no_copy": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "select": 1,
+      "print": 1,
+      "write": 0,
+      "create": 0
+    },
+    {
+      "role": "ISP Owner",
+      "read": 1,
+      "select": 1,
+      "print": 1,
+      "write": 0,
+      "create": 0
+    },
+    {
+      "role": "ISP Finance",
+      "read": 1,
+      "select": 1,
+      "print": 1,
+      "write": 0,
+      "create": 0
+    },
+    {
+      "role": "System Manager",
+      "permlevel": 1,
+      "read": 1,
+      "write": 0
+    },
+    {
+      "role": "ISP Owner",
+      "permlevel": 1,
+      "read": 1,
+      "write": 0
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+> Legacy Vendo workspace reference. The active ISP ERP is now a separate ERPNext application. See [current ISP modules](../integrations/erpnext/MODULES.md) and [development hosting](../deploy/erpnext/README.md). Existing Vendo behavior remains independent.
+
 # One ISP ERP
 
 The ISP dashboard uses one staff login, branch access model and PostgreSQL database for customer service, network operations and the business office. Open **Business** for Purchasing, Expenses, Accounting and Staff. Customer collections remain in Billing. Field installation and support remain in Operations.

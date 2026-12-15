@@ -18,14 +18,14 @@
   "fields": [
     {
       "fieldname": "external_key",
-      "label": "VendoOS Gateway UUID",
+      "label": "Gateway ID",
       "fieldtype": "Data",
       "unique": 1,
       "read_only": 0,
       "no_copy": 1,
       "reqd": 1,
       "set_only_once": 1,
-      "description": "Existing VendoOS mapping UUID. Immutable after creation; this does not adopt any legacy subscriber."
+      "description": "The exact ID advertised by the independent ISP gateway adapter. This does not import Vendo records."
     },
     {
       "fieldname": "gateway_name",

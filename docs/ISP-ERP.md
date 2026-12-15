@@ -1,3 +1,5 @@
+> Legacy Vendo workspace reference. The active ISP ERP is now a separate ERPNext application. See [current ISP modules](../integrations/erpnext/MODULES.md) and [development hosting](../deploy/erpnext/README.md). Existing Vendo behavior remains independent.
+
 # ISP workspace
 
 ISP is one staff workspace inside VendoOS. Open `/isp` or select ISP in the existing console. The former ISP Platform and ISP ERP entries now lead to this same workspace. `/erp` remains a compatible URL for existing bookmarks. Both run in the same server process, use the existing staff login and authorization, and call the existing `/api/admin/isp/*` API. The workspace does not create a separate account system, billing engine, database, or source of truth.

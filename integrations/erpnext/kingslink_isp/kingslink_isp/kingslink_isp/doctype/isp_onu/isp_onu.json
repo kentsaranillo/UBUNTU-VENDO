@@ -1,0 +1,285 @@
+{
+  "doctype": "DocType",
+  "name": "ISP ONU",
+  "module": "Kingslink ISP",
+  "custom": 0,
+  "autoname": "hash",
+  "title_field": "onu_name",
+  "show_title_field_in_link": 1,
+  "search_fields": "onu_name",
+  "track_changes": 1,
+  "engine": "InnoDB",
+  "field_order": [
+    "onu_name",
+    "branch",
+    "adapter",
+    "profile",
+    "olt",
+    "pon_port",
+    "subscription",
+    "serial",
+    "acs_device_id",
+    "binding_key",
+    "enabled",
+    "configuration_revision",
+    "status",
+    "observed_at",
+    "sampled_at",
+    "last_error",
+    "identity_match",
+    "identity_context",
+    "identity_observed_at",
+    "identity_json",
+    "rx_dbm",
+    "rx_valid",
+    "tx_dbm",
+    "tx_valid",
+    "los",
+    "last_inform_at",
+    "last_boot_at",
+    "ssid",
+    "ssid_observed_at"
+  ],
+  "fields": [
+    {
+      "fieldname": "onu_name",
+      "label": "ONU name",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "branch",
+      "label": "Branch",
+      "fieldtype": "Link",
+      "options": "ISP Branch",
+      "reqd": 1,
+      "set_only_once": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "adapter",
+      "label": "GenieACS adapter",
+      "fieldtype": "Link",
+      "options": "ISP Network Adapter",
+      "reqd": 1
+    },
+    {
+      "fieldname": "profile",
+      "label": "Model profile",
+      "fieldtype": "Link",
+      "options": "ISP Network Profile",
+      "reqd": 1
+    },
+    {
+      "fieldname": "olt",
+      "label": "OLT",
+      "fieldtype": "Link",
+      "options": "ISP OLT"
+    },
+    {
+      "fieldname": "pon_port",
+      "label": "PON port",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "subscription",
+      "label": "Subscriber connection",
+      "fieldtype": "Link",
+      "options": "ISP Subscription"
+    },
+    {
+      "fieldname": "serial",
+      "label": "Serial number",
+      "fieldtype": "Data",
+      "reqd": 1
+    },
+    {
+      "fieldname": "acs_device_id",
+      "label": "ACS device ID",
+      "fieldtype": "Data",
+      "reqd": 1
+    },
+    {
+      "fieldname": "binding_key",
+      "label": "Binding key",
+      "fieldtype": "Data",
+      "read_only": 1,
+      "hidden": 1,
+      "unique": 1
+    },
+    {
+      "fieldname": "enabled",
+      "label": "Enabled",
+      "fieldtype": "Check",
+      "default": "0"
+    },
+    {
+      "fieldname": "configuration_revision",
+      "label": "Configuration revision",
+      "fieldtype": "Int",
+      "read_only": 1,
+      "default": "1"
+    },
+    {
+      "fieldname": "status",
+      "label": "Cached status",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "observed_at",
+      "label": "Device observation",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "sampled_at",
+      "label": "Last collected",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "last_error",
+      "label": "Monitoring result",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "identity_match",
+      "label": "Exact identity matched",
+      "fieldtype": "Check",
+      "read_only": 1
+    },
+    {
+      "fieldname": "identity_context",
+      "label": "Observed identity configuration",
+      "fieldtype": "Data",
+      "read_only": 1,
+      "hidden": 1,
+      "no_copy": 1,
+      "permlevel": 9
+    },
+    {
+      "fieldname": "identity_observed_at",
+      "label": "Identity parameter observation",
+      "fieldtype": "Datetime",
+      "read_only": 1,
+      "hidden": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "identity_json",
+      "label": "Observed device identity",
+      "fieldtype": "Code",
+      "options": "JSON",
+      "read_only": 1
+    },
+    {
+      "fieldname": "rx_dbm",
+      "label": "Optical receive dBm",
+      "fieldtype": "Float",
+      "read_only": 1
+    },
+    {
+      "fieldname": "rx_valid",
+      "label": "Receive observed",
+      "fieldtype": "Check",
+      "read_only": 1
+    },
+    {
+      "fieldname": "tx_dbm",
+      "label": "Optical transmit dBm",
+      "fieldtype": "Float",
+      "read_only": 1
+    },
+    {
+      "fieldname": "tx_valid",
+      "label": "Transmit observed",
+      "fieldtype": "Check",
+      "read_only": 1
+    },
+    {
+      "fieldname": "los",
+      "label": "LOS asserted",
+      "fieldtype": "Check",
+      "read_only": 1
+    },
+    {
+      "fieldname": "last_inform_at",
+      "label": "Last inform",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "last_boot_at",
+      "label": "Last boot",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "ssid",
+      "label": "Observed SSID",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "ssid_observed_at",
+      "label": "SSID observed",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 0,
+      "print": 1,
+      "report": 1,
+      "export": 1
+    },
+    {
+      "role": "ISP Owner",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 0,
+      "print": 1,
+      "report": 1,
+      "export": 1
+    },
+    {
+      "role": "ISP Operator",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "print": 1,
+      "report": 1,
+      "export": 0
+    },
+    {
+      "role": "ISP Finance",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "print": 1,
+      "report": 1,
+      "export": 0
+    },
+    {
+      "role": "ISP Viewer",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "print": 1,
+      "report": 1,
+      "export": 0
+    }
+  ]
+}

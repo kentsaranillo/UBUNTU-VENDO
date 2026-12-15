@@ -1,0 +1,169 @@
+{
+  "doctype": "DocType",
+  "name": "ISP Payment Event",
+  "module": "Kingslink ISP",
+  "custom": 0,
+  "autoname": "hash",
+  "track_changes": 1,
+  "engine": "InnoDB",
+  "field_order": [
+    "branch",
+    "company",
+    "route",
+    "checkout",
+    "event_key",
+    "event_id",
+    "raw_hash",
+    "provider_session_id",
+    "provider_payment_id",
+    "amount_centavos",
+    "mode",
+    "state",
+    "payment_entry",
+    "error_code",
+    "source"
+  ],
+  "fields": [
+    {
+      "fieldname": "branch",
+      "label": "Branch",
+      "fieldtype": "Link",
+      "options": "ISP Branch",
+      "reqd": 1
+    },
+    {
+      "fieldname": "company",
+      "label": "Company",
+      "fieldtype": "Link",
+      "options": "Company",
+      "reqd": 1
+    },
+    {
+      "fieldname": "route",
+      "label": "Route",
+      "fieldtype": "Link",
+      "options": "ISP Payment Route",
+      "reqd": 1
+    },
+    {
+      "fieldname": "checkout",
+      "label": "Checkout",
+      "fieldtype": "Link",
+      "options": "ISP Checkout",
+      "reqd": 1
+    },
+    {
+      "fieldname": "event_key",
+      "label": "Event Key",
+      "fieldtype": "Data",
+      "unique": 1,
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "event_id",
+      "label": "Event Id",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "raw_hash",
+      "label": "Raw Hash",
+      "fieldtype": "Data",
+      "hidden": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "provider_session_id",
+      "label": "Provider Session Id",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "provider_payment_id",
+      "label": "Provider Payment Id",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "amount_centavos",
+      "label": "Amount Centavos",
+      "fieldtype": "Int",
+      "read_only": 1
+    },
+    {
+      "fieldname": "mode",
+      "label": "Mode",
+      "fieldtype": "Select",
+      "options": "Test\nLive",
+      "read_only": 1
+    },
+    {
+      "fieldname": "state",
+      "label": "State",
+      "fieldtype": "Select",
+      "options": "Received\nAllocated\nReview\nTest Verified\nRetry",
+      "default": "Received",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "payment_entry",
+      "label": "Payment Entry",
+      "fieldtype": "Link",
+      "options": "Payment Entry",
+      "read_only": 1
+    },
+    {
+      "fieldname": "error_code",
+      "label": "Error Code",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "source",
+      "label": "Source",
+      "fieldtype": "Select",
+      "options": "Webhook\nProvider Read",
+      "default": "Webhook",
+      "read_only": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "select": 1,
+      "print": 1,
+      "write": 0,
+      "create": 0
+    },
+    {
+      "role": "ISP Owner",
+      "read": 1,
+      "select": 1,
+      "print": 1,
+      "write": 0,
+      "create": 0
+    },
+    {
+      "role": "ISP Finance",
+      "read": 1,
+      "select": 1,
+      "print": 1,
+      "write": 0,
+      "create": 0
+    },
+    {
+      "role": "System Manager",
+      "permlevel": 1,
+      "read": 1,
+      "write": 0
+    },
+    {
+      "role": "ISP Owner",
+      "permlevel": 1,
+      "read": 1,
+      "write": 0
+    }
+  ]
+}

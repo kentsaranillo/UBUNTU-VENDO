@@ -1,3 +1,5 @@
+> Legacy Vendo workspace reference. The active ISP ERP is now a separate ERPNext application. See [current ISP modules](../integrations/erpnext/MODULES.md) and [development hosting](../deploy/erpnext/README.md). Existing Vendo behavior remains independent.
+
 # ISP workspace refinement acceptance
 
 One Kingslink company uses one login, customer registry and accounting source across authorized branches. This acceptance pass applies task flows, information hierarchy, interaction and iterative QA from [The Skins Factory UX guide](https://www.theskinsfactory.com/definitive-ui-ux-design-guide#ux-design-process). It is an engineering and rendered-interface review; no customer interviews or human usability study are claimed.

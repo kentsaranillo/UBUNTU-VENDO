@@ -5,14 +5,35 @@ frappe.provide("kingslink_isp.ui");
 	const ui = kingslink_isp.ui;
 	const methods = Object.freeze({
 		dashboard: "kingslink_isp.api.dashboard",
+		directory: "kingslink_isp.api.directory",
+		business_dashboard: "kingslink_isp.api.business_dashboard",
+		prepare_payment: "kingslink_isp.api.prepare_payment",
 		onboard: "kingslink_isp.api.onboard",
 		complete_installation: "kingslink_isp.api.complete_installation",
 		subscription_status: "kingslink_isp.api.subscription_status",
 		network_read: "kingslink_isp.api.network_read",
 		pppoe_credentials: "kingslink_isp.api.pppoe_credentials",
 		set_hold: "kingslink_isp.api.set_hold",
+		operations_dashboard: "kingslink_isp.operations.dashboard",
+		work_order_detail: "kingslink_isp.operations.work_order_detail",
+		create_work_order: "kingslink_isp.operations.create_work_order",
+		update_work_order: "kingslink_isp.operations.update_work_order",
+		save_fiber_node: "kingslink_isp.operations.save_fiber_node",
+		reserve_fiber: "kingslink_isp.operations.reserve_fiber",
+		transition_fiber: "kingslink_isp.operations.transition_fiber",
+		link_work_material: "kingslink_isp.operations.link_work_material",
+		create_issue: "kingslink_isp.operations.create_issue",
+		update_issue: "kingslink_isp.operations.update_issue",
+		network_dashboard: "kingslink_isp.network_management.network_dashboard",
+		onu_details: "kingslink_isp.network_management.onu_details",
+		queue_network_action: "kingslink_isp.network_management.queue_action",
+		cancel_network_action: "kingslink_isp.network_management.cancel_action",
+		record_olt_sample: "kingslink_isp.network_management.record_olt_sample",
+		reconcile_checkout: "kingslink_isp.payments.reconcile_checkout",
 	});
-	const writes = new Set(["onboard", "complete_installation", "pppoe_credentials", "set_hold"]);
+	const writes = new Set(["onboard", "complete_installation", "pppoe_credentials", "set_hold", "prepare_payment",
+		"create_work_order", "update_work_order", "save_fiber_node", "reserve_fiber", "transition_fiber", "link_work_material",
+		"create_issue", "update_issue", "queue_network_action", "cancel_network_action", "record_olt_sample", "reconcile_checkout"]);
 
 	ui.call = function (operation, args = {}) {
 		if (!Object.hasOwn(methods, operation)) return Promise.reject(new Error(__("Unsupported ISP operation")));
@@ -31,6 +52,70 @@ frappe.provide("kingslink_isp.ui");
 		bytes[8] = (bytes[8] & 63) | 128;
 		const hex = [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");
 		return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+	};
+	ui.route = () => Array.isArray(frappe.get_route()) ? frappe.get_route() : [];
+	ui.form_context = function (frm) {
+		const user = frappe.session.user, doctype = frm.doc.doctype, name = frm.doc.name;
+		const revision = frm.doc.configuration_revision ?? frm.doc.revision;
+		const modified = frm.doc.modified;
+		return () => {
+			const route = ui.route();
+			return frappe.session.user === user && frm.doc.doctype === doctype && frm.doc.name === name &&
+				route[0] === "Form" && route[1] === doctype && route[2] === name &&
+				(revision != null ? (frm.doc.configuration_revision ?? frm.doc.revision) === revision : frm.doc.modified === modified);
+		};
+	};
+	ui.native_new = function (doctype, values = {}) {
+		if (typeof frappe.model.can_create === "function" && !frappe.model.can_create(doctype)) return;
+		frappe.new_doc(doctype, values);
+	};
+	ui.pay = async function (subscription, current = () => true) {
+		const result = await ui.call("prepare_payment", { subscription });
+		if (!current()) return;
+		const doc = result?.payment_entry;
+		if (!doc || doc.doctype !== "Payment Entry" || Number(doc.docstatus || 0) !== 0) throw new Error(__("A payment draft was not confirmed."));
+		const synced = frappe.model.sync(doc);
+		const draft = Array.isArray(synced) ? synced[0] : doc;
+		if (!draft?.name) throw new Error(__("A payment draft was not confirmed."));
+		frappe.set_route("Form", "Payment Entry", draft.name);
+	};
+	ui.rpc_dialog = function ({ title, fields, operation, payload, current = () => true, primary = __("Save"), retryable = true, on_complete = () => {} }) {
+		if (!current()) return;
+		let busy = false, frozen = null, reload = false, closed = false;
+		const dialog = new frappe.ui.Dialog({ title, fields, primary_action_label: primary, primary_action: async values => {
+			if (busy || closed || !current()) return;
+			if (reload) { dialog.hide(); on_complete(); return; }
+			dialog.$body.find(".isp-form-message").remove();
+			if (!frozen) {
+				try { frozen = Object.freeze(payload(values)); }
+				catch (error) { $("<p class='isp-form-message text-danger' role='alert'></p>").text(ui.error_message(error)).appendTo(dialog.$body); return; }
+			}
+			busy = true; dialog.get_primary_btn().prop("disabled", true);
+			try {
+				const result = await ui.call(operation, frozen);
+				if (closed || !current()) return;
+				dialog.hide(); on_complete(result);
+			} catch (error) {
+				if (closed || !current()) return;
+				$("<p class='isp-form-message text-danger' role='alert'></p>").text(ui.error_message(error)).appendTo(dialog.$body);
+				if (ui.uncertain(error)) {
+					ui.lock_controls(dialog, true);
+					reload = !retryable;
+					dialog.get_primary_btn().text(retryable ? __("Retry same request") : __("Reload record"));
+				} else {
+					frozen = null; ui.lock_controls(dialog, false); dialog.get_primary_btn().text(primary);
+				}
+			} finally { busy = false; if (!closed && current()) dialog.get_primary_btn().prop("disabled", false); }
+		} });
+		dialog.$wrapper.addClass("isp-native-dialog");
+		ui.record_dialogs ||= new Set(); ui.record_dialogs.add(dialog);
+		if (!ui.record_dialog_watch) { frappe.router.on("change", () => [...ui.record_dialogs].forEach(open => open.hide())); ui.record_dialog_watch = true; }
+		dialog.$wrapper.on("hidden.bs.modal.isp", () => {
+			closed = true; frozen = null;
+			for (const field of Object.values(dialog.fields_dict)) if (field.df?.fieldtype === "Password") { field.$input?.val(""); field.df.default = ""; field.value = ""; field.last_value = ""; }
+			ui.record_dialogs.delete(dialog); dialog.$wrapper.remove();
+		});
+		dialog.show(); ui.label_controls(dialog); return dialog;
 	};
 
 	ui.error_message = function (error) {

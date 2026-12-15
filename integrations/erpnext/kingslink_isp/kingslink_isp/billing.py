@@ -47,10 +47,11 @@ def ensure_dates(sub, start, end, today):
                     "custom_isp_subscription": sub.name, "custom_isp_period_key": key,
                     "is_pos": 0, "update_stock": 0})
     company = frappe.get_doc("Company", sub.company)
+    cost_center = frappe.db.get_value("ISP Branch", sub.branch, "cost_center") or company.cost_center
     invoice.append("items", {"item_code": snapshot["item"], "qty": 1,
                              "rate": Decimal(snapshot["monthly_centavos"]) / 100,
                              "income_account": company.default_income_account,
-                             "cost_center": company.cost_center,
+                             "cost_center": cost_center,
                              "description": snapshot["plan_name"] + " / " + start.isoformat() + " to " + end.isoformat()})
     invoice.set_missing_values()
     invoice.insert(ignore_permissions=True)
@@ -163,8 +164,10 @@ def validate_native(doc, method=None):
             if not doc.get("custom_isp_branch"): doc.custom_isp_branch = subscription_branch
     if doc.doctype == "Payment Entry":
         for row in doc.references:
-            if row.reference_doctype == "Sales Invoice":
-                branch = frappe.db.get_value("Sales Invoice", row.reference_name, "custom_isp_branch")
+            if row.reference_doctype in ("Sales Invoice", "Purchase Invoice", "Purchase Order"):
+                branch = frappe.db.get_value(row.reference_doctype, row.reference_name, "custom_isp_branch")
+                if not internal:
+                    frappe.get_doc(row.reference_doctype, row.reference_name).check_permission("read")
                 if branch: branches.add(branch)
         if len(branches) > 1: frappe.throw("One ISP branch per payment entry")
         if branches: doc.custom_isp_branch = next(iter(branches))

@@ -20,7 +20,9 @@
     "monthly_centavos",
     "download_kbps",
     "upload_kbps",
-    "enabled"
+    "enabled",
+    "due_days",
+    "grace_days"
   ],
   "fields": [
     {
@@ -100,6 +102,18 @@
       "label": "Enabled",
       "fieldtype": "Check",
       "default": "1"
+    },
+    {
+      "fieldname": "due_days",
+      "label": "Postpaid Due Days",
+      "fieldtype": "Int",
+      "default": "7"
+    },
+    {
+      "fieldname": "grace_days",
+      "label": "Grace Days",
+      "fieldtype": "Int",
+      "default": "0"
     }
   ],
   "permissions": [

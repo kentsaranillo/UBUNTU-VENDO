@@ -15,7 +15,7 @@ frappe.ui.form.on("ISP Subscription", {
 		const has_configuration_revision = Number.isSafeInteger(configuration_revision) && configuration_revision > 0;
 		const current = () => frappe.session.user === user && !frm.is_new() && frm.doc.name === name &&
 			(has_configuration_revision ? Number(frm.doc.configuration_revision) === configuration_revision : frm.doc.modified === modified) &&
-			frappe.get_route()[0] === "Form" && frappe.get_route()[1] === "ISP Subscription" && frappe.get_route()[2] === name;
+			Array.isArray(frappe.get_route()) && frappe.get_route()[0] === "Form" && frappe.get_route()[1] === "ISP Subscription" && frappe.get_route()[2] === name;
 		const ready = () => {
 			if (!current()) return;
 			kingslink_isp.ui.label_controls(frm);
@@ -39,6 +39,25 @@ frappe.ui.form.on("ISP Subscription", {
 				if (current()) frm.dashboard.set_headline(__("Gateway status unavailable. The saved record is unchanged."));
 			});
 			const roles = frappe.user_roles || [];
+			kingslink_isp.ui.call("directory", { branch: frm.doc.branch, query: name, offset: 0, limit: 1, status: "All" }).then(data => {
+				if (!current()) return;
+				const row = data.rows?.find(row => row.name === name); if (!row) return;
+				if (data.permissions?.finance && Number(row.outstanding_amount) > 0 && frappe.model.can_create?.("Payment Entry")) {
+					let preparing = false;
+					add_action(__("Pay"), async () => {
+						if (preparing || !current()) return;
+						if (frm.is_dirty()) { frappe.msgprint(__("Save the subscriber changes first.")); return; }
+						preparing = true;
+						try { await kingslink_isp.ui.pay(name, current); }
+						catch (error) { if (current()) frappe.msgprint(kingslink_isp.ui.error_message(error)); }
+						finally { preparing = false; }
+					});
+				}
+				if (row.invoice && kingslink_isp.ui.can_read("Sales Invoice")) {
+					add_action(__("Invoice"), () => frappe.set_route("Form", "Sales Invoice", row.invoice));
+					add_action(__("Print"), () => frappe.set_route("print", "Sales Invoice", row.invoice));
+				}
+			}).catch(() => { /* Invoice actions stay hidden when the scoped read is unavailable. */ });
 			if (["System Manager", "ISP Owner"].some(role => roles.includes(role)) && !frm.doc.closed) {
 				add_action(frm.doc.manual_hold ? __("Release hold") : __("Suspend"), () => {
 					if (!current()) return;

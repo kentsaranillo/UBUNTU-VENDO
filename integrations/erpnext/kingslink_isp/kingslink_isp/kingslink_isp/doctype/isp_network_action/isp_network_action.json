@@ -1,0 +1,227 @@
+{
+  "doctype": "DocType",
+  "name": "ISP Network Action",
+  "module": "Kingslink ISP",
+  "custom": 0,
+  "autoname": "hash",
+  "title_field": "operation",
+  "show_title_field_in_link": 1,
+  "search_fields": "operation",
+  "track_changes": 1,
+  "engine": "InnoDB",
+  "field_order": [
+    "branch",
+    "onu",
+    "adapter",
+    "profile",
+    "operation",
+    "state",
+    "request_id",
+    "fingerprint",
+    "actor",
+    "reason",
+    "onu_revision",
+    "adapter_revision",
+    "profile_revision",
+    "payload_cipher",
+    "task_id",
+    "submitted_at",
+    "finished_at",
+    "last_error",
+    "acknowledgement",
+    "configuration_revision"
+  ],
+  "fields": [
+    {
+      "fieldname": "branch",
+      "label": "Branch",
+      "fieldtype": "Link",
+      "options": "ISP Branch",
+      "reqd": 1,
+      "set_only_once": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "onu",
+      "label": "ONU",
+      "fieldtype": "Link",
+      "options": "ISP ONU",
+      "reqd": 1
+    },
+    {
+      "fieldname": "adapter",
+      "label": "Frozen adapter",
+      "fieldtype": "Link",
+      "options": "ISP Network Adapter",
+      "read_only": 1
+    },
+    {
+      "fieldname": "profile",
+      "label": "Frozen profile",
+      "fieldtype": "Link",
+      "options": "ISP Network Profile",
+      "read_only": 1
+    },
+    {
+      "fieldname": "operation",
+      "label": "Operation",
+      "fieldtype": "Select",
+      "options": "refresh\nreboot\nwifi",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "state",
+      "label": "State",
+      "fieldtype": "Select",
+      "options": "Queued\nSubmitting\nPending\nAcknowledged\nObserved\nUncertain\nFailed\nCancelled",
+      "reqd": 1,
+      "default": "Queued",
+      "read_only": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "request_id",
+      "label": "Request UUID",
+      "fieldtype": "Data",
+      "read_only": 1,
+      "unique": 1
+    },
+    {
+      "fieldname": "fingerprint",
+      "label": "Request verifier",
+      "fieldtype": "Data",
+      "read_only": 1,
+      "hidden": 1,
+      "permlevel": 9
+    },
+    {
+      "fieldname": "actor",
+      "label": "Requested by",
+      "fieldtype": "Link",
+      "options": "User",
+      "read_only": 1
+    },
+    {
+      "fieldname": "reason",
+      "label": "Review reason",
+      "fieldtype": "Small Text",
+      "read_only": 1
+    },
+    {
+      "fieldname": "onu_revision",
+      "label": "ONU revision",
+      "fieldtype": "Int",
+      "read_only": 1
+    },
+    {
+      "fieldname": "adapter_revision",
+      "label": "Adapter revision",
+      "fieldtype": "Int",
+      "read_only": 1
+    },
+    {
+      "fieldname": "profile_revision",
+      "label": "Profile revision",
+      "fieldtype": "Int",
+      "read_only": 1
+    },
+    {
+      "fieldname": "payload_cipher",
+      "label": "Encrypted command",
+      "fieldtype": "Long Text",
+      "read_only": 1,
+      "hidden": 1,
+      "permlevel": 9
+    },
+    {
+      "fieldname": "task_id",
+      "label": "ACS task ID",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "submitted_at",
+      "label": "Submission started",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "finished_at",
+      "label": "Outcome recorded",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "last_error",
+      "label": "Result",
+      "fieldtype": "Small Text",
+      "read_only": 1
+    },
+    {
+      "fieldname": "acknowledgement",
+      "label": "Provider acknowledgement",
+      "fieldtype": "Small Text",
+      "read_only": 1
+    },
+    {
+      "fieldname": "configuration_revision",
+      "label": "Configuration revision",
+      "fieldtype": "Int",
+      "read_only": 1,
+      "default": "1"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "print": 1,
+      "report": 1,
+      "export": 1
+    },
+    {
+      "role": "ISP Owner",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "print": 1,
+      "report": 1,
+      "export": 1
+    },
+    {
+      "role": "ISP Operator",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "print": 1,
+      "report": 1,
+      "export": 0
+    },
+    {
+      "role": "ISP Finance",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "print": 1,
+      "report": 1,
+      "export": 0
+    },
+    {
+      "role": "ISP Viewer",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "print": 1,
+      "report": 1,
+      "export": 0
+    }
+  ]
+}

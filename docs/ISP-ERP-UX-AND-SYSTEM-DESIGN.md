@@ -1,3 +1,5 @@
+> Legacy Vendo workspace reference. The active ISP ERP is now a separate ERPNext application. See [current ISP modules](../integrations/erpnext/MODULES.md) and [development hosting](../deploy/erpnext/README.md). Existing Vendo behavior remains independent.
+
 # Kingslink ISP ERP: operator experience and system design
 
 Current interface detail and local acceptance: [0.43.0 workspace refinement](ISP-UX-REFINEMENT.md). Company reports now sit under **Business → Accounting → Accounting tools**; the core service flow and backend boundaries below remain authoritative.

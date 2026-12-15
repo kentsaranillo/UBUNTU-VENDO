@@ -1,0 +1,132 @@
+{
+  "doctype": "DocType",
+  "name": "ISP Fiber Node",
+  "module": "Kingslink ISP",
+  "custom": 0,
+  "autoname": "hash",
+  "track_changes": 1,
+  "engine": "InnoDB",
+  "field_order": [
+    "branch",
+    "company",
+    "revision",
+    "kind",
+    "label",
+    "parent_node",
+    "latitude",
+    "longitude",
+    "capacity",
+    "enabled",
+    "has_coordinates"
+  ],
+  "fields": [
+    {
+      "fieldname": "branch",
+      "label": "Branch",
+      "fieldtype": "Link",
+      "options": "ISP Branch",
+      "reqd": 1,
+      "in_standard_filter": 1
+    },
+    {
+      "fieldname": "company",
+      "label": "Company",
+      "fieldtype": "Link",
+      "options": "Company",
+      "reqd": 1
+    },
+    {
+      "fieldname": "revision",
+      "label": "Revision",
+      "fieldtype": "Int",
+      "default": "1",
+      "read_only": 1,
+      "hidden": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "kind",
+      "label": "Kind",
+      "fieldtype": "Select",
+      "options": "OLT\nPON\nFDT\nNAP",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "label",
+      "label": "Label",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "parent_node",
+      "label": "Parent Node",
+      "fieldtype": "Link",
+      "options": "ISP Fiber Node"
+    },
+    {
+      "fieldname": "latitude",
+      "label": "Latitude",
+      "fieldtype": "Float",
+      "precision": "7"
+    },
+    {
+      "fieldname": "longitude",
+      "label": "Longitude",
+      "fieldtype": "Float",
+      "precision": "7"
+    },
+    {
+      "fieldname": "capacity",
+      "label": "Capacity",
+      "fieldtype": "Int",
+      "default": "0"
+    },
+    {
+      "fieldname": "enabled",
+      "label": "Enabled",
+      "fieldtype": "Check",
+      "default": "1"
+    },
+    {
+      "fieldname": "has_coordinates",
+      "label": "Coordinates recorded",
+      "fieldtype": "Check",
+      "default": "0",
+      "read_only": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "select": 1,
+      "print": 1
+    },
+    {
+      "role": "ISP Owner",
+      "read": 1,
+      "select": 1,
+      "print": 1
+    },
+    {
+      "role": "ISP Operator",
+      "read": 1,
+      "select": 1,
+      "print": 1
+    },
+    {
+      "role": "ISP Finance",
+      "read": 1,
+      "select": 1,
+      "print": 1
+    },
+    {
+      "role": "ISP Viewer",
+      "read": 1,
+      "select": 1,
+      "print": 1
+    }
+  ]
+}

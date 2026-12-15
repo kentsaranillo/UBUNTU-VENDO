@@ -123,7 +123,7 @@ def onboard(request_id, branch, plan, gateway, customer_name, billing_mode="Prep
     customer.update({"customer_name": customer_name.strip(), "customer_type": "Individual",
                      "custom_isp_branch": branch, "custom_isp_external_key": str(uuid4())})
     customer.insert(ignore_permissions=True)
-    snapshot = {field: rate.get(field) for field in ("name", "plan_name", "item", "monthly_centavos", "access_kind", "download_kbps", "upload_kbps", "modified")}
+    snapshot = {field: rate.get(field) for field in ("name", "plan_name", "item", "monthly_centavos", "access_kind", "download_kbps", "upload_kbps", "due_days", "grace_days", "modified")}
     snapshot["modified"] = str(snapshot["modified"])
     sub = frappe.new_doc("ISP Subscription")
     sub.update({"company": location.company, "branch": branch, "gateway": gateway, "customer": customer.name,
@@ -132,7 +132,7 @@ def onboard(request_id, branch, plan, gateway, customer_name, billing_mode="Prep
                 "username": username, "password": password, "mac_address": mac_address or "", "ip_address": ip_address or "",
                 "phone": phone or "", "address": address or "", "onboard_request_id": request_id,
                 "onboard_fingerprint": fingerprint, "installation_status": "Pending", "desired_enabled": 0,
-                "due_days": 7, "grace_days": 0})
+                "due_days": int(rate.due_days if rate.due_days is not None else 7), "grace_days": int(rate.grace_days or 0)})
     save_internal(sub)
     bridge.upsert(sub)  # Establishes ownership only. Never grants paid access.
     return {"subscription": sub.name, "customer": customer.name, "replayed": False}
@@ -235,3 +235,94 @@ def network_read(branch, kind):
         return {"available": True, "kind": kind, "data": data}
     except bridge.BridgeError as error:
         return {"available": False, "kind": kind, "state": str(error), "data": None}
+
+
+def _directory_number(value, default, minimum, maximum):
+    if value is None: return default
+    text = str(value)
+    if not text.isdecimal() or not minimum <= int(text) <= maximum:
+        frappe.throw("Invalid directory page")
+    return int(text)
+
+
+@frappe.whitelist()
+def directory(branch, query="", offset=0, limit=50, status="All"):
+    """Paginated branch directory; ledger balances are read, never inferred as cash."""
+    access.require(branch)
+    offset = _directory_number(offset, 0, 0, 10000000)
+    limit = _directory_number(limit, 50, 1, 100)
+    if not isinstance(query, str) or len(query) > 120: frappe.throw("Search is too long")
+    if status not in ("All", "installation", "active", "suspended", "overdue", "unpaid"):
+        frappe.throw("Choose a supported customer filter")
+    clauses, values = ["s.branch=%s"], [branch]
+    if query.strip():
+        clauses.append("(s.customer_name LIKE %s OR s.name LIKE %s OR s.phone LIKE %s)")
+        term = "%" + query.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        values.extend([term] * 3)
+    outstanding = """EXISTS (SELECT 1 FROM `tabISP Billing Period` p JOIN `tabSales Invoice` i ON i.name=p.invoice
+        WHERE p.subscription=s.name AND i.docstatus=1 AND i.is_return=0 AND i.outstanding_amount>0"""
+    if status == "installation": clauses.append("s.installation_status='Pending' AND s.closed=0")
+    elif status == "active":
+        clauses.append("s.desired_enabled=1 AND s.desired_until>%s AND s.manual_hold=0 AND s.closed=0")
+        values.append(now_datetime())
+    elif status == "suspended":
+        clauses.append("(s.manual_hold=1 OR s.closed=1 OR (s.installation_status='Complete' AND (s.desired_enabled=0 OR s.desired_until IS NULL OR s.desired_until<=%s)))")
+        values.append(now_datetime())
+    elif status == "unpaid": clauses.append(outstanding + ")")
+    elif status == "overdue":
+        clauses.append(outstanding + " AND p.due_date < %s)")
+        values.append(getdate(now_datetime()))
+    where = " AND ".join(clauses)
+    total = frappe.db.sql("SELECT COUNT(*) FROM `tabISP Subscription` s WHERE " + where, values)[0][0]
+    fields = ",".join("s.`" + field + "`" for field in PUBLIC_FIELDS + ["branch", "phone"])
+    rows = frappe.db.sql("SELECT " + fields + " FROM `tabISP Subscription` s WHERE " + where +
+                         " ORDER BY s.creation DESC,s.name DESC LIMIT %s OFFSET %s", values + [limit, offset], as_dict=True)
+    names = [row.name for row in rows]
+    invoices = {}
+    if names:
+        marks = ",".join(["%s"] * len(names))
+        bills = frappe.db.sql("""SELECT p.subscription,p.invoice,p.due_date,p.period_start,
+            i.outstanding_amount,i.grand_total FROM `tabISP Billing Period` p
+            JOIN `tabSales Invoice` i ON i.name=p.invoice
+            WHERE p.subscription IN (""" + marks + """) AND i.docstatus=1 AND i.is_return=0
+            ORDER BY p.period_start DESC,p.name DESC""", names, as_dict=True)
+        for bill in bills: invoices.setdefault(bill.subscription, []).append(bill)
+    today = getdate(now_datetime())
+    result = []
+    for row in rows:
+        item = public(row)
+        bills = invoices.get(row.name, [])
+        unpaid = sorted([bill for bill in bills if float(bill.outstanding_amount or 0) > 0], key=lambda bill: (getdate(bill.due_date), bill.invoice))
+        item.update(branch=branch, phone=row.phone, plan_name=frappe.db.get_value("ISP Plan", row.plan, "plan_name"),
+                    outstanding_amount=sum(float(b.outstanding_amount) for b in unpaid),
+                    invoice=(unpaid[0] if unpaid else bills[0] if bills else {}).get("invoice"),
+                    billing_status="Not billed" if not bills else "Overdue" if any(getdate(b.due_date) < today for b in unpaid) else "Due" if unpaid else "Paid")
+        result.append(item)
+    return {"rows": result, "offset": offset, "limit": limit, "has_more": offset + len(rows) < total,
+            "total": total, "permissions": {"finance": bool(access.roles() & access.FINANCE),
+            "operate": bool(access.roles() & access.OPERATE), "owner": bool(access.roles() & access.OWNER)}}
+
+
+@frappe.whitelist(methods=["POST"])
+def prepare_payment(subscription):
+    """Open a native payment draft. Preparing it cannot post or enable access."""
+    sub = frappe.get_doc("ISP Subscription", subscription)
+    access.require(sub.branch, access.FINANCE)
+    from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+    rows = frappe.db.sql("""SELECT i.name FROM `tabSales Invoice` i JOIN `tabISP Billing Period` p ON p.invoice=i.name
+        WHERE p.subscription=%s AND i.docstatus=1 AND i.is_return=0 AND i.outstanding_amount>0
+        ORDER BY p.due_date,p.period_start,p.name LIMIT 1""", sub.name, as_dict=True)
+    if not rows: frappe.throw("This customer has no unpaid submitted invoice")
+    invoice = frappe.get_doc("Sales Invoice", rows[0].name)
+    invoice.check_permission("read")
+    frappe.has_permission("Payment Entry", "create", throw=True)
+    account = frappe.db.get_value("ISP Branch", sub.branch, "collection_account")
+    draft = get_payment_entry("Sales Invoice", invoice.name, bank_account=account or None)
+    draft.custom_isp_branch = sub.branch
+    return {"invoice": invoice.name, "payment_entry": draft.as_dict()}
+
+
+@frappe.whitelist()
+def business_dashboard(branch):
+    from .business import dashboard as read_business
+    return read_business(branch)

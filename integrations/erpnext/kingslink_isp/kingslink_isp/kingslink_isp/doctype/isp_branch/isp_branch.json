@@ -10,10 +10,14 @@
   "track_changes": 1,
   "engine": "InnoDB",
   "field_order": [
-    "external_key",
     "branch_name",
     "company",
     "enabled",
+    "cost_center",
+    "collection_account",
+    "hr_branch",
+    "adapter_settings",
+    "external_key",
     "bridge_url",
     "bridge_key_id",
     "bridge_secret",
@@ -22,14 +26,14 @@
   "fields": [
     {
       "fieldname": "external_key",
-      "label": "VendoOS Branch UUID",
+      "label": "Gateway Branch ID",
       "fieldtype": "Data",
       "unique": 1,
       "read_only": 0,
       "no_copy": 1,
-      "reqd": 1,
+      "reqd": 0,
       "set_only_once": 1,
-      "description": "Existing VendoOS mapping UUID. Immutable after creation; this does not adopt any legacy subscriber."
+      "description": "Generated for a new ISP branch. An explicit adapter mapping can be supplied before creation; existing IDs cannot change."
     },
     {
       "fieldname": "branch_name",
@@ -69,6 +73,30 @@
       "fieldname": "bridge_ca_path",
       "label": "Bridge Ca Path",
       "fieldtype": "Data"
+    },
+    {
+      "fieldname": "cost_center",
+      "label": "Cost Center",
+      "fieldtype": "Link",
+      "options": "Cost Center"
+    },
+    {
+      "fieldname": "collection_account",
+      "label": "Collection Account",
+      "fieldtype": "Link",
+      "options": "Account"
+    },
+    {
+      "fieldname": "hr_branch",
+      "label": "Staff Branch",
+      "fieldtype": "Link",
+      "options": "Branch"
+    },
+    {
+      "fieldname": "adapter_settings",
+      "label": "Gateway Adapter",
+      "fieldtype": "Section Break",
+      "collapsible": 1
     }
   ],
   "permissions": [

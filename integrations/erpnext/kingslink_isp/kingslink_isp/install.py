@@ -19,13 +19,19 @@ def after_install():
                           dict(fieldname="custom_isp_subscription", label="ISP Subscription", fieldtype="Link", options="ISP Subscription", read_only=1),
                           dict(fieldname="custom_isp_period_key", label="ISP Period", fieldtype="Data", unique=1, read_only=1, no_copy=1)],
         "Payment Entry": [dict(fieldname="custom_isp_branch", label="ISP Branch", fieldtype="Link", options="ISP Branch", read_only=1)],
+        "Issue": [dict(fieldname="custom_isp_branch", label="ISP Branch", fieldtype="Link", options="ISP Branch", read_only=1),
+                  dict(fieldname="custom_isp_subscription", label="ISP Subscription", fieldtype="Link", options="ISP Subscription", read_only=1)],
     }
     create_custom_fields(fields, update=True)
+    # Business native-document field registration is owned by business.py.
+    from . import business
+    business.install_fields()
+    operation_indexes()
     if not frappe.db.has_index("tabISP Branch Access", "isp_branch_user_unique"):
         frappe.db.add_unique("ISP Branch Access", ["branch", "user"], "isp_branch_user_unique")
     # Add these roles without replacing ERPNext's existing permission rows.
     from frappe.permissions import add_permission, update_permission_property
-    for doctype in ("Customer", "Sales Invoice", "Payment Entry", "Item", "Company", "Account"):
+    for doctype in ("Customer", "Sales Invoice", "Payment Entry", "Item", "Company", "Account", "Issue"):
         for role in ("ISP Owner", "ISP Finance", "ISP Operator", "ISP Viewer"):
             if doctype == "Account" and role not in ("ISP Owner", "ISP Finance"): continue
             if not frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0}):
@@ -59,3 +65,16 @@ def backfill_plan_prices():
         frappe.db.sql("""UPDATE `tabISP Plan` SET monthly_price=monthly_centavos/100, currency='PHP'
                          WHERE (monthly_price IS NULL OR monthly_price=0)
                          AND monthly_centavos>0""")
+
+
+def operation_indexes():
+    for doctype, columns, index in (
+        ("ISP Work Order", ["branch", "modified"], "isp_work_branch"),
+        ("ISP Work Order", ["subscription", "kind", "status"], "isp_work_subscriber"),
+        ("ISP Fiber Node", ["branch", "kind"], "isp_fiber_branch"),
+        ("ISP Fiber Connection", ["branch", "modified"], "isp_drop_branch"),
+        ("ISP Fiber Connection", ["nap", "state"], "isp_drop_nap"),
+        ("ISP Operation Request", ["branch", "creation"], "isp_request_branch"),
+    ):
+        if frappe.db.exists("DocType", doctype) and not frappe.db.has_index("tab" + doctype, index):
+            frappe.db.add_index(doctype, columns, index)

@@ -1,0 +1,161 @@
+{
+  "doctype": "DocType",
+  "name": "ISP Fiber Connection",
+  "module": "Kingslink ISP",
+  "custom": 0,
+  "autoname": "hash",
+  "track_changes": 1,
+  "engine": "InnoDB",
+  "field_order": [
+    "branch",
+    "company",
+    "revision",
+    "subscription",
+    "customer",
+    "nap",
+    "port",
+    "state",
+    "latitude",
+    "longitude",
+    "serial_no",
+    "slot_key",
+    "subscriber_key",
+    "has_coordinates"
+  ],
+  "fields": [
+    {
+      "fieldname": "branch",
+      "label": "Branch",
+      "fieldtype": "Link",
+      "options": "ISP Branch",
+      "reqd": 1,
+      "in_standard_filter": 1
+    },
+    {
+      "fieldname": "company",
+      "label": "Company",
+      "fieldtype": "Link",
+      "options": "Company",
+      "reqd": 1
+    },
+    {
+      "fieldname": "revision",
+      "label": "Revision",
+      "fieldtype": "Int",
+      "default": "1",
+      "read_only": 1,
+      "hidden": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "subscription",
+      "label": "Subscription",
+      "fieldtype": "Link",
+      "options": "ISP Subscription",
+      "reqd": 1
+    },
+    {
+      "fieldname": "customer",
+      "label": "Customer",
+      "fieldtype": "Link",
+      "options": "Customer",
+      "reqd": 1
+    },
+    {
+      "fieldname": "nap",
+      "label": "Nap",
+      "fieldtype": "Link",
+      "options": "ISP Fiber Node",
+      "reqd": 1
+    },
+    {
+      "fieldname": "port",
+      "label": "Port",
+      "fieldtype": "Int",
+      "reqd": 1
+    },
+    {
+      "fieldname": "state",
+      "label": "State",
+      "fieldtype": "Select",
+      "options": "Reserved\nConnected\nReleased",
+      "default": "Reserved",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "latitude",
+      "label": "Latitude",
+      "fieldtype": "Float",
+      "precision": "7"
+    },
+    {
+      "fieldname": "longitude",
+      "label": "Longitude",
+      "fieldtype": "Float",
+      "precision": "7"
+    },
+    {
+      "fieldname": "serial_no",
+      "label": "Serial No",
+      "fieldtype": "Link",
+      "options": "Serial No"
+    },
+    {
+      "fieldname": "slot_key",
+      "label": "Slot Key",
+      "fieldtype": "Data",
+      "unique": 1,
+      "hidden": 1,
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "subscriber_key",
+      "label": "Subscriber Key",
+      "fieldtype": "Data",
+      "unique": 1,
+      "hidden": 1,
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "has_coordinates",
+      "label": "Coordinates recorded",
+      "fieldtype": "Check",
+      "default": "0",
+      "read_only": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "select": 1,
+      "print": 1
+    },
+    {
+      "role": "ISP Owner",
+      "read": 1,
+      "select": 1,
+      "print": 1
+    },
+    {
+      "role": "ISP Operator",
+      "read": 1,
+      "select": 1,
+      "print": 1
+    },
+    {
+      "role": "ISP Finance",
+      "read": 1,
+      "select": 1,
+      "print": 1
+    },
+    {
+      "role": "ISP Viewer",
+      "read": 1,
+      "select": 1,
+      "print": 1
+    }
+  ]
+}

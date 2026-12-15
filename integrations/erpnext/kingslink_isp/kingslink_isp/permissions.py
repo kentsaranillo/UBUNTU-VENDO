@@ -103,3 +103,6 @@ def native_permission(doc, user=None, permission_type=None, ptype=None):
     if permission_type in ("create", "write", "submit", "cancel", "delete", "amend") and not roles(user) & FINANCE:
         return False
     return True  # Frappe still enforces native role and user permissions.
+
+
+def issue_query(user=None): return native_query("Issue", user)
