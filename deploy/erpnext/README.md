@@ -80,7 +80,9 @@ not as customer VLANs or WAN addresses.
 
 The pinned frontend image preserves browser Host/Origin (including the host
 port), while the fixed `X-Frappe-Site-Name` selects the isolated ERP site. Native
-Socket.IO origin and session checks remain enabled. Its authenticated internal
+same-origin polling GETs omit Origin, so only an absent header falls back to the
+public scheme/host. Provided Origin values are never replaced. Socket.IO origin
+and session checks remain enabled. Its authenticated internal
 requests use `backend:8000`, rather than attempting to reach the PC's tunnel.
 The image build fails if the pinned upstream proxy rules change unexpectedly.
 
