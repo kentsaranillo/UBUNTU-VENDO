@@ -111,10 +111,18 @@ def validate_document(doc):
                 if doc.get(field) != old.get(field): frappe.throw("Used payment routes are immutable. Create a new route to change settlement identity")
             for field in ("secret_key", "webhook_secret"):
                 candidate = doc.get(field)
-                if candidate in (None, ""):
-                    doc.set(field, "********")  # A blank edit cannot erase a used route's identity.
-                if candidate not in (None, "", "********") and candidate != old.get_password(field, raise_exception=False):
+                dummy = isinstance(candidate, str) and doc.is_dummy_password(candidate)
+                original_secret = old.get_password(field, raise_exception=False)
+                if candidate not in (None, "") and not dummy and candidate != original_secret:
                     frappe.throw("Create a new payment route to rotate used credentials")
+                # Frappe's native dummy mask is not a fixed number of stars.
+                # Retain the database mask for blank/dummy/same-secret edits so
+                # saving a used route neither erases keys nor changes revision.
+                retained = old.get(field)
+                if not isinstance(retained, str) or not old.is_dummy_password(retained):
+                    if not original_secret: frappe.throw("Stored route credentials are unavailable")
+                    retained = "*" * len(original_secret)
+                doc.set(field, retained)
     if doc.enabled:
         doc.public_base_url = public_base(doc.public_base_url)
         key = doc.get_password("secret_key", raise_exception=False)

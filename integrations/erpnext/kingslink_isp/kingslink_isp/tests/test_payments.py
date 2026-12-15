@@ -458,3 +458,31 @@ class TestISPPayments(IntegrationTestCase):
         self.assertEqual(result["state"], "Allocated")
         self.assertEqual(frappe.db.count("Payment Entry"), before[0] + 1)
         self.assertEqual(pay.process_event(request.name)["payment_entry"], result["payment_entry"])
+
+    def test_used_route_native_password_masks_retain_keys_without_false_revision(self):
+        self.new_checkout()
+        route = frappe.get_doc("ISP Payment Route", self.route)
+        self.assertTrue(route.is_dummy_password(route.secret_key))
+        self.assertTrue(route.is_dummy_password(route.webhook_secret))
+        original = {key: route.get_password(key) for key in ("secret_key", "webhook_secret")}
+        version = route.revision
+        route.save()
+        self.assertEqual(route.revision, version, "Unchanged native masks are not credential edits")
+        route.reload()
+        route.enabled = 0
+        route.save()
+        self.assertEqual(route.revision, version + 1)
+        route.reload()
+        route.enabled = 1
+        route.save()
+        self.assertEqual(route.revision, version + 2)
+        route.reload()
+        # Both arbitrary dummy lengths are accepted by the actual native helper;
+        # neither is a real new secret or a logical configuration edit.
+        route.secret_key, route.webhook_secret = "*", "*" * 37
+        route.save()
+        self.assertEqual(route.revision, version + 2)
+        route.reload()
+        for key, value in original.items(): self.assertEqual(route.get_password(key), value)
+        route.secret_key = "sk_test_" + "different" * 7
+        with self.assertRaises(frappe.ValidationError): route.save()
