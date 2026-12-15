@@ -17,6 +17,8 @@ or its database, and never runs privileged network commands on this shared host.
 
 1. Add subscriber with a current plan, branch and gateway. Select prepaid or
    postpaid. PPPoE credentials can be generated or entered; IPoE requires a MAC.
+   A new subscriber gets one open installation job automatically. Retried saves
+   return their original job. Historical records keep their original workflow.
 2. Record installation in its work order. Completion requires evidence and the
    current subscription configuration revision. The installation action creates
    the native period invoice exactly once when its start date is reached.
@@ -29,6 +31,11 @@ or its database, and never runs privileged network commands on this shared host.
 5. The signed adapter receives a versioned finite grant. Queued, accepted,
    observed and stale results are distinct. A software acknowledgement is not
    proof that a physical ONU or Internet session is working.
+
+Owner **Close service** stops that contract's future billing and eligibility,
+cancels unfinished installation jobs, and retains invoices, payments, debt and
+the ledger. It does not refund money or delete the customer. Paying an old debt
+or releasing a hold cannot reopen a closed contract.
 
 Directory search and pagination are server-side. Unpaid/overdue filters use
 submitted invoice balances. Active means desired service eligibility; the UI
@@ -84,12 +91,23 @@ Use native Employee, Salary Component, Salary Structure and Salary Structure
 Assignment. HRMS calls twice-monthly payroll **Bimonthly**: days 1-15 and 16-last
 day. It differs from Fortnightly (14-day periods). Configure salary components as
 fixed amounts or formulas and map expense/liability accounts before approval.
+The pinned HRMS uses the Salary Component account table's **Account** field,
+requires a **Payable** payroll account, and requires a submitted **Holiday List
+Assignment** covering the employee's period. Serialized equipment separately
+requires the owner's native Stock Settings serial/batch feature to be enabled;
+the ISP installer does not silently change that policy.
 
 Generate Payroll Entry -> draft Salary Slips -> review -> submit -> native accrual
 Journal Entry -> native bank/cash payment Journal Entry. Print the Salary Slip.
 Deductions must post to their liability accounts; net pay posts to payroll payable.
 A formula is configuration, not statutory compliance: country contribution/tax
 rules need their own reviewed effective dates and rates.
+
+The editable **Kingslink Payslip** prints complete earnings, deductions and
+employer-contribution rows with gross, deduction and net totals. It preserves
+existing operator formats/defaults and never labels an accrual journal as proof
+of salary payment. Internal UUID fields stay out of the ordinary customer and
+invoice forms.
 
 The branch payroll selector filters the native employee result before returning
 it. Cross-branch employees cannot enter a tagged payroll run. ISP roles do not
@@ -107,6 +125,19 @@ exact resource/mode/currency/amount match and native invoice balance are require
 before a native Payment Entry can be posted. Ambiguous external calls remain for
 review instead of being blindly retried. Test-mode payments can affect only an
 explicitly marked test site. No commercial payment is made by the test fixtures.
+
+Finance can issue a private invoice link from its native invoice. The customer
+opens **/isp-pay** without a staff login; its secret stays in the URL fragment
+and is sent only in protected POST bodies. The page shows that invoice's current
+balance and offers checkout only when the configured branch route and amount
+qualify. Page load and browser returns never create receipts. Expired/revoked
+links stop future portal use; an already issued provider session remains an
+independent resource and any verified funds still need reconciliation.
+
+Uncertain requests stay blocked pending explicit Finance reconciliation. A
+strictly proven rejected attempt with no provider session, funds or events can
+be closed locally with an audit reason; only a new deliberate click can start a
+replacement. Neither action invents a provider cancellation or payment.
 
 ## Development acceptance
 

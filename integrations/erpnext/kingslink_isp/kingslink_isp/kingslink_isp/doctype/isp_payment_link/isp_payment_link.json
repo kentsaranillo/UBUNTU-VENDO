@@ -1,0 +1,169 @@
+{
+  "doctype": "DocType",
+  "name": "ISP Payment Link",
+  "module": "Kingslink ISP",
+  "custom": 0,
+  "autoname": "hash",
+  "engine": "InnoDB",
+  "track_changes": 1,
+  "field_order": [
+    "branch",
+    "company",
+    "invoice",
+    "customer",
+    "invoice_total_centavos",
+    "actor",
+    "request_id",
+    "fingerprint",
+    "token_hash",
+    "token_cipher",
+    "public_base_url",
+    "expires_at",
+    "revoked",
+    "revision",
+    "attempts"
+  ],
+  "fields": [
+    {
+      "fieldname": "branch",
+      "label": "Branch",
+      "fieldtype": "Link",
+      "options": "ISP Branch",
+      "reqd": 1
+    },
+    {
+      "fieldname": "company",
+      "label": "Company",
+      "fieldtype": "Link",
+      "options": "Company",
+      "reqd": 1
+    },
+    {
+      "fieldname": "invoice",
+      "label": "Invoice",
+      "fieldtype": "Link",
+      "options": "Sales Invoice",
+      "reqd": 1
+    },
+    {
+      "fieldname": "customer",
+      "label": "Customer",
+      "fieldtype": "Link",
+      "options": "Customer",
+      "reqd": 1
+    },
+    {
+      "fieldname": "invoice_total_centavos",
+      "label": "Invoice Total Centavos",
+      "fieldtype": "Int",
+      "reqd": 1
+    },
+    {
+      "fieldname": "actor",
+      "label": "Actor",
+      "fieldtype": "Link",
+      "options": "User",
+      "reqd": 1
+    },
+    {
+      "fieldname": "request_id",
+      "label": "Request Id",
+      "fieldtype": "Data",
+      "unique": 1,
+      "reqd": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "fingerprint",
+      "label": "Fingerprint",
+      "fieldtype": "Data",
+      "hidden": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "token_hash",
+      "label": "Token Hash",
+      "fieldtype": "Data",
+      "unique": 1,
+      "hidden": 1,
+      "read_only": 1,
+      "no_copy": 1,
+      "permlevel": 1
+    },
+    {
+      "fieldname": "token_cipher",
+      "label": "Token Cipher",
+      "fieldtype": "Long Text",
+      "hidden": 1,
+      "read_only": 1,
+      "no_copy": 1,
+      "permlevel": 1
+    },
+    {
+      "fieldname": "public_base_url",
+      "label": "Public Base Url",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "expires_at",
+      "label": "Expires At",
+      "fieldtype": "Datetime",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "revoked",
+      "label": "Revoked",
+      "fieldtype": "Check",
+      "default": "0",
+      "read_only": 1
+    },
+    {
+      "fieldname": "revision",
+      "label": "Revision",
+      "fieldtype": "Int",
+      "default": "1",
+      "hidden": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "attempts",
+      "label": "Attempts",
+      "fieldtype": "Table",
+      "options": "ISP Payment Link Attempt",
+      "read_only": 1,
+      "hidden": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "select": 1,
+      "print": 1
+    },
+    {
+      "role": "ISP Owner",
+      "read": 1,
+      "select": 1,
+      "print": 1
+    },
+    {
+      "role": "ISP Finance",
+      "read": 1,
+      "select": 1,
+      "print": 1
+    },
+    {
+      "role": "System Manager",
+      "permlevel": 1,
+      "read": 1
+    },
+    {
+      "role": "ISP Owner",
+      "permlevel": 1,
+      "read": 1
+    }
+  ]
+}

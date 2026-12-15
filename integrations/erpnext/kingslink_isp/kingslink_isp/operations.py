@@ -432,3 +432,41 @@ def update_issue(request_id, issue, expected_modified, action, message):
         doc.add_comment("Comment", escape_html(body))
         return {"issue": doc.name, "modified": str(doc.modified)}
     return run(branch, request_id, "support." + str(action), values, change)
+
+
+@frappe.whitelist(methods=["POST"])
+def close_subscription(request_id, subscription, expected_configuration_revision, reason, confirmed):
+    """Close a contract, never delete or refund its native financial evidence."""
+    branch = branch_for_subscription(subscription)
+    values = locals().copy()
+    def action():
+        from . import api, billing
+        from .models import save_internal
+        sub = lock("ISP Subscription", subscription)
+        api.check_configuration(sub, expected_configuration_revision)
+        consent = int(confirmed) if isinstance(confirmed, bool) else confirmed
+        if str(consent) != "1": frappe.throw("Confirm service closure before applying it")
+        explanation = text(reason, "closure reason", 500, True)
+        if len(explanation) < 8: frappe.throw("Record a closure reason (8–500 characters)")
+        if sub.closed:
+            return {"subscription": sub.name, "status": api.public(sub), "cancelled_installations": []}
+        # Operations share the branch mutex before subscription/job locks.
+        # Billing/status workers hold a subscription only and never lock jobs.
+        rows = frappe.db.sql("""SELECT name FROM `tabISP Work Order`
+            WHERE subscription=%s AND branch=%s AND kind='Installation'
+            AND status IN ('Open','Scheduled','In Progress') ORDER BY name FOR UPDATE""", (sub.name, branch))
+        cancelled = []
+        for row in rows:
+            job = frappe.get_doc("ISP Work Order", row[0])
+            job.status, job.revision = "Cancelled", job.revision + 1
+            job.notes = ((job.notes or "") + "\nService closed: " + explanation).strip()
+            save(job)
+            job.add_comment("Info", "Installation cancelled by service closure. Actor: " + escape_html(frappe.session.user))
+            cancelled.append(job.name)
+        sub.closed = 1
+        save_internal(sub)
+        sub.add_comment("Info", "Service closed by " + escape_html(frappe.session.user) + ". Reason: " + escape_html(explanation) +
+                        ". Financial records retained; no deletion or refund.")
+        sub, _ = billing.reconcile(sub.name)
+        return {"subscription": sub.name, "status": api.public(sub), "cancelled_installations": cancelled}
+    return run(branch, request_id, "subscription.close", values, action, access.OWNER)

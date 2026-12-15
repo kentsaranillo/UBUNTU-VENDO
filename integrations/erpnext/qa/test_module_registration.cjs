@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const scripts = path.join(__dirname, '..', 'kingslink_isp', 'kingslink_isp', 'public', 'js');
-const doctypes = ['ISP Work Order', 'ISP Fiber Node', 'ISP Fiber Connection', 'Issue', 'ISP ONU', 'ISP OLT', 'ISP Network Action'];
+const doctypes = ['ISP Work Order', 'ISP Fiber Node', 'ISP Fiber Connection', 'Issue', 'ISP ONU', 'ISP OLT', 'ISP Network Action', 'ISP Checkout', 'ISP Payment Route', 'Sales Invoice', 'ISP Payment Link'];
 
 function fixture(formReady = true) {
   const registrations = new Map(), calls = [];
@@ -44,10 +44,10 @@ function fixture(formReady = true) {
 for (const nativeFirst of [false, true]) test(`${nativeFirst ? 'native scripts before shared UI' : 'shared bundle before native scripts'} registers each Form once`, async () => {
   const f = fixture();
   if (!nativeFirst) f.load('isp_ui');
-  f.load('isp_operations'); f.load('isp_network');
+  f.load('isp_operations'); f.load('isp_network'); f.load('isp_payments');
   const singleton = f.context.kingslink_isp.ui;
   if (nativeFirst) f.load('isp_ui');
-  f.load('isp_operations'); f.load('isp_network');
+  f.load('isp_operations'); f.load('isp_network'); f.load('isp_payments');
   assert.equal(f.context.kingslink_isp.ui, singleton);
   for (const doctype of doctypes) assert.equal(f.registrations.get(doctype)?.length, 1, doctype);
   assert.equal(f.calls.length, 0, 'module evaluation must not make API requests');
@@ -60,10 +60,10 @@ for (const nativeFirst of [false, true]) test(`${nativeFirst ? 'native scripts b
 });
 
 test('a module evaluated before native Form support registers once when Form support becomes available', () => {
-  const f = fixture(false); f.load('isp_operations'); f.load('isp_network');
+  const f = fixture(false); f.load('isp_operations'); f.load('isp_network'); f.load('isp_payments');
   assert.equal(f.registrations.size, 0);
   f.enableForms(); f.load('isp_ui');
-  f.load('isp_operations'); f.load('isp_network'); f.load('isp_operations'); f.load('isp_network');
+  f.load('isp_operations'); f.load('isp_network'); f.load('isp_payments'); f.load('isp_operations'); f.load('isp_network'); f.load('isp_payments');
   for (const doctype of doctypes) assert.equal(f.registrations.get(doctype)?.length, 1, doctype);
   assert.equal(f.calls.length, 0);
 });

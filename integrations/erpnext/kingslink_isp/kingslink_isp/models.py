@@ -118,7 +118,9 @@ def validate_record(doc):
         changed_configuration = bool(old and any(old.get(field) != doc.get(field) for field in configuration_fields))
         doc.configuration_revision = previous_revision + int(changed_configuration)
         gateway = frappe.get_doc("ISP Gateway", doc.gateway)
-        if gateway.branch != doc.branch or not gateway.enabled: frappe.throw("Choose an enabled gateway in this branch")
+        existing_closed_mapping = bool(old and doc.closed and old.gateway == doc.gateway and old.branch == doc.branch)
+        if gateway.branch != doc.branch or not gateway.enabled and not existing_closed_mapping:
+            frappe.throw("Choose an enabled gateway in this branch")
         if frappe.db.get_value("Customer", doc.customer, "custom_isp_branch") != doc.branch: frappe.throw("Customer belongs to another branch")
         if doc.billing_mode not in ("Prepaid", "Postpaid"): frappe.throw("Choose Prepaid or Postpaid")
         if not 0 <= int(doc.due_days or 0) <= 31 or not 0 <= int(doc.grace_days or 0) <= 31: frappe.throw("Due and grace days must be between 0 and 31")

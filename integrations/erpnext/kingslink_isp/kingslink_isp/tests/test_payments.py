@@ -365,3 +365,96 @@ class TestISPPayments(IntegrationTestCase):
             self.assertEqual(pay.process_event(second.name)["payment_entry"],result["payment_entry"])
             no_recheck.assert_not_called()
         self.assertEqual(frappe.db.count("Payment Entry"),before[0]+1)
+
+    def rejected_checkout(self, code="PROVIDER_HTTP_400"):
+        sub, _ = self.onboard()
+        installed = self.install(sub)
+        args = {"request_id": str(uuid4()), "invoice": installed["invoice"], "route": self.route}
+        with patch.object(pay, "provider", side_effect=pay.ProviderError(code, False)):
+            value = pay.create_checkout(**args)
+        return sub, installed, value, args
+
+    def test_definitive_rejection_local_close_allows_only_a_new_explicit_request(self):
+        _, installed, value, original_args = self.rejected_checkout("PROVIDER_HTTP_401")
+        before = (frappe.db.count("Payment Entry"), frappe.db.count("GL Entry"))
+        with patch.object(pay, "provider", side_effect=AssertionError("Local closure must never call provider")):
+            closed = pay.close_rejected_checkout(value["name"], value["modified"], "QA merchant credentials rejected; create corrected route")
+            replay = pay.close_rejected_checkout(value["name"], value["modified"], "QA immutable close replay")
+            self.assertEqual(pay.create_checkout(**original_args)["state"], "Closed")
+        self.assertEqual(closed["state"], "Closed")
+        self.assertEqual(replay["state"], "Closed")
+        self.assertEqual(closed["error_code"], "PROVIDER_HTTP_401")
+        self.assertFalse(frappe.db.get_value("ISP Checkout", value["name"], "active_invoice_key"))
+        audit = frappe.get_all("Comment", filters={"reference_doctype": "ISP Checkout", "reference_name": value["name"], "comment_type": "Info"}, pluck="content")
+        self.assertEqual(len(audit), 1)
+        self.assertIn("PROVIDER_HTTP_401", audit[0])
+        self.assertIn("Administrator", audit[0])
+        self.assertEqual((frappe.db.count("Payment Entry"), frappe.db.count("GL Entry")), before)
+        config = frappe.get_doc("ISP Payment Route", self.route)
+        config.enabled = 0
+        config.save()
+        fixed = frappe.get_doc({"doctype": "ISP Payment Route", "branch": self.branch, "company": "Kingslink", "route_name": "QA corrected route", "mode": "Test", "enabled": 1,
+            "collection_account": config.collection_account, "public_base_url": config.public_base_url, "secret_key": "sk_test_" + "f" * 40, "webhook_secret": "whsec-qa-fixed-" + "s" * 40}).insert()
+        result = {"data": {"id": "cs_" + uuid4().hex, "type": "checkout_session", "attributes": {"livemode": False, "checkout_url": "https://checkout.paymongo.com/fixed"}}}
+        with patch.object(pay, "provider", return_value=result) as create:
+            fresh = pay.create_checkout(str(uuid4()), installed["invoice"], fixed.name)
+        self.assertEqual(fresh["state"], "Ready")
+        self.assertNotEqual(fresh["name"], value["name"])
+        create.assert_called_once()
+
+    def test_rejected_close_cas_roles_and_all_unknown_funds_states_are_denied(self):
+        _, _, failed, _ = self.rejected_checkout()
+        with self.assertRaises(frappe.TimestampMismatchError): pay.close_rejected_checkout(failed["name"], "stale", "QA reject stale editor")
+        with self.assertRaises(frappe.ValidationError): pay.close_rejected_checkout(failed["name"], failed["modified"], "short")
+        for role in ("ISP Viewer", "ISP Operator", "ISP Finance"):
+            user = frappe.get_doc({"doctype": "User", "email": "qa-close-" + uuid4().hex[:8] + "@example.com", "first_name": "QA close scope", "send_welcome_email": 0, "roles": [{"role": role}]}).insert(ignore_permissions=True)
+            if role != "ISP Finance": frappe.get_doc({"doctype": "ISP Branch Access", "branch": self.branch, "user": user.name}).insert()
+            frappe.set_user(user.name)
+            with self.assertRaises(frappe.PermissionError): pay.close_rejected_checkout(failed["name"], failed["modified"], "QA unauthorized release")
+            frappe.set_user("Administrator")
+        doc = frappe.get_doc("ISP Checkout", failed["name"])
+        for state in ("Submitting", "Uncertain", "Review", "Ready", "Paid", "Test Verified"):
+            doc.state = state
+            pay.save(doc)
+            with self.assertRaises(frappe.ValidationError): pay.close_rejected_checkout(doc.name, str(doc.modified), "QA unknown funds cannot release")
+        doc.state, doc.error_code = "Failed", "PROVIDER_HTTP_500"
+        pay.save(doc)
+        with self.assertRaises(frappe.ValidationError): pay.close_rejected_checkout(doc.name, str(doc.modified), "QA ambiguous provider error")
+        doc.error_code, doc.provider_session_id = "PROVIDER_HTTP_400", "cs_" + uuid4().hex
+        pay.save(doc)
+        with self.assertRaises(frappe.ValidationError): pay.close_rejected_checkout(doc.name, str(doc.modified), "QA session exists already")
+        doc.provider_session_id, doc.provider_payment_id = None, "pay_" + uuid4().hex
+        pay.save(doc)
+        with self.assertRaises(frappe.ValidationError): pay.close_rejected_checkout(doc.name, str(doc.modified), "QA provider funds already exist")
+        doc.provider_payment_id = None
+        pay.save(doc)
+        checkout = pay.checkout_public(doc)
+        checkout["provider_session_id"] = "cs_" + uuid4().hex
+        self.ingest(self.paid_resource(checkout))
+        with self.assertRaises(frappe.ValidationError): pay.close_rejected_checkout(doc.name, str(doc.modified), "QA received event blocks release")
+        _, _, allocated, _ = self.new_checkout()
+        proof = self.paid_resource(allocated)
+        self.verify(self.ingest(proof), proof)
+        record = frappe.get_doc("ISP Checkout", allocated["name"])
+        record.state, record.error_code = "Failed", "PROVIDER_HTTP_400"
+        record.provider_session_id = record.provider_payment_id = None
+        pay.save(record)  # Private inconsistent fixture: receipt evidence must win.
+        with self.assertRaises(frappe.ValidationError): pay.close_rejected_checkout(record.name, str(record.modified), "QA receipt cannot be released")
+
+    def test_future_paid_evidence_on_closed_checkout_requires_finance_provider_read(self):
+        _, _, failed, _ = self.rejected_checkout()
+        pay.close_rejected_checkout(failed["name"], failed["modified"], "QA definite rejection local closure")
+        snapshot = dict(failed)
+        snapshot["provider_session_id"] = "cs_" + uuid4().hex
+        proof = self.paid_resource(snapshot)
+        before = (frappe.db.count("Payment Entry"), frappe.db.count("GL Entry"))
+        event = self.ingest(proof)
+        self.assertEqual(self.verify(event, proof)["error_code"], "CLOSED_CHECKOUT_FUNDS")
+        self.assertEqual((frappe.db.count("Payment Entry"), frappe.db.count("GL Entry")), before)
+        with patch.object(pay, "provider", return_value={"data": proof}):
+            pay.reconcile_checkout(failed["name"], proof["id"], request_id=str(uuid4()))
+        request = frappe.get_doc("ISP Payment Event", {"checkout": failed["name"], "source": "Provider Read"})
+        result = self.verify(request, proof)
+        self.assertEqual(result["state"], "Allocated")
+        self.assertEqual(frappe.db.count("Payment Entry"), before[0] + 1)
+        self.assertEqual(pay.process_event(request.name)["payment_entry"], result["payment_entry"])

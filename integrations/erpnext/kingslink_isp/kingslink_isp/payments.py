@@ -18,7 +18,7 @@ from uuid import uuid4
 import frappe
 import http.client
 import ssl
-from frappe.utils import getdate, now_datetime
+from frappe.utils import getdate, get_datetime, now_datetime
 from frappe.utils.password import encrypt, decrypt
 from . import permissions as access
 from .logic import canonical, digest, centavos, uuid_value
@@ -225,13 +225,20 @@ def checkout_status(checkout):
 
 @frappe.whitelist(methods=["POST"])
 def create_checkout(request_id, invoice, route):
+    return _create_checkout(request_id, invoice, route)
+
+
+def _create_checkout(request_id, invoice, route, payment_link=None, customer_return_url=None, initiating_actor=None):
     branch = frappe.db.get_value("Sales Invoice", invoice, "custom_isp_branch")
     if not branch: frappe.throw("Choose an ISP branch invoice")
     access.require(branch, access.FINANCE)
     try: request_id = uuid_value(request_id)
     except (ValueError, TypeError): frappe.throw("A checkout request UUID is required")
     bill = invoice_lock(invoice)
-    fingerprint = digest({"actor": frappe.session.user, "branch": branch, "invoice": invoice, "route": route})
+    actor = initiating_actor or frappe.session.user
+    terms = {"actor": actor, "branch": branch, "invoice": invoice, "route": route}
+    if payment_link is not None: terms["payment_link"] = payment_link
+    fingerprint = digest(terms)
     existing = frappe.db.get_value("ISP Checkout", {"request_id": request_id}, "name")
     if existing:
         prior = frappe.get_doc("ISP Checkout", existing)
@@ -247,7 +254,7 @@ def create_checkout(request_id, invoice, route):
     if amount > 10000000: frappe.throw("This wallet checkout supports amounts up to PHP 100,000")
     doc = frappe.get_doc({"doctype": "ISP Checkout", "checkout_id": str(uuid4()), "branch": branch, "company": bill.company, "route": route,
                          "invoice": invoice, "customer": bill.customer, "amount_centavos": amount, "mode": config.mode,
-                         "collection_account": config.collection_account, "request_id": request_id, "actor": frappe.session.user,
+                         "collection_account": config.collection_account, "request_id": request_id, "actor": actor, "payment_link": payment_link,
                          "fingerprint": fingerprint, "state": "Submitting", "active_invoice_key": invoice,
                          "public_base_url": config.public_base_url,
                          "credential_cipher": encrypt(canonical({"key": config.get_password("secret_key"), "webhook_secret": config.get_password("webhook_secret")}))})
@@ -255,7 +262,7 @@ def create_checkout(request_id, invoice, route):
     _commit_intent()
     body = {"data": {"attributes": {"line_items": [{"name": "ISP invoice " + invoice, "amount": amount, "currency": "PHP", "quantity": 1}],
             "payment_method_types": ["gcash", "paymaya"], "reference_number": "KISP:" + doc.name,
-            "success_url": config.public_base_url + "/app/isp-dashboard", "cancel_url": config.public_base_url + "/app/isp-dashboard",
+            "success_url": customer_return_url or config.public_base_url + "/app/isp-dashboard", "cancel_url": customer_return_url or config.public_base_url + "/app/isp-dashboard",
             "send_email_receipt": False, "show_description": False, "show_line_items": True}}}
     try:
         result = resource(provider("POST", "/v2/checkout_sessions", json.loads(decrypt(doc.credential_cipher))["key"], body))
@@ -283,6 +290,23 @@ def create_checkout(request_id, invoice, route):
         if doc.state == "Submitting": doc.state, doc.checkout_url = "Ready", link
     save(doc)
     return {**checkout_public(doc), "replayed": False}
+
+
+def create_capability_checkout(request_id, invoice, route, payment_link, return_url):
+    """Private, fixed-scope bridge. Never whitelist or expose these arguments."""
+    doc = frappe.get_doc("ISP Payment Link", payment_link)
+    config = frappe.get_doc("ISP Payment Route", route)
+    parsed = urlsplit(return_url or "")
+    if (doc.invoice != invoice or doc.revoked or get_datetime(doc.expires_at) <= now_datetime()
+            or config.branch != doc.branch or config.company != doc.company or not config.enabled
+            or config.public_base_url != doc.public_base_url or not doc.public_base_url.startswith("https://")
+            or (parsed.scheme + "://" + parsed.netloc) != doc.public_base_url
+            or parsed.path != "/isp-pay" or parsed.query or not re.fullmatch(r"[A-Za-z0-9_-]{43}", parsed.fragment)
+            or hashlib.sha256(parsed.fragment.encode()).hexdigest() != doc.token_hash):
+        frappe.throw("Payment capability is unavailable", frappe.PermissionError)
+    with trusted_allocator():
+        return _create_checkout(request_id, invoice, route, payment_link=doc.name,
+                                customer_return_url=return_url, initiating_actor="Guest")
 
 
 def verify_signature(raw, header, secret, mode, now=None):
@@ -408,6 +432,8 @@ def process_event(event):
     evidence.reload()
     if evidence.state in ("Allocated", "Review", "Test Verified"):
         return {"state": evidence.state, "payment_entry": evidence.payment_entry}
+    if checkout.state == "Closed" and evidence.source != "Provider Read":
+        return review(checkout, evidence, "CLOSED_CHECKOUT_FUNDS")
     if checkout.state == "Review" and evidence.source != "Provider Read":
         return review(checkout, evidence, "CHECKOUT_REVIEW_REQUIRED")
     if checkout.provider_session_id and checkout.provider_session_id != live["id"]: return review(checkout, evidence, "SESSION_BINDING_CONFLICT")
@@ -462,6 +488,36 @@ def process_event(event):
     save(checkout)
     save(evidence)
     return {"state": "Allocated", "payment_entry": payment.name}
+
+
+@frappe.whitelist(methods=["POST"])
+def close_rejected_checkout(checkout, expected_modified, reason):
+    doc = frappe.get_doc("ISP Checkout", checkout)
+    access.require(doc.branch, access.FINANCE)
+    bill = invoice_lock(doc.invoice)
+    bill.check_permission("read")
+    frappe.db.sql("SELECT name FROM `tabISP Checkout` WHERE name=%s FOR UPDATE", doc.name)
+    doc.reload()
+    if bill.custom_isp_branch != doc.branch or bill.company != doc.company or bill.customer != doc.customer:
+        frappe.throw("Checkout invoice ownership changed")
+    if doc.state == "Closed": return checkout_public(doc)
+    if str(doc.modified) != str(expected_modified): frappe.throw("Checkout changed. Reload before closing", frappe.TimestampMismatchError)
+    if not isinstance(reason, str) or not 8 <= len(reason.strip()) <= 1000 or re.search(r"[\x00-\x1f\x7f]", reason):
+        frappe.throw("Record a closure reason (8–1000 characters)")
+    allowed = {"PROVIDER_HTTP_" + str(code) for code in (400, 401, 403, 404, 405, 415, 422)}
+    if doc.state != "Failed" or doc.error_code not in allowed or any((doc.provider_session_id, doc.provider_payment_id, doc.payment_entry)) or doc.active_invoice_key != doc.invoice:
+        frappe.throw("Only a definitive rejection without provider or receipt evidence can be closed locally")
+    # Current locking read, not an earlier snapshot: any authenticated evidence
+    # blocks local release even if the provider session has not yet been bound.
+    if frappe.db.sql("SELECT name FROM `tabISP Payment Event` WHERE checkout=%s LIMIT 1 FOR UPDATE", doc.name):
+        frappe.throw("Payment evidence exists. Reconcile this attempt instead")
+    original = doc.error_code
+    doc.state, doc.active_invoice_key = "Closed", None
+    save(doc)
+    from frappe.utils import escape_html
+    doc.add_comment("Info", "Locally closed rejected checkout; no provider expiry claimed. Original rejection: " +
+                    escape_html(original) + ". By " + escape_html(frappe.session.user) + ". Reason: " + escape_html(reason.strip()))
+    return checkout_public(doc)
 
 
 @frappe.whitelist(methods=["POST"])

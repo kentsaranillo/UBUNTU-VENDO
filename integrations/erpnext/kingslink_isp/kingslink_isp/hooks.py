@@ -9,6 +9,7 @@ app_include_css = ["isp_desk.bundle.css"]
 app_include_js = ["isp_ui.bundle.js"]
 doctype_js = {"ISP Subscription": "public/js/isp_subscription.js", "ISP Plan": "public/js/isp_plan.js"}
 doctype_js.update({name: "public/js/isp_payments.js" for name in ("ISP Checkout", "ISP Payment Route")})
+doctype_js.update({name: "public/js/isp_payments.js" for name in ("Sales Invoice", "ISP Payment Link")})
 doctype_list_js = {"ISP Subscription": "public/js/isp_subscription_list.js"}
 add_to_apps_screen = [{"name": "kingslink_isp", "logo": "/assets/kingslink_isp/images/isp.svg", "title": "ISP", "route": "/app/isp-dashboard", "has_permission": "kingslink_isp.permissions.app_visible"}]
 after_install = "kingslink_isp.install.after_install"
@@ -76,3 +77,8 @@ has_permission.update({name: "kingslink_isp.payments.document_permission" for na
 extend_doctype_class = {"Payroll Entry": ["kingslink_isp.business.ScopedPayrollEntry"]}
 
 scheduler_events["cron"]["*/5 * * * *"].append("kingslink_isp.payments.tick")
+
+permission_query_conditions["ISP Payment Link"] = "kingslink_isp.customer_payments.link_query"
+has_permission["ISP Payment Link"] = "kingslink_isp.customer_payments.document_permission"
+
+website_route_rules = [{"from_route": "/isp-pay", "to_route": "isp_pay"}]

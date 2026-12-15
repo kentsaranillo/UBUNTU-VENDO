@@ -14,10 +14,10 @@ def after_install():
     backfill_plan_prices()
     fields = {
         "Customer": [dict(fieldname="custom_isp_branch", label="ISP Branch", fieldtype="Link", options="ISP Branch", read_only=1),
-                     dict(fieldname="custom_isp_external_key", label="ISP Customer Key", fieldtype="Data", unique=1, read_only=1, no_copy=1)],
+                     dict(fieldname="custom_isp_external_key", label="ISP Customer Key", fieldtype="Data", unique=1, read_only=1, no_copy=1, hidden=1)],
         "Sales Invoice": [dict(fieldname="custom_isp_branch", label="ISP Branch", fieldtype="Link", options="ISP Branch", read_only=1),
                           dict(fieldname="custom_isp_subscription", label="ISP Subscription", fieldtype="Link", options="ISP Subscription", read_only=1),
-                          dict(fieldname="custom_isp_period_key", label="ISP Period", fieldtype="Data", unique=1, read_only=1, no_copy=1)],
+                          dict(fieldname="custom_isp_period_key", label="ISP Period", fieldtype="Data", unique=1, read_only=1, no_copy=1, hidden=1)],
         "Payment Entry": [dict(fieldname="custom_isp_branch", label="ISP Branch", fieldtype="Link", options="ISP Branch", read_only=1)],
         "Issue": [dict(fieldname="custom_isp_branch", label="ISP Branch", fieldtype="Link", options="ISP Branch", read_only=1),
                   dict(fieldname="custom_isp_subscription", label="ISP Subscription", fieldtype="Link", options="ISP Subscription", read_only=1)],
@@ -26,6 +26,8 @@ def after_install():
     # Business native-document field registration is owned by business.py.
     from . import business
     business.install_fields()
+    from . import print_formats
+    print_formats.install_payslip()
     operation_indexes()
     if not frappe.db.has_index("tabISP Branch Access", "isp_branch_user_unique"):
         frappe.db.add_unique("ISP Branch Access", ["branch", "user"], "isp_branch_user_unique")

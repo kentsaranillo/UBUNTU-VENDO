@@ -65,6 +65,12 @@ frappe.ui.form.on("ISP Subscription", {
 					kingslink_isp.ui.hold_dialog({ subscription: name, modified, configuration_revision, held: !frm.doc.manual_hold,
 						current, can_save: () => !frm.is_dirty(), on_complete: () => frm.reload_doc() });
 				});
+				add_action(__("Close service"), () => {
+					if (!current()) return;
+					if (frm.is_dirty()) { frappe.msgprint(__("Save the subscriber changes first.")); return; }
+					kingslink_isp.ui.close_service_dialog({ subscription: name, configuration_revision,
+						current: () => current() && !frm.is_dirty(), on_complete: () => frm.reload_doc() });
+				});
 			}
 			let kind = "";
 			try { kind = JSON.parse(frm.doc.plan_snapshot || "{}").access_kind; } catch { /* An unknown agreement must not reveal credentials. */ }

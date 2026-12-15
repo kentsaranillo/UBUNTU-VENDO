@@ -213,3 +213,100 @@ class TestISPOperations(IntegrationTestCase):
         indexes = frappe.db.sql("SHOW INDEX FROM `tabISP Fiber Connection`", as_dict=True)
         unique_columns = {row.Column_name for row in indexes if not row.Non_unique}
         self.assertTrue({"slot_key", "subscriber_key"}.issubset(unique_columns))
+
+    def test_close_pending_installation_cancels_install_but_preserves_repair_cleanup(self):
+        result, _ = self.onboard(create_installation_work=1)
+        repair = self.create_job(result["subscription"], "Repair")
+        before = tuple(frappe.db.count(t) for t in ("Sales Invoice", "Payment Entry", "GL Entry", "ISP Billing Period"))
+        value = ops.close_subscription(self.request(), result["subscription"], 1, "QA contract cancelled before installation", 1)
+        self.assertTrue(value["status"]["closed"])
+        self.assertFalse(value["status"]["desired_enabled"])
+        self.assertEqual(value["cancelled_installations"], [result["work_order"]])
+        self.assertEqual(frappe.db.get_value("ISP Work Order", result["work_order"], "status"), "Cancelled")
+        self.assertEqual(frappe.db.get_value("ISP Work Order", repair["work_order"], "status"), "Open")
+        self.assertTrue(frappe.db.exists("Customer", result["customer"]))
+        self.assertEqual(tuple(frappe.db.count(t) for t in ("Sales Invoice", "Payment Entry", "GL Entry", "ISP Billing Period")), before)
+        with self.assertRaises(frappe.ValidationError): self.create_job(result["subscription"], "Repair")
+        with self.assertRaises(frappe.ValidationError): api.complete_installation(result["subscription"], evidence="QA closed cannot install", expected_configuration_revision=value["status"]["configuration_revision"])
+
+    def test_close_service_cas_confirmation_exact_retry_and_financial_preservation(self):
+        result, _ = self.onboard()
+        installed = flow.TestISPFlow.install(self, result)
+        version = api.subscription_status(result["subscription"])["configuration_revision"]
+        args = {"request_id": self.request(), "subscription": result["subscription"], "expected_configuration_revision": version,
+                "reason": "QA owner contract closure preserves debt", "confirmed": 1}
+        for patch_values in ({"confirmed": 0}, {"reason": "short"}, {"expected_configuration_revision": version - 1}):
+            with self.assertRaises(frappe.ValidationError): ops.close_subscription(**{**args, **patch_values, "request_id": self.request()})
+        before = tuple(frappe.db.count(t) for t in ("Sales Invoice", "Payment Entry", "GL Entry", "ISP Billing Period"))
+        original = frappe.get_doc("Sales Invoice", installed["invoice"])
+        balance = original.outstanding_amount
+        closed = ops.close_subscription(**args)
+        self.assertEqual(closed["status"]["configuration_revision"], version + 1)
+        self.assertEqual(tuple(frappe.db.count(t) for t in ("Sales Invoice", "Payment Entry", "GL Entry", "ISP Billing Period")), before)
+        self.assertEqual(frappe.db.get_value("Sales Invoice", original.name, "outstanding_amount"), balance)
+        self.assertEqual(frappe.db.get_value("Sales Invoice", original.name, "docstatus"), 1)
+        with patch("kingslink_isp.billing.reconcile", side_effect=AssertionError("Exact closure replay must be read-only")):
+            replay = ops.close_subscription(**args)
+        self.assertTrue(replay["replayed"])
+        with self.assertRaises(frappe.ValidationError): ops.close_subscription(**{**args, "reason": "Changed retry reason is forbidden"})
+        comments = frappe.get_all("Comment", filters={"reference_doctype": "ISP Subscription", "reference_name": result["subscription"], "comment_type": "Info"}, pluck="content")
+        self.assertEqual(sum("Service closed by" in value for value in comments), 1)
+
+    def test_closed_service_receives_payment_but_hold_release_never_reconnects_or_bills(self):
+        from datetime import timedelta
+        from frappe.utils import getdate, now_datetime
+        from kingslink_isp import billing
+        result, _ = self.onboard()
+        installed = flow.TestISPFlow.install(self, result)
+        version = api.subscription_status(result["subscription"])["configuration_revision"]
+        held = api.set_hold(result["subscription"], held=1, reason="QA hold before contract closure", expected_configuration_revision=version)
+        closed = ops.close_subscription(self.request(), result["subscription"], held["configuration_revision"], "QA final termination with outstanding debt", 1)
+        invoice = frappe.get_doc("Sales Invoice", installed["invoice"])
+        flow.TestISPFlow.receipt(self, invoice.name, invoice.grand_total)
+        state, _ = billing.reconcile(result["subscription"])
+        self.assertTrue(state.closed)
+        self.assertFalse(state.desired_enabled)
+        before = frappe.db.count("ISP Billing Period", {"subscription": state.name})
+        released = api.set_hold(state.name, held=0, reason="QA clearing hold does not reopen contract", expected_configuration_revision=closed["status"]["configuration_revision"])
+        self.assertTrue(released["closed"])
+        self.assertFalse(released["desired_enabled"])
+        state, _ = billing.reconcile(state.name, today=getdate(now_datetime()) + timedelta(days=400))
+        self.assertFalse(state.desired_enabled)
+        self.assertEqual(frappe.db.count("ISP Billing Period", {"subscription": state.name}), before)
+        state.closed = 0
+        with self.assertRaises(frappe.ValidationError): state.save()
+
+    def test_only_owner_can_close_even_with_assigned_branch(self):
+        result, _ = self.onboard()
+        before = (frappe.db.count("ISP Operation Request"), frappe.db.count("ISP Outbox"))
+        for role in ("ISP Viewer", "ISP Operator", "ISP Finance"):
+            user = self.user(role, branch=self.branch)
+            frappe.set_user(user)
+            with self.assertRaises(frappe.PermissionError): ops.close_subscription(self.request(), result["subscription"], 1, "QA unauthorized close denied", 1)
+            frappe.set_user("Administrator")
+        self.assertFalse(frappe.db.get_value("ISP Subscription", result["subscription"], "closed"))
+        self.assertEqual((frappe.db.count("ISP Operation Request"), frappe.db.count("ISP Outbox")), before)
+
+    def test_close_in_progress_installation_fences_stale_completion(self):
+        result, _ = self.onboard(create_installation_work=1)
+        scheduled = ops.update_work_order(self.request(), result["work_order"], 1, "schedule", notes="QA technician appointment", assignee="Administrator", scheduled_at="2030-01-01 09:00:00")
+        started = ops.update_work_order(self.request(), result["work_order"], scheduled["revision"], "start", notes="QA installer started")
+        value = ops.close_subscription(self.request(), result["subscription"], 1, "QA customer terminated during installation", True)
+        self.assertEqual(value["status"]["configuration_revision"], 2)
+        with self.assertRaises(frappe.ValidationError): ops.update_work_order(self.request(), result["work_order"], started["revision"], "complete", notes="QA stale installer must not start billing", expected_configuration_revision=1)
+        self.assertFalse(frappe.db.exists("ISP Billing Period", {"subscription": result["subscription"]}))
+
+    def test_existing_service_can_close_on_a_disabled_gateway_without_new_mapping(self):
+        result, _ = self.onboard()
+        gateway = frappe.get_doc("ISP Gateway",self.gateway)
+        gateway.enabled=0
+        gateway.save()
+        sub = frappe.get_doc("ISP Subscription",result["subscription"])
+        sub.phone="Unclosed disabled gateway is still restricted"
+        with self.assertRaises(frappe.ValidationError): sub.save()
+        closed = ops.close_subscription(self.request(),result["subscription"],1,"QA retire service on disabled gateway",1)
+        self.assertTrue(closed["status"]["closed"])
+        self.assertFalse(closed["status"]["desired_enabled"])
+        self.assertFalse(frappe.db.get_value("ISP Gateway",self.gateway,"enabled"))
+        self.assertFalse(frappe.db.exists("ISP Billing Period",{"subscription":result["subscription"]}))
+        with self.assertRaises(frappe.ValidationError): self.onboard()

@@ -106,6 +106,31 @@ def summary(params):
     frappe.db.commit()
     return rows
 
+def complete_fictional_installation(sub):
+    """Exercise the normal linked job; preserve historical unlinked replays."""
+    from uuid import UUID, uuid5
+    from kingslink_isp import api, operations
+    from frappe.utils import now_datetime
+    evidence = 'Fictional QA installation checklist; no physical hardware connected'
+    if not sub.installation_work_order:
+        return api.complete_installation(sub.name, str(sub.modified), evidence)
+    job = frappe.get_doc('ISP Work Order', sub.installation_work_order)
+    def apply(action, **extra):
+        result = operations.update_work_order(
+            str(uuid5(UUID(sub.onboard_request_id), 'qa-install-' + action)), job.name, job.revision,
+            action, notes=evidence, **extra)
+        job.reload()
+        return result
+    if job.status == 'Open':
+        apply('schedule', assignee=frappe.session.user, scheduled_at=str(now_datetime()))
+    if job.status == 'Scheduled': apply('start')
+    if job.status == 'In Progress':
+        sub.reload()
+        apply('complete', expected_configuration_revision=sub.configuration_revision)
+    check(job.status == 'Completed', 'FICTIONAL_INSTALLATION_JOB_NOT_COMPLETE')
+    return {'subscription': sub.name, 'invoice': job.installation_invoice}
+
+
 def journey(params, stage):
     from kingslink_isp import api, billing
     from kingslink_isp.models import save_internal
@@ -128,7 +153,7 @@ def journey(params, stage):
                     args.update(account_mode='manual',username='dev-'+params['run_id'],password=password)
                 created=api.onboard(**args)
                 sub=frappe.get_doc('ISP Subscription',created['subscription'])
-                installed=api.complete_installation(sub.name,str(sub.modified),'Fictional QA installation checklist; no physical hardware connected')
+                installed=complete_fictional_installation(sub)
                 subscriptions[kind]=sub.name;invoices[kind]=installed['invoice']
                 if kind=='historical':
                     # Explicit historical fixture, never an adoption: all records

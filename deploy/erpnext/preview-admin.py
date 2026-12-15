@@ -53,7 +53,8 @@ bench --site "$SITE_NAME" migrate
     else:
         for module in ("kingslink_isp.tests.test_flow", "kingslink_isp.tests.test_sweep",
                        "kingslink_isp.tests.test_operations", "kingslink_isp.tests.test_onboarding_operations", "kingslink_isp.tests.test_network_management",
-                       "kingslink_isp.tests.test_business", "kingslink_isp.tests.test_payments"):
+                       "kingslink_isp.tests.test_business", "kingslink_isp.tests.test_payments", "kingslink_isp.tests.test_customer_payments",
+                       "kingslink_isp.tests.test_print_formats"):
             subprocess.run(compose + ["exec", "-T", "backend", "bench", "--site", "kingslink.localhost", "run-tests", "--app", "kingslink_isp", "--module", module], env=environment, check=True)
 
 

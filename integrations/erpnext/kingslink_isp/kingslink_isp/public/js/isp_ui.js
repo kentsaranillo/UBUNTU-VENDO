@@ -24,16 +24,21 @@ frappe.provide("kingslink_isp.ui");
 		link_work_material: "kingslink_isp.operations.link_work_material",
 		create_issue: "kingslink_isp.operations.create_issue",
 		update_issue: "kingslink_isp.operations.update_issue",
+		close_subscription: "kingslink_isp.operations.close_subscription",
 		network_dashboard: "kingslink_isp.network_management.network_dashboard",
 		onu_details: "kingslink_isp.network_management.onu_details",
 		queue_network_action: "kingslink_isp.network_management.queue_action",
 		cancel_network_action: "kingslink_isp.network_management.cancel_action",
 		record_olt_sample: "kingslink_isp.network_management.record_olt_sample",
 		reconcile_checkout: "kingslink_isp.payments.reconcile_checkout",
+		close_rejected_checkout: "kingslink_isp.payments.close_rejected_checkout",
+		issue_payment_link: "kingslink_isp.customer_payments.issue_link",
+		revoke_payment_link: "kingslink_isp.customer_payments.revoke_link",
 	});
 	const writes = new Set(["onboard", "complete_installation", "pppoe_credentials", "set_hold", "prepare_payment",
 		"create_work_order", "update_work_order", "save_fiber_node", "reserve_fiber", "transition_fiber", "link_work_material",
-		"create_issue", "update_issue", "queue_network_action", "cancel_network_action", "record_olt_sample", "reconcile_checkout"]);
+		"create_issue", "update_issue", "queue_network_action", "cancel_network_action", "record_olt_sample", "reconcile_checkout",
+		"close_rejected_checkout", "issue_payment_link", "revoke_payment_link", "close_subscription"]);
 
 	ui.call = function (operation, args = {}) {
 		if (!Object.hasOwn(methods, operation)) return Promise.reject(new Error(__("Unsupported ISP operation")));
@@ -79,7 +84,7 @@ frappe.provide("kingslink_isp.ui");
 		if (!draft?.name) throw new Error(__("A payment draft was not confirmed."));
 		frappe.set_route("Form", "Payment Entry", draft.name);
 	};
-	ui.rpc_dialog = function ({ title, fields, operation, payload, current = () => true, primary = __("Save"), retryable = true, on_complete = () => {} }) {
+	ui.rpc_dialog = function ({ title, fields, operation, payload, current = () => true, primary = __("Save"), retryable = true, on_complete = () => {}, on_discard = () => {} }) {
 		if (!current()) return;
 		let busy = false, frozen = null, reload = false, closed = false;
 		const dialog = new frappe.ui.Dialog({ title, fields, primary_action_label: primary, primary_action: async values => {
@@ -93,7 +98,7 @@ frappe.provide("kingslink_isp.ui");
 			busy = true; dialog.get_primary_btn().prop("disabled", true);
 			try {
 				const result = await ui.call(operation, frozen);
-				if (closed || !current()) return;
+				if (closed || !current()) { on_discard(result); return; }
 				dialog.hide(); on_complete(result);
 			} catch (error) {
 				if (closed || !current()) return;
@@ -116,6 +121,18 @@ frappe.provide("kingslink_isp.ui");
 			ui.record_dialogs.delete(dialog); dialog.$wrapper.remove();
 		});
 		dialog.show(); ui.label_controls(dialog); return dialog;
+	};
+
+	ui.close_service_dialog = function ({ subscription, configuration_revision, current, on_complete }) {
+		return ui.rpc_dialog({ title: __("Close service"), primary: __("Close service"), operation: "close_subscription", current, fields: [
+			{ fieldtype: "HTML", options: `<p>${__("Stops service eligibility and cancels unfinished installation jobs. Invoices and receipts remain; no refund is made. Repair jobs remain for cleanup.")}</p>` },
+			{ fieldtype: "Small Text", fieldname: "reason", label: __("Closure reason"), reqd: 1 },
+			{ fieldtype: "Check", fieldname: "confirmed", label: __("Close this service; existing debt remains payable"), reqd: 1 },
+		], payload: values => {
+			const reason = String(values.reason || "").trim();
+			if (!values.confirmed || reason.length < 8 || reason.length > 500) throw new Error(__("Confirm closure and enter a reason from 8 to 500 characters."));
+			return { request_id: ui.uuid(), subscription, expected_configuration_revision: configuration_revision, reason, confirmed: 1 };
+		}, on_complete });
 	};
 
 	ui.error_message = function (error) {
@@ -360,6 +377,16 @@ frappe.provide("kingslink_isp.ui");
 	};
 
 	const native_scroll_regions = new WeakMap();
+	const native_combobox_controls = new WeakMap();
+	const release_combobox_controls = element => {
+		const owned = native_combobox_controls.get(element);
+		if (!owned) return;
+		if (element.getAttribute("aria-controls") === owned.value) {
+			if (owned.previous == null) element.removeAttribute("aria-controls");
+			else element.setAttribute("aria-controls", owned.previous);
+		}
+		native_combobox_controls.delete(element);
+	};
 	const release_scroll_region = element => {
 		const owned = native_scroll_regions.get(element);
 		if (!owned) return;
@@ -432,6 +459,15 @@ frappe.provide("kingslink_isp.ui");
 		root.querySelectorAll("[role='combobox'][aria-activedescendant]").forEach(element => {
 			if (!document.getElementById(element.getAttribute("aria-activedescendant"))) element.removeAttribute("aria-activedescendant");
 		});
+		root.querySelectorAll("[role='combobox'][aria-owns]").forEach(element => {
+			const controls = element.getAttribute("aria-controls");
+			if (controls?.trim() && controls.trim().split(/\s+/).every(id => document.getElementById(id))) return;
+			const owns = element.getAttribute("aria-owns"), popup = document.getElementById(owns);
+			if (!popup || popup.getAttribute("role") !== "listbox" || !root.contains(popup)) return;
+			if (!native_combobox_controls.has(element)) native_combobox_controls.set(element, { previous: controls, value: owns });
+			else native_combobox_controls.get(element).value = owns;
+			element.setAttribute("aria-controls", owns);
+		});
 		const named = native_control_named;
 		root.querySelectorAll(".grid-row-check").forEach(element => {
 			if (named(element)) return;
@@ -471,6 +507,7 @@ frappe.provide("kingslink_isp.ui");
 			observer?.disconnect(); window.clearTimeout(pending);
 			if (resized) window.removeEventListener("resize", resized);
 			watched_root?.querySelectorAll(".frappe-list .result-container").forEach(release_scroll_region);
+			watched_root?.querySelectorAll("[role='combobox'][aria-controls]").forEach(release_combobox_controls);
 			watched_root = null;
 		};
 		const attach = () => {

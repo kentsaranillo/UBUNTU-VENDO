@@ -27,7 +27,8 @@
     "error_code",
     "credential_cipher",
     "public_base_url",
-    "active_invoice_key"
+    "active_invoice_key",
+    "payment_link"
   ],
   "fields": [
     {
@@ -120,7 +121,7 @@
       "fieldname": "state",
       "label": "State",
       "fieldtype": "Select",
-      "options": "Submitting\nReady\nUncertain\nFailed\nExpired\nPaid\nReview\nTest Verified",
+      "options": "Submitting\nReady\nUncertain\nFailed\nExpired\nPaid\nReview\nTest Verified\nClosed",
       "default": "Submitting",
       "in_list_view": 1
     },
@@ -176,6 +177,15 @@
       "label": "Active Invoice Key",
       "fieldtype": "Data",
       "unique": 1,
+      "hidden": 1,
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "payment_link",
+      "label": "Customer payment link",
+      "fieldtype": "Link",
+      "options": "ISP Payment Link",
       "hidden": 1,
       "read_only": 1,
       "no_copy": 1
