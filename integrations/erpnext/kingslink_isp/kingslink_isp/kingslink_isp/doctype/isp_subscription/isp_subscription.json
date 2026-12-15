@@ -51,7 +51,9 @@
     "configuration_revision",
     "installation_request_id",
     "installation_request_fingerprint",
-    "installation_invoice"
+    "installation_invoice",
+    "installation_work_order",
+    "onboard_installation_work_order"
   ],
   "fields": [
     {
@@ -326,6 +328,23 @@
       "options": "Sales Invoice",
       "hidden": 1,
       "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "installation_work_order",
+      "label": "Installation work order",
+      "fieldtype": "Link",
+      "options": "ISP Work Order",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "onboard_installation_work_order",
+      "label": "Original installation work order",
+      "fieldtype": "Link",
+      "options": "ISP Work Order",
+      "read_only": 1,
+      "hidden": 1,
       "no_copy": 1
     }
   ],

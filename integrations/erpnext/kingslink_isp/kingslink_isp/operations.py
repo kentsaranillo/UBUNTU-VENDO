@@ -205,6 +205,8 @@ def create_work_order(request_id, subscription, kind, subject, assignee=None, sc
         if kind not in ("Installation", "Repair"): frappe.throw("Choose Installation or Repair")
         if kind == "Installation":
             if sub.installation_status == "Complete": frappe.throw("Installation is already complete")
+            if sub.installation_work_order and frappe.db.get_value("ISP Work Order", sub.installation_work_order, "status") != "Cancelled":
+                frappe.throw("Use the subscriber's existing installation work order")
             if frappe.db.exists("ISP Work Order", {"subscription": subscription, "kind": kind, "status": ["in", ["Open", "Scheduled", "In Progress"]]}): frappe.throw("An installation work order is already open")
         check_issue(issue, branch, subscription)
         job = frappe.get_doc({"doctype": "ISP Work Order", "branch": branch, "company": sub.company, "subscription": subscription,
@@ -212,6 +214,10 @@ def create_work_order(request_id, subscription, kind, subject, assignee=None, sc
                               "assignee": operator(assignee, branch), "scheduled_at": scheduled(scheduled_at), "issue": issue,
                               "status": "Scheduled" if scheduled_at else "Open", "revision": 1})
         save(job)
+        if kind == "Installation":
+            from .models import save_internal
+            sub.installation_work_order = job.name
+            save_internal(sub)
         return {"work_order": job.name, "revision": job.revision}
     return run(branch, request_id, "work.create", values, action)
 
@@ -241,8 +247,14 @@ def update_work_order(request_id, work_order, expected_revision, action, notes=N
             if len(evidence) < 10: frappe.throw("Record completion evidence (10–2000 characters)")
             if job.kind == "Installation":
                 from .api import complete_installation
-                installation = complete_installation(job.subscription, evidence=evidence, request_id=request_id,
-                                                     expected_configuration_revision=expected_configuration_revision)
+                prior_context = frappe.flags.get("isp_work_completion")
+                frappe.flags.isp_work_completion = job.name
+                try:
+                    installation = complete_installation(job.subscription, evidence=evidence, request_id=request_id,
+                                                         expected_configuration_revision=expected_configuration_revision)
+                finally:
+                    if prior_context is None: frappe.flags.pop("isp_work_completion", None)
+                    else: frappe.flags.isp_work_completion = prior_context
                 job.installation_invoice = installation["invoice"]
             job.status, job.completed_at, job.completion_evidence = "Completed", now_datetime(), evidence
         elif action == "cancel": job.status = "Cancelled"

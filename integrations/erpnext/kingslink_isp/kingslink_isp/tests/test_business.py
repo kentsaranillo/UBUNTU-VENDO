@@ -143,6 +143,11 @@ class TestISPBusiness(IntegrationTestCase):
         employee = frappe.get_doc({"doctype":"Employee","naming_series":"HR-EMP-","first_name":"Fictional Payroll "+token,
             "gender":gender,"date_of_birth":"1990-01-01","date_of_joining":today.replace(day=1),
             "status":"Active","company":"Kingslink","custom_isp_branch":self.branch}).insert()
+        calendar = frappe.get_doc({"doctype":"Holiday List","holiday_list_name":"QA calendar "+token,
+            "from_date":today.replace(month=1,day=1),"to_date":today.replace(month=12,day=31)}).insert()
+        calendar_assignment = frappe.get_doc({"doctype":"Holiday List Assignment","naming_series":"HR-HLA-.YYYY.-",
+            "applicable_for":"Employee","assigned_to":employee.name,"holiday_list":calendar.name,"from_date":today.replace(day=1)}).insert()
+        calendar_assignment.submit()
         assignment = frappe.get_doc({"doctype":"Salary Structure Assignment","employee":employee.name,"company":"Kingslink",
             "salary_structure":structure.name,"from_date":today.replace(day=1),"base":20000,"currency":"PHP","payroll_payable_account":payable}).insert()
         assignment.submit()

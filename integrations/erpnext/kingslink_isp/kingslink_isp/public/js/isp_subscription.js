@@ -4,7 +4,7 @@ frappe.ui.form.on("ISP Subscription", {
 		$(frm.page.wrapper).find(".prev-doc").attr("aria-label", __("Previous subscriber"));
 		$(frm.page.wrapper).find(".next-doc").attr("aria-label", __("Next subscriber"));
 		$(frm.page.wrapper).find(".isp-subscription-actions").remove();
-		const hidden = ["external_key", "configuration_revision", "plan_snapshot", "onboard_request_id", "onboard_fingerprint", "desired_fingerprint", "desired_sequence", "observed_sequence", "observed_fresh", "last_reconciled_at"];
+		const hidden = ["external_key", "configuration_revision", "plan_snapshot", "onboard_request_id", "onboard_fingerprint", "onboard_installation_work_order", "desired_fingerprint", "desired_sequence", "observed_sequence", "observed_fresh", "last_reconciled_at"];
 		hidden.forEach(field => frm.toggle_display(field, false));
 		// These are controlled by scoped lifecycle actions, not by ordinary contact edits.
 		["company", "branch", "gateway", "customer", "plan", "billing_mode", "billing_start", "due_days", "grace_days", "account_mode", "username", "password", "mac_address", "ip_address"].forEach(field => frm.set_df_property(field, "read_only", 1));
@@ -81,7 +81,10 @@ frappe.ui.form.on("ISP Subscription", {
 					finally { loading_credentials = false; }
 				});
 			}
-			if (["System Manager", "ISP Owner", "ISP Operator"].some(role => roles.includes(role)) &&
+			if (frm.doc.installation_work_order && kingslink_isp.ui.can_read("ISP Work Order")) add_action(__("Open installation work order"), () => {
+				if (current()) frappe.set_route("Form", "ISP Work Order", frm.doc.installation_work_order);
+			});
+			if (!frm.doc.installation_work_order && ["System Manager", "ISP Owner", "ISP Operator"].some(role => roles.includes(role)) &&
 				String(frm.doc.installation_status).toLowerCase() !== "complete" && !frm.doc.manual_hold && !frm.doc.closed) {
 				add_action(__("Complete installation"), () => {
 					if (frm.is_dirty()) { frappe.msgprint(__("Save the subscriber changes first.")); return; }

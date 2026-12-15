@@ -121,7 +121,8 @@ class KingslinkISPDesk {
 			actions.append(this.button(frappe.model.can_write?.("ISP Subscription") ? __("Edit") : __("Open"), () => frappe.set_route("Form", "ISP Subscription", row.name)));
 			if (row.invoice && this.ui.can_read("Sales Invoice")) { actions.append(this.button(__("Invoice"), () => frappe.set_route("Form", "Sales Invoice", row.invoice))); actions.append(this.button(__("Print"), () => frappe.set_route("print", "Sales Invoice", row.invoice))); }
 			if (data.permissions?.owner && !row.closed) actions.append(this.button(row.manual_hold ? __("Release hold") : __("Suspend"), () => { this.dialog = this.ui.hold_dialog({ subscription: row.name, modified: row.modified, configuration_revision: Number(row.configuration_revision), held: !row.manual_hold, current, on_complete: () => this.render_records() }); }));
-			if (data.permissions?.operate && this.data.bridge?.enabled && row.installation_status !== "Complete" && !row.manual_hold && !row.closed) actions.append(this.button(__("Complete installation"), () => { this.dialog = this.ui.complete_installation({ subscription: row.name, modified: row.modified, configuration_revision: Number(row.configuration_revision), current, on_complete: () => this.render_records() }); }));
+			if (row.installation_work_order && row.installation_status !== "Complete" && this.ui.can_read("ISP Work Order")) actions.append(this.button(__("Open installation work order"), () => { if (current()) frappe.set_route("Form", "ISP Work Order", row.installation_work_order); }));
+			else if (!row.installation_work_order && data.permissions?.operate && this.data.bridge?.enabled && row.installation_status !== "Complete" && !row.manual_hold && !row.closed) actions.append(this.button(__("Complete installation"), () => { this.dialog = this.ui.complete_installation({ subscription: row.name, modified: row.modified, configuration_revision: Number(row.configuration_revision), current, on_complete: () => this.render_records() }); }));
 			return [name, row.plan_name || row.plan, billing, this.node("span", "isp-amount", this.php(row.outstanding_amount)), this.ui.status_element(row), actions];
 		})));
 		this.pagination(heading, data.offset || 0, data.limit || 50, data.has_more, data.total);
@@ -286,7 +287,8 @@ class KingslinkISPDesk {
 					const subscription = typeof result.subscription === "string" ? result.subscription : result.subscription?.name;
 					if (!subscription) throw new Error(__("The subscriber result was not confirmed. Retry the same request."));
 					dialog.set_value("password", ""); dialog.hide(); this.dialog = null;
-					frappe.set_route("Form", "ISP Subscription", subscription);
+					if (result.work_order) frappe.set_route("Form", "ISP Work Order", result.work_order);
+					else frappe.set_route("Form", "ISP Subscription", subscription);
 				} catch (error) {
 					if (!current()) return;
 					dialog.$body.find(".isp-form-message").remove();

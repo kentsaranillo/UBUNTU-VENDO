@@ -49,7 +49,7 @@ class TestISPFlow(IntegrationTestCase):
 
     def onboard(self, **extra):
         args = {"request_id": str(uuid4()), "branch": self.branch, "plan": self.plan, "gateway": self.gateway,
-                "customer_name": "Fictional ISP customer", "billing_mode": "Prepaid", "account_mode": "auto", **extra}
+                "customer_name": "Fictional ISP customer", "billing_mode": "Prepaid", "account_mode": "auto", "create_installation_work": 0, **extra}
         return api.onboard(**args), args
 
     def install(self, result):

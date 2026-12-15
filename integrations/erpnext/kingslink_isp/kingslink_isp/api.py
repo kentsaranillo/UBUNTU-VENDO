@@ -17,7 +17,7 @@ from . import billing, bridge
 
 PUBLIC_FIELDS = ["name", "customer", "customer_name", "plan", "billing_mode", "installation_status", "manual_hold", "closed",
                  "desired_enabled", "desired_until", "desired_sequence", "observed_state", "observed_mode", "observed_at",
-                 "observed_sequence", "observed_fresh", "modified", "last_error", "configuration_revision"]
+                 "observed_sequence", "observed_fresh", "modified", "last_error", "configuration_revision", "installation_work_order"]
 
 
 def iso(value):
@@ -71,7 +71,7 @@ def dashboard(branch=None):
 
 @frappe.whitelist(methods=["POST"])
 def onboard(request_id, branch, plan, gateway, customer_name, billing_mode="Prepaid", billing_start=None,
-            username=None, password=None, mac_address=None, phone=None, address=None, account_mode="auto", ip_address=None):
+            username=None, password=None, mac_address=None, phone=None, address=None, account_mode="auto", ip_address=None, create_installation_work=None):
     access.require(branch, access.OPERATE)
     if not billing.configured(): frappe.throw("Enable and configure ISP Settings before onboarding")
     try: request_id = uuid_value(request_id)
@@ -91,14 +91,22 @@ def onboard(request_id, branch, plan, gateway, customer_name, billing_mode="Prep
               "phone": phone, "address": address, "account_mode": account_mode, "ip_address": ip_address,
               # Never persist the password itself in an idempotency hash input record.
               "credential_verifier": hmac.new(get_encryption_key().encode(), (password or "").encode(), hashlib.sha256).hexdigest(), "actor": frappe.session.user}
+    # Preserve the exact historical fingerprint when this new option is omitted.
+    # Existing requests replay read-only and must never gain a job retroactively.
+    make_work = 1
+    if create_installation_work is not None:
+        supplied = int(create_installation_work) if isinstance(create_installation_work, bool) else create_installation_work
+        if str(supplied) not in ("0", "1"): frappe.throw("Choose whether to create installation work")
+        make_work = int(supplied)
+        values["create_installation_work"] = make_work
     fingerprint = digest(values)
     # Lock a stable branch row before checking request ID/creating linked documents.
     frappe.db.sql("SELECT name FROM `tabISP Branch` WHERE name=%s FOR UPDATE", branch)
-    existing = frappe.db.get_value("ISP Subscription", {"onboard_request_id": request_id}, ["name", "branch", "onboard_fingerprint"], as_dict=True)
+    existing = frappe.db.get_value("ISP Subscription", {"onboard_request_id": request_id}, ["name", "branch", "onboard_fingerprint", "onboard_installation_work_order"], as_dict=True)
     if existing:
         if existing.branch != branch or existing.onboard_fingerprint != fingerprint:
             frappe.throw("This request was already used with different onboarding details")
-        return {"subscription": existing.name, "customer": frappe.db.get_value("ISP Subscription", existing.name, "customer"), "replayed": True}
+        return {"subscription": existing.name, "customer": frappe.db.get_value("ISP Subscription", existing.name, "customer"), "work_order": existing.onboard_installation_work_order, "replayed": True}
     location = frappe.get_doc("ISP Branch", branch)
     settings = frappe.get_single("ISP Settings")
     company(location.company)
@@ -135,7 +143,15 @@ def onboard(request_id, branch, plan, gateway, customer_name, billing_mode="Prep
                 "due_days": int(rate.due_days if rate.due_days is not None else 7), "grace_days": int(rate.grace_days or 0)})
     save_internal(sub)
     bridge.upsert(sub)  # Establishes ownership only. Never grants paid access.
-    return {"subscription": sub.name, "customer": customer.name, "replayed": False}
+    if make_work:
+        from uuid import UUID, uuid5
+        from .operations import create_work_order
+        work_request = str(uuid5(UUID(request_id), "installation-work-order"))
+        job = create_work_order(work_request, sub.name, "Installation", "Install " + customer.customer_name)
+        sub.reload()
+        sub.installation_work_order = sub.onboard_installation_work_order = job["work_order"]
+        save_internal(sub)
+    return {"subscription": sub.name, "customer": customer.name, "work_order": sub.installation_work_order, "replayed": False}
 
 
 def check_configuration(sub, expected_configuration_revision=None, expected_modified=None):
@@ -171,6 +187,8 @@ def complete_installation(subscription, expected_modified=None, evidence=None, r
         if request_id: frappe.throw("Installation is already complete. Reload its current status")
         if sub.installation_evidence != evidence.strip(): frappe.throw("Installation was already completed with different evidence")
         return {"subscription": sub.name, "invoice": sub.installation_invoice, "status": public(sub), "replayed": True}
+    if sub.installation_work_order and frappe.flags.get("isp_work_completion") != sub.installation_work_order:
+        frappe.throw("Complete the linked installation work order to start billing", frappe.PermissionError)
     check_configuration(sub, expected_configuration_revision, expected_modified)
     today = getdate(now_datetime())
     if sub.billing_start and getdate(sub.billing_start) < today: sub.billing_start = today
