@@ -284,6 +284,10 @@ def main():
                 raise RuntimeError("Restore requires the exact app and database images")
             for suffix in VOLUMES:
                 transfer(image_id, volume(project, suffix), str(directory), suffix + ".tar.gz", restore=True)
+            # The clone's unarchived logs volume starts empty/root-owned. Use
+            # only the retained bundle's initializer to materialize secrets and
+            # assign mount roots; never run configurator on restored settings.
+            command(restore_base, restore_env, "run", "--rm", "--no-deps", "secrets-init")
             command(restore_base, restore_env, "up", "-d", "--wait", "db", "gateway-db", "redis-cache", "redis-queue")
             restored = snapshot(restore_base, restore_env, transient=True)
             if restored != metadata["snapshot"]: raise RuntimeError("Restored native records/ledger/sequences/keys differ")

@@ -169,7 +169,10 @@ python3 deploy/erpnext/preview-recovery.py restore-check --env-file /home/admini
 
 The restore check uses a new random `kingslink-erpnext-restore-*` project and new
 volumes on a separate container subnet. Checksums and the exact app image must
-match. It loads only the archive's unique recovery tags, restores the offline volumes, starts only databases/cache, and verifies
+match. It loads only the archive's unique recovery tags and restores the offline
+volumes. The retained one-shot secrets initializer assigns the fresh log/site
+mount roots and copies the retained private inputs; the configurator never runs
+against restored settings. It then starts only databases/cache and verifies
 native document counts, balanced GL, subscription/gateway sequences, encryption
 key fingerprints and decryption using the original keys. It never starts a web
 server, scheduler, outbox worker, gateway daemon or network provisioning worker in
