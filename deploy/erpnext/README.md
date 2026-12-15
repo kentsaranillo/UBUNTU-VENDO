@@ -77,7 +77,9 @@ host private keys readable to other users. It has only user-namespace CHOWN
 capability. It also assigns the empty site/log volume roots to application UID
 1000 before the nonroot configurator runs; it never recursively changes existing
 files. The configurator links an empty site's assets to the exact built image;
-an existing unexpected asset target fails without being overwritten. Normal app
+an existing unexpected asset target fails without being overwritten. It creates
+an empty common configuration only when absent, before using native bench
+settings commands; existing configuration is preserved. Normal app
 containers are nonroot, drop all capabilities, use no host
 network and receive read-only secret volumes.
 

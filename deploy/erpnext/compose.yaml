@@ -94,11 +94,16 @@ services:
     command:
       - |
         set -e
+        umask 077
         ls -1 apps > sites/apps.txt
         if test ! -e sites/assets && test ! -L sites/assets; then
           ln -s /home/frappe/frappe-bench/assets sites/assets
         fi
         test "$$(readlink sites/assets)" = /home/frappe/frappe-bench/assets
+        if test ! -e sites/common_site_config.json && test ! -L sites/common_site_config.json; then
+          (set -C; printf '{}\n' > sites/common_site_config.json)
+        fi
+        test -f sites/common_site_config.json && test ! -L sites/common_site_config.json
         bench set-config -g db_host db
         bench set-config -gp db_port 3306
         bench set-config -g redis_cache redis://redis-cache:6379
