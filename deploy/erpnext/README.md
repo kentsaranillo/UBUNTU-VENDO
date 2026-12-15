@@ -78,6 +78,12 @@ HTTP3088 remains loopback. `ERP_PRIVATE_SUBNET` and `BRIDGE_TLS_IP` must not col
 with other Docker networks. These addresses exist inside the container namespace,
 not as customer VLANs or WAN addresses.
 
+The pinned frontend image preserves browser Host/Origin (including the host
+port), while the fixed `X-Frappe-Site-Name` selects the isolated ERP site. Native
+Socket.IO origin and session checks remain enabled. Its authenticated internal
+requests use `backend:8000`, rather than attempting to reach the PC's tunnel.
+The image build fails if the pinned upstream proxy rules change unexpectedly.
+
 `secrets-init` materializes private input files into app-owned named volumes.
 This handles rootless UID mapping and Docker Desktop file modes without making
 host private keys readable to other users. It has only user-namespace CHOWN

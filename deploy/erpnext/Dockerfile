@@ -1,6 +1,9 @@
 # syntax=docker/dockerfile:1
 ARG APPS_IMAGE=kingslink/erpnext-apps:16.63.0
 FROM ${APPS_IMAGE}
+USER root
+COPY configure_frontend_proxy.py /tmp/configure_frontend_proxy.py
+RUN /home/frappe/frappe-bench/env/bin/python /tmp/configure_frontend_proxy.py
 USER frappe
 WORKDIR /home/frappe/frappe-bench
 COPY --chown=frappe:0 kingslink_isp/ apps/kingslink_isp/
