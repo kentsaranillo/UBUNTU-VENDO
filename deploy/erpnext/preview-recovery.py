@@ -45,7 +45,9 @@ def command(base, environment, *args, source=None):
 
 
 def snapshot(base, environment, *, transient=False):
-    erp = '''import os,json,hashlib
+    erp = '''import os,json,hashlib,hmac
+from pathlib import Path
+from urllib.parse import urlsplit,unquote
 os.chdir('/home/frappe/frappe-bench/sites')
 import frappe
 frappe.init(site='kingslink.localhost',sites_path='/home/frappe/frappe-bench/sites');frappe.connect()
@@ -53,12 +55,88 @@ assert frappe.conf.get('kingslink_isp_preview'), 'Preview marker required'
 frappe.set_user('Administrator')
 frappe.db.sql('START TRANSACTION READ ONLY')
 from frappe.utils.password import decrypt
-counts={name:frappe.db.count(name) for name in ['Company','Customer','Sales Invoice','Payment Entry','GL Entry','ISP Branch','ISP Gateway','ISP Plan','ISP Subscription','ISP Billing Period','ISP Outbox']}
+doctypes=(
+ 'Company','Customer','Sales Invoice','Sales Invoice Item','Payment Entry','Payment Entry Reference','Payment Entry Deduction',
+ 'GL Entry','Payment Ledger Entry','Journal Entry','Journal Entry Account',
+ 'Supplier','Purchase Order','Purchase Order Item','Purchase Receipt','Purchase Receipt Item','Purchase Invoice','Purchase Invoice Item',
+ 'Item','Warehouse','Stock Entry','Stock Entry Detail','Stock Ledger Entry','Bin','Serial No','Serial and Batch Bundle','Serial and Batch Entry',
+ 'Asset','Asset Movement','Asset Movement Item','Employee','Attendance','Employee Checkin','Leave Application',
+ 'Salary Component','Salary Component Account','Salary Structure','Salary Structure Assignment','Salary Detail',
+ 'Payroll Entry','Payroll Employee Detail','Salary Slip','Expense Claim','Expense Claim Detail','Expense Claim Advance',
+ 'ISP Branch','ISP Branch Access','ISP Gateway','ISP Plan','ISP Subscription','ISP Billing Period','ISP Outbox',
+ 'ISP Work Order','ISP Work Material','ISP Operation Request','ISP Fiber Node','ISP Fiber Connection',
+ 'ISP Network Adapter','ISP Network Profile','ISP OLT','ISP ONU','ISP Network Action',
+ 'ISP Payment Route','ISP Checkout','ISP Payment Link','ISP Payment Link Attempt','ISP Payment Event','Issue','File')
+counts,records={},{}
+def canonical_hash(value):
+ return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':'),ensure_ascii=False,default=str).encode()).hexdigest()
+for name in doctypes:
+ if not frappe.db.exists('DocType',name): continue
+ rows=frappe.get_all(name,fields=['*'],order_by='name asc',limit_page_length=0)
+ counts[name]=len(rows)
+ records[name]={'count':len(rows),'sha256':canonical_hash(rows)}
 totals=frappe.db.sql('SELECT COALESCE(SUM(debit),0),COALESCE(SUM(credit),0) FROM `tabGL Entry`')[0]
 assert totals[0]==totals[1], 'Unbalanced native ledger'
-for row in frappe.get_all('ISP Outbox',fields=['payload_cipher']): decrypt(row.payload_cipher)
-subs=frappe.db.sql('SELECT name,external_key,configuration_revision,desired_sequence,desired_enabled,desired_fingerprint FROM `tabISP Subscription` ORDER BY name',as_dict=True)
-print(json.dumps({'counts':counts,'gl_debit':str(totals[0]),'gl_credit':str(totals[1]),'subscriptions':subs,'encryption_key_sha256':hashlib.sha256(frappe.conf.encryption_key.encode()).hexdigest()},sort_keys=True,default=str))
+decrypted={}
+for name,field in (('ISP Outbox','payload_cipher'),('ISP Network Action','payload_cipher'),('ISP Checkout','credential_cipher'),('ISP Payment Link','token_cipher')):
+ if name not in records: continue
+ verified=0
+ fields=[field,'token_hash'] if name=='ISP Payment Link' else [field]
+ for row in frappe.get_all(name,fields=fields,order_by='name asc',limit_page_length=0):
+  assert row.get(field), 'Encrypted recovery value is missing'
+  value=decrypt(row[field])
+  assert isinstance(value,str) and value, 'Encrypted recovery value did not decrypt'
+  if name=='ISP Payment Link':
+   assert hmac.compare_digest(hashlib.sha256(value.encode()).hexdigest(),str(row.get('token_hash') or '')), 'Payment link token recovery mismatch'
+  verified+=1
+ decrypted[name]=verified
+password_fields={}
+for name,fields in (('ISP Settings',('bridge_secret',)),('ISP Branch',('bridge_secret',)),
+ ('ISP Subscription',('password',)),('ISP Network Adapter',('password',)),('ISP Payment Route',('secret_key','webhook_secret'))):
+ if not frappe.db.exists('DocType',name): continue
+ names=[name] if name=='ISP Settings' else [row.name for row in frappe.get_all(name,fields=['name'],order_by='name asc',limit_page_length=0)]
+ for field in fields:
+  proofs=[]
+  for docname in names:
+   stored=frappe.db.sql('SELECT 1 FROM `__Auth` WHERE doctype=%s AND name=%s AND fieldname=%s AND encrypted=1 LIMIT 1',(name,docname,field))
+   if not stored: continue
+   value=frappe.get_doc(name,docname).get_password(field,raise_exception=True)
+   assert isinstance(value,str), 'Stored network/payment password did not decrypt'
+   proofs.append([docname,value])
+  raw=json.dumps(proofs,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
+  password_fields[name+'.'+field]={'count':len(proofs),'hmac_sha256':hmac.new(frappe.conf.encryption_key.encode(),raw,hashlib.sha256).hexdigest()}
+try:
+ private_literal=Path(frappe.get_site_path('private','files')).absolute()
+ private_root=private_literal.resolve(strict=True)
+ if private_root!=private_literal or not private_root.is_dir(): raise ValueError()
+except (OSError,ValueError):
+ raise RuntimeError('Expected exact site private files directory without symlink redirection') from None
+payslip_files=[]
+def private_payslip_file(file_url):
+ try:
+  parsed=urlsplit(file_url or '')
+  if parsed.scheme or parsed.netloc or parsed.query or parsed.fragment: raise ValueError()
+  decoded=unquote(parsed.path,errors='strict')
+  if not decoded.startswith('/private/files/'): raise ValueError()
+  relative=decoded[len('/private/files/'):]
+  if not relative or any(part in ('.','..') for part in relative.replace('\\\\','/').split('/')) or '\\x00' in relative: raise ValueError()
+  candidate=(private_root/relative).resolve(strict=True)
+  candidate.relative_to(private_root)
+  if not candidate.is_file(): raise ValueError()
+  return candidate
+ except (OSError,ValueError,UnicodeError,TypeError):
+  raise RuntimeError('Private payslip attachment is missing or outside site private files') from None
+if 'File' in records:
+ for row in frappe.get_all('File',filters={'attached_to_doctype':'Salary Slip','is_private':1},fields=['name','file_url'],order_by='name asc',limit_page_length=0):
+  candidate=private_payslip_file(row.file_url)
+  digest,size=hashlib.sha256(),0
+  with candidate.open('rb') as attachment:
+   for chunk in iter(lambda:attachment.read(1024*1024),b''):
+    digest.update(chunk);size+=len(chunk)
+  payslip_files.append({'identity_sha256':canonical_hash([row.name,row.file_url]),'bytes':size,'sha256':digest.hexdigest()})
+attachments={'count':len(payslip_files),'bytes':sum(row['bytes'] for row in payslip_files),'sha256':canonical_hash(payslip_files),'files':payslip_files}
+print(json.dumps({'counts':counts,'records':records,'decrypted_records':decrypted,'password_fields':password_fields,'private_payslip_files':attachments,
+ 'gl_debit':str(totals[0]),'gl_credit':str(totals[1]),'encryption_key_sha256':hashlib.sha256(frappe.conf.encryption_key.encode()).hexdigest()},sort_keys=True,default=str))
 frappe.db.rollback();frappe.destroy()
 '''
     gateway = '''const crypto=require('node:crypto');

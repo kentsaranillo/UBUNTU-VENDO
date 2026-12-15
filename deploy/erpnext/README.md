@@ -199,8 +199,14 @@ match. It loads only the archive's unique recovery tags and restores the offline
 volumes. The retained one-shot secrets initializer assigns the fresh log/site
 mount roots and copies the retained private inputs; the configurator never runs
 against restored settings. It then starts only databases/cache and verifies
-native document counts, balanced GL, subscription/gateway sequences, encryption
-key fingerprints and decryption using the original keys. It never starts a web
+native document counts and ordered full-record SHA256 digests, balanced GL,
+subscription/gateway sequences, encryption key fingerprints and decryption using
+the original keys. The digest coverage includes installed purchasing, stock,
+staff, payroll, operations, fiber, network and payment records and their critical
+child tables. Secret-bearing row contents are never printed. Private Salary Slip
+attachments must resolve inside the exact site's private files directory; their
+actual bytes, size and SHA256 are checked without fetching remote files. Restored
+payment-link secrets must also match their stored token hashes. It never starts a web
 server, scheduler, outbox worker, gateway daemon or network provisioning worker in
 the restored copy. Its newly created containers/network are removed afterward;
 evidence and owned data volumes remain for review. Do not remove a restore volume without verifying its

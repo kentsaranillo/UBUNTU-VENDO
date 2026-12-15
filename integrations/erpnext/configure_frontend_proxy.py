@@ -16,6 +16,15 @@ def configure_template(content):
     "" "$proxy_x_forwarded_proto://$http_host";
 }
 
+# Keep the pinned native policy elsewhere, including the staff Desk. Nginx
+# appends its security snippet after upstream headers, so payment routes need
+# the same no-referrer policy at both layers.
+map $uri $kingslink_payment_referrer_policy {
+    default "same-origin, strict-origin-when-cross-origin";
+    ~^/isp[-_]pay(?:\\.html)?/?$ "no-referrer";
+    ~^/api/(v[12]/)?method/kingslink_isp\\.customer_payments\\. "no-referrer";
+}
+
 '''
     return re.sub(server_block, lambda _: origin_map + "server {", content, count=1).replace(
         original_origin, "proxy_set_header Origin $socketio_origin;"
@@ -24,6 +33,18 @@ def configure_template(content):
     )
 
 
+def configure_security_headers(content):
+    pinned = 'add_header Referrer-Policy "same-origin, strict-origin-when-cross-origin" always;'
+    if content.count(pinned) != 1:
+        raise RuntimeError("Pinned frontend referrer policy changed; review its payment isolation")
+    return content.replace(pinned, 'add_header Referrer-Policy $kingslink_payment_referrer_policy always;')
+
+
 if __name__ == "__main__":
     target = Path("/templates/nginx/frappe.conf.template")
-    target.write_text(configure_template(target.read_text(encoding="utf-8")), encoding="utf-8")
+    security = Path("/etc/nginx/snippets/security_headers.conf")
+    # Validate both pinned inputs before changing either file.
+    template_content = configure_template(target.read_text(encoding="utf-8"))
+    security_content = configure_security_headers(security.read_text(encoding="utf-8"))
+    target.write_text(template_content, encoding="utf-8")
+    security.write_text(security_content, encoding="utf-8")

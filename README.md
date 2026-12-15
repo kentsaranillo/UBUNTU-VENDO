@@ -8,7 +8,17 @@ server with independent databases, data directories and logins. Use the
 [dedicated ERPNext setup and recovery guide](deploy/erpnext/README.md); the
 Vendo installer and the embedded ISP screens below remain independent.
 
-## Central ISP workspace
+Start with the [six-module ERPNext operating guide](integrations/erpnext/MODULES.md)
+and [ISP ERPNext 0.2.0 release](docs/releases/isp-erpnext-0.2.0.md). Customer,
+billing, network, operations, business and settings work stays inside ERPNext.
+ERPNext uses its native accounting and HRMS records; the legacy embedded ISP
+tables below are not a second source of truth for this new application.
+
+## Legacy embedded ISP workspace
+
+The following sections describe the independent Vendo application's existing
+embedded ISP features. They are retained for its users, not installed into or
+silently migrated to the separate ERPNext development system.
 
 Release [0.43.1](docs/releases/v0.43.1.md) moves branch selection into the workspace menu and corrects authenticated subscriber DNS when streaming policies redirect requests. See the [controlled live billing test boundaries](docs/ISP-LIVE-BILLING-VERIFICATION.md).
 
