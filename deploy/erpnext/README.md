@@ -58,6 +58,8 @@ Bootstrap creates the editable native `Kingslink Sales Invoice` format from the
 built-in Classic layout, with the native **Default** font using packaged assets.
 It leaves the upstream standard format intact and preserves existing custom
 formats/defaults on later runs. Explicit Google fonts can still require internet.
+The initial native payment list includes paid amount, status, type and date;
+existing global list settings and saved operator layouts are preserved.
 
 Default HTTP access is loopback8088. On the shared development server keep that
 binding and use an SSH forward from the development PC:

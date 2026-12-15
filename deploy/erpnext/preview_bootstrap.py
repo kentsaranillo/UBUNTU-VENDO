@@ -63,6 +63,12 @@ try:
     if frappe.get_meta("Sales Invoice").default_print_format in (None, "", "Standard", "Sales Invoice Classic"):
         from frappe.printing.doctype.print_format.print_format import make_default
         make_default(invoice_format)
+    if not frappe.db.exists("List View Settings", "Payment Entry"):
+        from frappe.desk.doctype.list_view_settings.list_view_settings import save_listview_settings
+        save_listview_settings("Payment Entry", {
+            "fields": frappe.as_json([{"fieldname": field} for field in
+                                     ("title", "status_field", "paid_amount", "payment_type", "posting_date")]),
+        }, ["paid_from", "paid_to"])
     frappe.db.commit()
     frappe.clear_cache()
     print("Development company, owner, Nexus theme and editable local-font invoice format configured.")

@@ -273,4 +273,102 @@ frappe.provide("kingslink_isp.ui");
 		ui.label_controls(dialog);
 		return dialog;
 	};
+
+	const native_scroll_regions = new WeakMap();
+	const release_scroll_region = element => {
+		const owned = native_scroll_regions.get(element);
+		if (!owned) return;
+		for (const [attribute, value] of Object.entries(owned)) {
+			if (element.getAttribute(attribute) === value) element.removeAttribute(attribute);
+		}
+		native_scroll_regions.delete(element);
+	};
+	ui.label_native_list_controls = function (root) {
+		const named = element => Boolean(element.getAttribute("aria-label")?.trim()
+			|| element.getAttribute("title")?.trim()
+			|| [...(element.labels || [])].some(label => label.textContent.trim())
+			|| (element.getAttribute("aria-labelledby") || "").split(/\s+/).some(id => document.getElementById(id)?.textContent.trim())
+			|| (/^(BUTTON|A)$/.test(element.tagName) && /[\p{L}\p{N}]/u.test(element.innerText || "")));
+		const field_label = element => {
+			const field = element.closest("[data-original-title], [data-fieldname]");
+			return field?.getAttribute("data-original-title") || element.getAttribute("placeholder")
+				|| field?.getAttribute("data-fieldname") || __("Field");
+		};
+		root.querySelectorAll(".frappe-list input.list-row-checkbox[data-name]").forEach(element => {
+			if (!named(element)) element.setAttribute("aria-label", __("Select {0}", [element.dataset.name]));
+		});
+		root.querySelectorAll(".page-form.list-page-form .match-type-dropdown-btn").forEach(element => {
+			if (!named(element)) element.setAttribute("aria-label", __("Match type for {0}", [field_label(element)]));
+		});
+		root.querySelectorAll(".page-form.list-page-form .filter-button").forEach(element => {
+			if (!named(element)) element.setAttribute("aria-label", __("Filter records"));
+		});
+		root.querySelectorAll(".page-form.list-page-form select").forEach(element => {
+			if (!named(element)) element.setAttribute("aria-label", field_label(element));
+		});
+		root.querySelectorAll(".page-head .page-actions button[data-original-title]").forEach(element => {
+			if (!named(element)) element.setAttribute("aria-label", element.getAttribute("data-original-title"));
+		});
+		root.querySelectorAll(".page-head .view-switcher button").forEach(element => {
+			if (!named(element)) element.setAttribute("aria-label", __("Change view"));
+		});
+		// Native phone metadata is appended after the other cells. At the intermediate
+		// table width, use its existing field identities to match the native header order.
+		const list = window.cur_list;
+		if (list?.page?.wrapper?.[0] !== root) return;
+		const order = new Map([...root.querySelectorAll(".list-row-head .list-row-col[data-fieldname]")]
+			.map((element, index) => [element.dataset.fieldname, index]));
+		const mobile = list.get_mobile_columns?.() || [];
+		root.querySelectorAll(".frappe-list .result-container").forEach(element => {
+			if (element.scrollWidth <= element.clientWidth + 1) { release_scroll_region(element); return; }
+			if (element.hasAttribute("tabindex")) return;
+			const owned = { tabindex: "0" };
+			if (!element.hasAttribute("role")) owned.role = "region";
+			if (!named(element)) owned["aria-label"] = __("Scrollable records");
+			for (const [attribute, value] of Object.entries(owned)) element.setAttribute(attribute, value);
+			native_scroll_regions.set(element, owned);
+		});
+		root.querySelectorAll(".frappe-list .list-row").forEach(row => {
+			const align = (element, fieldname) => {
+				if (order.has(fieldname)) element.style.setProperty("--isp-list-column-order", order.get(fieldname));
+			};
+			row.querySelectorAll(".list-row-col[data-fieldname]").forEach(element => align(element, element.dataset.fieldname));
+			row.querySelectorAll(".mobile-layout-line > .mobile-layout").forEach((element, index) => {
+				const cell = element.querySelector(".list-row-col");
+				if (cell) align(cell, mobile[index]?.df?.fieldname);
+			});
+		});
+	};
+	if (typeof MutationObserver === "function" && frappe.router?.on && !ui.native_list_route_watch) {
+		let observer, pending, watched_root, resized;
+		const detach = () => {
+			observer?.disconnect(); window.clearTimeout(pending);
+			if (resized) window.removeEventListener("resize", resized);
+			watched_root?.querySelectorAll(".frappe-list .result-container").forEach(release_scroll_region);
+			watched_root = null;
+		};
+		const attach = () => {
+			detach();
+			const route = frappe.get_route();
+			if (route[0] !== "List") return;
+			const doctype = route[1];
+			const root = document.getElementById(`page-${route.join("/")}`)
+				|| (window.cur_list?.doctype === doctype && window.cur_list.page?.wrapper?.[0]);
+			if (!root) return;
+			const label = () => {
+				const current = frappe.get_route();
+				if (root.isConnected && current[0] === "List" && current[1] === doctype) ui.label_native_list_controls(root);
+			};
+			label();
+			const schedule = () => { window.clearTimeout(pending); pending = window.setTimeout(label, 32); };
+			observer = new MutationObserver(schedule);
+			observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-original-title"] });
+			watched_root = root; resized = schedule;
+			window.addEventListener("resize", resized);
+		};
+		const after_route = () => { detach(); frappe.after_ajax(attach); };
+		frappe.router.on("change", after_route);
+		frappe.after_ajax(attach);
+		ui.native_list_route_watch = true;
+	}
 })();

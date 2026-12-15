@@ -46,6 +46,83 @@
 .isp-subscription-actions { display: none; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
 .isp-subscription-actions .btn { min-width: 44px; min-height: 44px; }
 .isp-network-kind { min-width: 10rem; max-width: 100%; }
+.layout-main-section .frappe-list .list-row .es-badge[data-theme="blue"] .es-badge__label,
+.layout-main-section .frappe-list .list-row .es-badge[data-theme="amber"] .es-badge__label {
+	color: var(--text-color, var(--theme-text-primary)) !important;
+}
+
+/* Native phone lists have a title and metadata line; Nexus' fixed density height clips them. */
+@media (max-width: 576px) {
+	html[data-density] .layout-main-section .frappe-list .result-container .result {
+		display: block;
+		width: 100%;
+		min-width: 0;
+		max-width: 100%;
+	}
+	html[data-density] .layout-main-section .frappe-list .result-container .list-row-container {
+		width: 100%;
+		min-width: 0;
+		max-width: 100%;
+	}
+	html[data-density] .layout-main-section .frappe-list .result-container .list-row-container > .list-row {
+		width: 100%;
+		min-width: 0;
+		height: auto;
+		min-height: 44px;
+		padding-top: 4px;
+		padding-bottom: 4px;
+	}
+	html[data-density] .layout-main-section .frappe-list .result-container .list-row-container > .list-row > .level-left {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+	body[data-route^="List/"] .page-head .page-actions .btn,
+	body[data-route^="List/"] .page-head .page-actions .es-button,
+	body[data-route^="List/"] .page-form.list-page-form .btn,
+	body[data-route^="List/"] .page-form.list-page-form .es-button {
+		min-height: 44px !important;
+		min-width: 44px !important;
+	}
+	body[data-route^="List/"] .page-form.list-page-form .form-control {
+		min-height: 44px;
+		font-size: 16px;
+	}
+	body[data-route^="List/"] .page-form.list-page-form .filter-section {
+		flex-wrap: wrap;
+		gap: 4px;
+		min-width: 0;
+	}
+	body[data-route^="List/"] .page-form.list-page-form .mobile-id-filter {
+		flex: 1 1 9rem;
+		min-width: 0;
+		max-width: 100%;
+	}
+	body[data-route^="List/"] .page-form.list-page-form .mobile-id-filter .form-group {
+		min-width: 0;
+		max-width: 100%;
+	}
+}
+
+/* Between native phone cards and the sidebar layout, keep existing table columns reachable. */
+@media (min-width: 577px) and (max-width: 767px) {
+	html[data-density] .layout-main-section .frappe-list .result-container { overflow-x: auto; }
+	html[data-density] .layout-main-section .frappe-list .result-container .result { width: max-content; min-width: 100%; }
+	html[data-density] .layout-main-section .frappe-list .list-row { height: auto; min-height: 44px; }
+	.layout-main-section .frappe-list .list-row-col.hidden-xs[data-fieldname]:not(.hide) { display: flex !important; }
+	.layout-main-section .frappe-list .mobile-layout-line,
+	.layout-main-section .frappe-list .mobile-layout { display: contents !important; }
+	.layout-main-section .frappe-list .list-row-col {
+		order: var(--isp-list-column-order, 0);
+		flex: 0 0 10rem !important;
+		min-width: 10rem !important;
+		max-width: 10rem !important;
+	}
+	.layout-main-section .frappe-list .list-subject {
+		flex-basis: 16rem !important;
+		min-width: 16rem !important;
+		max-width: 16rem !important;
+	}
+}
 
 /* Native Desk controls stay usable on phones even when Nexus is Compact. */
 @media (max-width: 767px) {
