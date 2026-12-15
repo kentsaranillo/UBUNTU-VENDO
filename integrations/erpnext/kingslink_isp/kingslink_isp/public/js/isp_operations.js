@@ -1,4 +1,5 @@
 /* Native ISP operations. Draft dialogs call only the scoped, revision-checked RPCs. */
+frappe.provide("kingslink_isp.ui");
 (() => {
 	const ui = kingslink_isp.ui;
 	const choices = (rows, label) => [{ value: "", label: __("Choose…") }, ...(rows || []).map(row => ({ value: row.name, label: row[label] || row.label || row.name }))];

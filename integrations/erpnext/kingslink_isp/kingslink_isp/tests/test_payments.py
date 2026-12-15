@@ -361,5 +361,7 @@ class TestISPPayments(IntegrationTestCase):
         self.assertEqual(result["state"],"Allocated")
         with patch.object(pay,"provider",return_value={"data":proof}):
             pay.reconcile_checkout(checkout["name"],request_id=second_id)
-        self.assertEqual(self.verify(second,proof)["payment_entry"],result["payment_entry"])
+        with patch.object(pay,"provider") as no_recheck:
+            self.assertEqual(pay.process_event(second.name)["payment_entry"],result["payment_entry"])
+            no_recheck.assert_not_called()
         self.assertEqual(frappe.db.count("Payment Entry"),before[0]+1)

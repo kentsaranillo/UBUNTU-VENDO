@@ -143,19 +143,34 @@ class TestISPOperations(IntegrationTestCase):
         with self.assertRaises(frappe.ValidationError): self.create_job(other["subscription"], "Repair", issue=issue["issue"])
 
     def test_material_serial_native_link_does_not_post_stock(self):
-        sub, _ = self.onboard()
-        job = self.create_job(sub["subscription"], "Repair")
-        code = "QA-ONU-" + uuid4().hex[:8]
-        item = frappe.get_doc({"doctype": "Item", "item_code": code, "item_name": "QA serialized ONU", "item_group": frappe.db.get_value("Item Group", {"is_group": 0}, "name"), "stock_uom": "Nos", "is_stock_item": 1, "has_serial_no": 1}).insert()
-        serial = frappe.get_doc({"doctype": "Serial No", "serial_no": "QA-SN-" + uuid4().hex[:8], "item_code": item.name, "company": "Kingslink", "customer": sub["customer"]}).insert()
-        before = (frappe.db.count("Stock Entry"), frappe.db.count("Stock Ledger Entry"))
-        args = {"request_id": self.request(), "work_order": job["work_order"], "expected_revision": 1, "item": item.name, "serial_no": serial.name}
-        value = ops.link_work_material(**args)
-        self.assertEqual(ops.link_work_material(**args)["revision"], value["revision"])
-        self.assertEqual((frappe.db.count("Stock Entry"), frappe.db.count("Stock Ledger Entry")), before)
-        self.assertEqual(ops.work_order_detail(job["work_order"])["materials"][0]["serial_no"], serial.name)
-        with self.assertRaises(frappe.ValidationError): ops.link_work_material(self.request(), job["work_order"], value["revision"], item.name, serial_no=serial.name)
-        with self.assertRaises(frappe.ValidationError): ops.link_work_material(self.request(), job["work_order"], value["revision"], self.plan, serial_no=serial.name)
+        setting = "enable_serial_and_batch_no_for_item"
+        self.assertTrue(frappe.get_meta("Stock Settings").has_field(setting))
+        previous = frappe.db.sql("SELECT value FROM `tabSingles` WHERE doctype=%s AND field=%s", ("Stock Settings", setting))
+        # ERPNext v16 requires the owner to activate native serial inventory.
+        # This disposable fixture enables it only inside the rollback transaction;
+        # Item and Serial No still run their real native validations.
+        frappe.db.set_single_value("Stock Settings", setting, 1, update_modified=False)
+        frappe.clear_document_cache("Stock Settings", "Stock Settings")
+        try:
+            sub, _ = self.onboard()
+            job = self.create_job(sub["subscription"], "Repair")
+            code = "QA-ONU-" + uuid4().hex[:8]
+            item = frappe.get_doc({"doctype": "Item", "item_code": code, "item_name": "QA serialized ONU", "item_group": frappe.db.get_value("Item Group", {"is_group": 0}, "name"), "stock_uom": "Nos", "is_stock_item": 1, "has_serial_no": 1}).insert()
+            serial = frappe.get_doc({"doctype": "Serial No", "serial_no": "QA-SN-" + uuid4().hex[:8], "item_code": item.name, "company": "Kingslink", "customer": sub["customer"]}).insert()
+            before = (frappe.db.count("Stock Entry"), frappe.db.count("Stock Ledger Entry"))
+            args = {"request_id": self.request(), "work_order": job["work_order"], "expected_revision": 1, "item": item.name, "serial_no": serial.name}
+            value = ops.link_work_material(**args)
+            self.assertEqual(ops.link_work_material(**args)["revision"], value["revision"])
+            self.assertEqual((frappe.db.count("Stock Entry"), frappe.db.count("Stock Ledger Entry")), before)
+            self.assertEqual(ops.work_order_detail(job["work_order"])["materials"][0]["serial_no"], serial.name)
+            with self.assertRaises(frappe.ValidationError): ops.link_work_material(self.request(), job["work_order"], value["revision"], item.name, serial_no=serial.name)
+            with self.assertRaises(frappe.ValidationError): ops.link_work_material(self.request(), job["work_order"], value["revision"], self.plan, serial_no=serial.name)
+        finally:
+            if previous:
+                frappe.db.set_single_value("Stock Settings", setting, previous[0][0], update_modified=False)
+            else:
+                frappe.db.delete("Singles", {"doctype": "Stock Settings", "field": setting})
+            frappe.clear_document_cache("Stock Settings", "Stock Settings")
 
     def test_request_and_effect_roll_back_together_then_same_uuid_can_retry(self):
         result, _ = self.onboard()

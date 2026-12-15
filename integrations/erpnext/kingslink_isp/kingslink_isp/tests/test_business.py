@@ -5,7 +5,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import getdate, now_datetime
-from kingslink_isp import api, business
+from kingslink_isp import api, business, billing
 from kingslink_isp.tests import test_flow as flow
 
 
@@ -42,6 +42,7 @@ class TestISPBusiness(IntegrationTestCase):
         self.assertEqual(counts, [frappe.db.count(dt) for dt in ("Payment Entry", "GL Entry")])
         self.assertFalse(api.subscription_status(result["subscription"])["desired_enabled"])
         pe = self.receipt(installed["invoice"], 1299)
+        billing.reconcile(result["subscription"])  # Execute the mocked after-commit job.
         self.assertEqual(api.directory(self.branch, query=result["subscription"], status="unpaid")["total"], 0)
         paid = api.directory(self.branch, query=result["subscription"], status="active")["rows"][0]
         self.assertEqual(paid["billing_status"], "Paid")
@@ -53,7 +54,7 @@ class TestISPBusiness(IntegrationTestCase):
     def test_business_scope_and_no_implicit_payroll_grant(self):
         other = frappe.get_doc({"doctype":"ISP Branch", "external_key":str(uuid4()), "branch_name":"Other business branch", "company":"Kingslink", "enabled":1}).insert()
         doc = frappe.new_doc("Stock Entry")
-        doc.update(company="Kingslink", custom_isp_branch=other.name)
+        doc.update({"company":"Kingslink", "custom_isp_branch":other.name})
         email = "qa-business-" + uuid4().hex[:10] + "@example.com"
         user = frappe.get_doc({"doctype":"User","email":email,"first_name":"QA","send_welcome_email":0,"roles":[{"role":"ISP Finance"}]}).insert(ignore_permissions=True)
         frappe.get_doc({"doctype":"ISP Branch Access", "branch":self.branch, "user":user.name}).insert()
@@ -66,7 +67,7 @@ class TestISPBusiness(IntegrationTestCase):
         self.assertIsNone(result["payroll"])
         frappe.set_user("Administrator")
         forged = frappe.new_doc("Employee")
-        forged.update(company="Kingslink",custom_isp_branch=self.branch)
+        forged.update({"company":"Kingslink","custom_isp_branch":self.branch})
         old = frappe._dict(custom_isp_branch=other.name)
         with patch.object(forged,"get_doc_before_save",return_value=old):
             with self.assertRaises(frappe.ValidationError): business.validate_native(forged)
@@ -122,10 +123,8 @@ class TestISPBusiness(IntegrationTestCase):
         today = getdate(now_datetime()); token = uuid4().hex[:8]
         company = frappe.get_doc("Company","Kingslink")
         cash = company.default_cash_account or frappe.db.get_value("Account",{"company":"Kingslink","account_type":"Cash","is_group":0},"name")
-        payable = frappe.db.get_value("Account",{"company":"Kingslink","account_name":"Payroll Payable","is_group":0},"name")
-        if not payable:
-            parent = frappe.db.get_value("Account",{"company":"Kingslink","root_type":"Liability","is_group":1},"name")
-            payable = frappe.get_doc({"doctype":"Account","account_name":"QA Payroll Payable "+token,"company":"Kingslink","parent_account":parent,"account_currency":"PHP"}).insert().name
+        parent = frappe.db.get_value("Account",{"company":"Kingslink","root_type":"Liability","is_group":1},"name")
+        payable = frappe.get_doc({"doctype":"Account","account_name":"QA Payroll Payable "+token,"company":"Kingslink","parent_account":parent,"account_currency":"PHP","account_type":"Payable"}).insert().name
         expense = company.default_expense_account
         parent = frappe.db.get_value("Account",{"company":"Kingslink","root_type":"Liability","is_group":1},"name")
         deductions_account = frappe.get_doc({"doctype":"Account","account_name":"QA Payroll Deductions "+token,"company":"Kingslink","parent_account":parent,"account_currency":"PHP"}).insert().name

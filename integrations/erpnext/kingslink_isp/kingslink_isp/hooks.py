@@ -31,6 +31,7 @@ has_permission.update({name: "kingslink_isp.permissions.native_permission" for n
 
 # Scoped operational/native support registration.
 doctype_js.update({name: "public/js/isp_operations.js" for name in ("ISP Work Order", "ISP Fiber Node", "ISP Fiber Connection")})
+doctype_js.update({name: "public/js/isp_network.js" for name in ("ISP ONU", "ISP OLT", "ISP Network Action")})
 doc_events["Issue"] = {"validate": "kingslink_isp.operations.validate_native_issue"}
 permission_query_conditions.update({
     "ISP Work Order": "kingslink_isp.operations.work_query",

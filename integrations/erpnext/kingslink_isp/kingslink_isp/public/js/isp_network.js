@@ -1,4 +1,5 @@
 /* Native network inventory and explicitly reviewed queued operations. Reads stay cached. */
+frappe.provide("kingslink_isp.ui");
 (() => {
 	const ui = kingslink_isp.ui;
 	const labels = { refresh: __("Refresh device"), reboot: __("Reboot"), wifi: __("Change Wi-Fi") };
