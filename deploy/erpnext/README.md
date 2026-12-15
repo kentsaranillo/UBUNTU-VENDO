@@ -86,6 +86,15 @@ and session checks remain enabled. Its authenticated internal
 requests use `backend:8000`, rather than attempting to reach the PC's tunnel.
 The image build fails if the pinned upstream proxy rules change unexpectedly.
 
+After replacing development images, refresh the native cache before opening Desk.
+Redis can retain an older asset manifest even when every container runs the new
+image; that stale hash produces stylesheet 404s. This action changes no business
+records or operator settings:
+
+```sh
+python3 deploy/erpnext/preview-admin.py --env-file /home/administrator/isp-erp-development/private/preview.env refresh
+```
+
 `secrets-init` materializes private input files into app-owned named volumes.
 This handles rootless UID mapping and Docker Desktop file modes without making
 host private keys readable to other users. It has only user-namespace CHOWN

@@ -9,7 +9,7 @@ import runpy
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--env-file", required=True)
-    parser.add_argument("action", choices=("install", "bootstrap", "tests"))
+    parser.add_argument("action", choices=("install", "bootstrap", "refresh", "tests"))
     args = parser.parse_args()
     env_file = Path(args.env_file).resolve()
     values = dict(line.split("=", 1) for line in env_file.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#"))
@@ -45,6 +45,8 @@ bench --site "$SITE_NAME" migrate
         owner_file = env_file.parent / "owner-login.txt"
         owner_file.write_text("URL: " + environment["ERP_BASE_URL"] + "/desk/kingslink-isp/isp-dashboard\nUser: Administrator\nPassword: " + values["ERP_ADMIN_PASSWORD"] + "\n", encoding="utf-8")
         if os.name != "nt": owner_file.chmod(0o600)
+    elif args.action == "refresh":
+        subprocess.run(compose + ["exec", "-T", "backend", "bench", "--site", values["SITE_NAME"], "clear-cache"], env=environment, check=True)
     else:
         for module in ("kingslink_isp.tests.test_flow", "kingslink_isp.tests.test_sweep"):
             subprocess.run(compose + ["exec", "-T", "backend", "bench", "--site", "kingslink.localhost", "run-tests", "--app", "kingslink_isp", "--module", module], env=environment, check=True)
