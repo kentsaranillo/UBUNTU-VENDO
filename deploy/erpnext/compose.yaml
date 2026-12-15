@@ -1,0 +1,246 @@
+name: ${COMPOSE_PROJECT_NAME:-kingslink-erpnext-dev}
+
+x-frappe: &frappe
+  image: ${KINGS_IMAGE:-kingslink/isp-erpnext:0.1.0}
+  restart: unless-stopped
+  volumes:
+    - type: volume
+      source: sites
+      target: /home/frappe/frappe-bench/sites
+      volume: {nocopy: true}
+    - logs:/home/frappe/frappe-bench/logs
+    - type: volume
+      source: secrets-trust
+      target: /bridge-trust
+      read_only: true
+  networks: [erp]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+
+services:
+  secrets-init:
+    image: ${KINGS_IMAGE:-kingslink/isp-erpnext:0.1.0}
+    user: "0:0"
+    entrypoint: [env/bin/python, /preview/secret_init.py]
+    restart: "no"
+    networks: [erp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    volumes:
+      - type: bind
+        source: ./secret_init.py
+        target: /preview/secret_init.py
+        read_only: true
+      - type: bind
+        source: ${BRIDGE_TRUST_DIR:?Set a private CA directory}
+        target: /input/trust
+        read_only: true
+      - type: bind
+        source: ${BRIDGE_TLS_DIR:?Set a private TLS directory}
+        target: /input/tls
+        read_only: true
+      - type: bind
+        source: ${BRIDGE_CONFIG_DIR:?Set a private bridge config directory}
+        target: /input/bridge
+        read_only: true
+      - secrets-trust:/output/trust
+      - secrets-tls:/output/tls
+      - secrets-gateway:/output/bridge
+  db:
+    image: ${MARIADB_IMAGE:-mariadb:11.8@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24}
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:?Set a private database password}
+      MARIADB_AUTO_UPGRADE: "1"
+    command: [--character-set-server=utf8mb4, --collation-server=utf8mb4_unicode_ci, --skip-character-set-client-handshake, --innodb-snapshot-isolation=OFF]
+    volumes: [db-data:/var/lib/mysql]
+    networks: [erp]
+    mem_limit: 1536m
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  redis-cache:
+    image: ${REDIS_IMAGE:-redis:8.6-alpine@sha256:5624857f9a20b7d187dcf8d14b2aa7a5e4bf853ffb8658ceb83b6dfa74d6ab22}
+    restart: unless-stopped
+    command: [redis-server, --maxmemory, 128mb, --maxmemory-policy, allkeys-lru]
+    networks: [erp]
+    mem_limit: 192m
+
+  redis-queue:
+    image: ${REDIS_IMAGE:-redis:8.6-alpine@sha256:5624857f9a20b7d187dcf8d14b2aa7a5e4bf853ffb8658ceb83b6dfa74d6ab22}
+    restart: unless-stopped
+    command: [redis-server, --appendonly, "yes"]
+    volumes: [redis-data:/data]
+    networks: [erp]
+    mem_limit: 256m
+
+  configurator:
+    <<: *frappe
+    restart: "no"
+    entrypoint: [bash, -lc]
+    command:
+      - |
+        set -e
+        ls -1 apps > sites/apps.txt
+        bench set-config -g db_host db
+        bench set-config -gp db_port 3306
+        bench set-config -g redis_cache redis://redis-cache:6379
+        bench set-config -g redis_queue redis://redis-queue:6379
+        bench set-config -g redis_socketio redis://redis-queue:6379
+        bench set-config -gp socketio_port 9000
+        bench set-config -g chromium_path /usr/lib/chromium/chromium-headless-shell
+    depends_on:
+      db: {condition: service_healthy}
+      secrets-init: {condition: service_completed_successfully}
+
+  backend:
+    <<: *frappe
+    environment:
+      GUNICORN_WORKERS: "2"
+      GUNICORN_THREADS: "2"
+      GUNICORN_TIMEOUT: "120"
+    depends_on:
+      configurator: {condition: service_completed_successfully}
+    mem_limit: 1536m
+
+  frontend:
+    <<: *frappe
+    command: [nginx-entrypoint.sh]
+    environment:
+      BACKEND: backend:8000
+      SOCKETIO: websocket:9000
+      FRAPPE_SITE_NAME_HEADER: ${SITE_NAME:-kingslink.localhost}
+      NGINX_LISTEN_PORT: "8080"
+      TRUST_UPSTREAM_FORWARDED_PROTO: "off"
+      UPSTREAM_REAL_IP_ADDRESS: 127.0.0.1
+      UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
+      UPSTREAM_REAL_IP_RECURSIVE: "off"
+      CLIENT_MAX_BODY_SIZE: 10m
+      PROXY_READ_TIMEOUT: "120"
+    ports:
+      - ${BIND_IP:-127.0.0.1}:${ERP_HTTP_PORT:-8088}:8080
+    depends_on: [backend, websocket]
+    stop_signal: SIGQUIT
+    stop_grace_period: 15s
+    mem_limit: 256m
+    networks: [erp, web]
+
+  websocket:
+    <<: *frappe
+    command: [node, /home/frappe/frappe-bench/apps/frappe/socketio.js]
+    depends_on:
+      configurator: {condition: service_completed_successfully}
+    mem_limit: 256m
+
+  worker:
+    <<: *frappe
+    command: [bench, worker, --queue, "short,default,long"]
+    depends_on:
+      configurator: {condition: service_completed_successfully}
+    mem_limit: 1536m
+
+  scheduler:
+    <<: *frappe
+    command: [bench, schedule]
+    depends_on:
+      configurator: {condition: service_completed_successfully}
+    mem_limit: 512m
+
+  gateway-db:
+    profiles: [gateway-test]
+    image: ${POSTGRES_IMAGE:-postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kingslink_gateway
+      POSTGRES_DB: kingslink_gateway
+      POSTGRES_PASSWORD: ${GATEWAY_DB_PASSWORD:?Set a private gateway test password}
+    volumes: [gateway-db:/var/lib/postgresql]
+    networks: [erp]
+    mem_limit: 512m
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U kingslink_gateway -d kingslink_gateway]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  gateway:
+    profiles: [gateway-test]
+    image: ${GATEWAY_IMAGE:-kingslink/vendo-gateway-test:0.45.0}
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3080"
+      DATA_DIR: /data
+      BACKUP_DIR: /data/backups
+      DATABASE_URL: postgresql://kingslink_gateway:${GATEWAY_DB_PASSWORD}@gateway-db:5432/kingslink_gateway
+      ADMIN_USERNAME: erp-qa-owner
+      ADMIN_PASSWORD: ${GATEWAY_ADMIN_PASSWORD:?Set a private test administrator password}
+      PROVISION_KEY: ${GATEWAY_PROVISION_KEY:?Set a private test provisioning key}
+      DISABLE_SYSTEM_POWER: "1"
+      NETWORK_SAFE_APPLY: "0"
+      NETWORK_TELEMETRY_FILE: "-"
+      ISP_ERPNEXT_BRIDGE_CONFIG_FILE: /bridge-config/config.json
+    volumes:
+      - gateway-data:/data
+      - type: volume
+        source: secrets-gateway
+        target: /bridge-config
+        read_only: true
+    ports:
+      - 127.0.0.1:${GATEWAY_HTTP_PORT:-3088}:3080
+    depends_on:
+      gateway-db: {condition: service_healthy}
+      secrets-init: {condition: service_completed_successfully}
+    networks: [erp, web]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 512m
+
+  bridge-tls:
+    profiles: [gateway-test]
+    image: ${KINGS_IMAGE:-kingslink/isp-erpnext:0.1.0}
+    entrypoint: [env/bin/python, /preview/bridge_tls.py]
+    restart: unless-stopped
+    volumes:
+      - type: volume
+        source: secrets-tls
+        target: /bridge-config
+        read_only: true
+      - type: bind
+        source: ./bridge_tls.py
+        target: /preview/bridge_tls.py
+        read_only: true
+    depends_on:
+      gateway: {condition: service_started}
+      secrets-init: {condition: service_completed_successfully}
+    networks:
+      erp:
+        ipv4_address: ${BRIDGE_TLS_IP:-172.31.252.250}
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 128m
+
+networks:
+  # Only the HTTP front ends join this network. Databases and workers stay private.
+  web:
+  erp:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${ERP_PRIVATE_SUBNET:-172.31.252.0/24}
+
+volumes:
+  sites:
+  logs:
+  db-data:
+  redis-data:
+  gateway-data:
+  gateway-db:
+  secrets-trust:
+  secrets-tls:
+  secrets-gateway:

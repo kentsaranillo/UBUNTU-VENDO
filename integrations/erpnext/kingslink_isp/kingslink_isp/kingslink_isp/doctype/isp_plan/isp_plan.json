@@ -1,0 +1,152 @@
+{
+  "doctype": "DocType",
+  "name": "ISP Plan",
+  "module": "Kingslink ISP",
+  "custom": 0,
+  "autoname": "hash",
+  "title_field": "plan_name",
+  "show_title_field_in_link": 1,
+  "search_fields": "plan_name",
+  "track_changes": 1,
+  "engine": "InnoDB",
+  "field_order": [
+    "external_key",
+    "plan_name",
+    "company",
+    "item",
+    "access_kind",
+    "currency",
+    "monthly_price",
+    "monthly_centavos",
+    "download_kbps",
+    "upload_kbps",
+    "enabled"
+  ],
+  "fields": [
+    {
+      "fieldname": "external_key",
+      "label": "External Key",
+      "fieldtype": "Data",
+      "unique": 1,
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "plan_name",
+      "label": "Plan Name",
+      "fieldtype": "Data",
+      "reqd": 1
+    },
+    {
+      "fieldname": "company",
+      "label": "Company",
+      "fieldtype": "Link",
+      "reqd": 1,
+      "options": "Company"
+    },
+    {
+      "fieldname": "item",
+      "label": "Item",
+      "fieldtype": "Link",
+      "reqd": 1,
+      "options": "Item"
+    },
+    {
+      "fieldname": "access_kind",
+      "label": "Access Kind",
+      "fieldtype": "Select",
+      "reqd": 1,
+      "options": "pppoe\nipoe"
+    },
+    {
+      "fieldname": "currency",
+      "label": "Currency",
+      "fieldtype": "Link",
+      "options": "Currency",
+      "default": "PHP",
+      "hidden": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "monthly_price",
+      "label": "Monthly price (PHP)",
+      "fieldtype": "Currency",
+      "options": "currency",
+      "precision": "2",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "monthly_centavos",
+      "label": "Monthly Centavos",
+      "fieldtype": "Int",
+      "reqd": 1,
+      "hidden": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "download_kbps",
+      "label": "Download Kbps",
+      "fieldtype": "Int",
+      "reqd": 1
+    },
+    {
+      "fieldname": "upload_kbps",
+      "label": "Upload Kbps",
+      "fieldtype": "Int",
+      "reqd": 1
+    },
+    {
+      "fieldname": "enabled",
+      "label": "Enabled",
+      "fieldtype": "Check",
+      "default": "1"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 0,
+      "export": 1,
+      "report": 1
+    },
+    {
+      "role": "ISP Owner",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 0,
+      "export": 1,
+      "report": 1
+    },
+    {
+      "role": "ISP Finance",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 0,
+      "export": 1,
+      "report": 1
+    },
+    {
+      "role": "ISP Operator",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "export": 0,
+      "report": 1
+    },
+    {
+      "role": "ISP Viewer",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "export": 0,
+      "report": 1
+    }
+  ]
+}

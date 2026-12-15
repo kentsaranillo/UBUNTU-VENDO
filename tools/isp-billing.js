@@ -33,6 +33,7 @@ function accessState(policy,clock=new Date()){
  const now=nowDate(clock),postpaid=policy.billing_mode==='postpaid',base=policy.access_base_until||(postpaid?policy.postpaid_until:policy.paid_until),until=base?new Date(base):null,valid=until&&Number.isFinite(until.getTime());
  const cutoff=policy.access_expires_at?new Date(policy.access_expires_at):valid?new Date(until.getTime()+Number(policy.grace_days||0)*DAY):null;
  const state=policy.customer_archived_at?'disabled':policy.service_state==='closed'||policy.actual_state==='closed'?'closed':!policy.enabled?'disabled':policy.suspended?'manual_hold':policy.billing_start&&boundary(policy.billing_start)>now?'scheduled':!valid?(postpaid?'updating':'awaiting_payment'):until>now?(postpaid?'postpaid':'paid'):cutoff>now?'grace':'overdue';
+ if(policy.billing_owner==='erpnext')return {state:['disabled','closed','manual_hold','scheduled'].includes(state)?state:entitlementUntil(policy,now)?'external_eligible':'external_inactive',billing_owner:'erpnext',eligible:Boolean(entitlementUntil(policy,now)),due_at:null,disconnect_at:cutoff?.toISOString()||null,automatic_disconnect:true,automatic_reconnect:true};
  return {state,billing_mode:postpaid?'postpaid':'prepaid',eligible:Boolean(entitlementUntil(policy,now)),due_at:postpaid&&valid?until.toISOString():null,disconnect_at:cutoff?.toISOString()||null,automatic_disconnect:true,automatic_reconnect:true};
 }
 function nextMonth(value,anchor){
@@ -43,7 +44,7 @@ function nextMonth(value,anchor){
 }
 function publicPolicy(row){
  if(!row)return null;const {password_cipher,desired_fingerprint,...rest}=row;
- return {...rest,password_set:Boolean(password_cipher)};
+ return {...rest,password_set:Boolean(password_cipher),external_billing:row.billing_owner==='erpnext',billing_notice:row.billing_owner==='erpnext'?'Managed by ERPNext':null};
 }
 function errorText(error){return error.status?error.message:'Billing reconciliation failed'+(error.code?' ('+String(error.code).slice(0,20)+')':'');}
 async function initialize(db){
@@ -69,6 +70,7 @@ async function initialize(db){
  ALTER TABLE isp_service_policies ADD COLUMN IF NOT EXISTS payment_terms_days integer NOT NULL DEFAULT 0 CHECK(payment_terms_days BETWEEN 0 AND 31);
  ALTER TABLE isp_service_policies ADD COLUMN IF NOT EXISTS postpaid_until timestamptz;
  ALTER TABLE isp_service_policies ADD COLUMN IF NOT EXISTS config_revision bigint NOT NULL DEFAULT 1 CHECK(config_revision>0);
+ ALTER TABLE isp_service_policies ADD COLUMN IF NOT EXISTS billing_owner text NOT NULL DEFAULT 'native' CHECK(billing_owner IN ('native','erpnext'));
  CREATE TABLE IF NOT EXISTS isp_billing_periods(
   service_id uuid NOT NULL REFERENCES isp_services(id),period_start date NOT NULL,period_end date NOT NULL,
   invoice_id uuid NOT NULL UNIQUE REFERENCES isp_invoices(id),amount_centavos bigint NOT NULL CHECK(amount_centavos>0),
@@ -135,7 +137,7 @@ function validatePolicy(input,prior,service){
  if(!Number.isInteger(offline_seconds)||offline_seconds<0||offline_seconds>86400)fail('Offline allowance must be 0–86,400 seconds');
  const roaming=p.roaming??false,suspended=p.suspended??false;if(typeof roaming!=='boolean'||typeof suspended!=='boolean')fail('Roaming and suspension must be true or false');
  if(roaming&&access_kind!=='pppoe')fail('Roaming requires a PPPoE username; IPoE MACs remain gateway-bound');
- if(p.enabled&&(!Number.isSafeInteger(service.monthly_centavos)||service.monthly_centavos<1))fail('Set a positive monthly service fee before enabling automatic billing');
+ if(p.enabled&&prior?.billing_owner!=='erpnext'&&(!Number.isSafeInteger(service.monthly_centavos)||service.monthly_centavos<1))fail('Set a positive monthly service fee before enabling automatic billing');
  if(!service.gateway_id)fail('Assign this service to a gateway first');
  return {enabled:p.enabled,suspended,access_kind,username,mac,ip_address,download_kbps:p.download_kbps,upload_kbps:p.upload_kbps,billing_start,billing_day,...terms,roaming,offline_seconds,password:p.password||''};
 }
@@ -151,7 +153,7 @@ async function savePolicy(db,store,branch,input,actor){
   const prior=await db.get('SELECT *,billing_start::text,next_bill_date::text FROM isp_service_policies WHERE service_id=$1 FOR UPDATE',[id]);
   const expected=input.expected_config_revision;
   if(prior?(!Number.isSafeInteger(expected)||expected!==prior.config_revision):(Object.hasOwn(input,'expected_config_revision')&&expected!==0))fail('Billing policy changed. Reload the current policy before saving.',409);
-  const p=validatePolicy(input,prior,service);await require('./isp-access-setup').assertUsername(db,p.username,id);p.ip_address=await require('./isp-subscriber-address').assertRouterAddress(db,service,p.ip_address);const cipher=p.access_kind==='ipoe'?prior?.password_cipher||store.encrypt(p.username):p.password?store.encrypt(p.password):prior.password_cipher;
+  const p=validatePolicy(input,prior,service);if(prior?.billing_owner==='erpnext'&&(p.password||['access_kind','username','mac','ip_address','download_kbps','upload_kbps','billing_start','billing_day','grace_days','billing_mode','payment_terms_days','roaming','offline_seconds'].some(k=>(p[k]??null)!==(prior[k]??null))))fail('This service is managed by ERPNext. Native edits may change administrative holds only.',409);await require('./isp-access-setup').assertUsername(db,p.username,id);p.ip_address=await require('./isp-subscriber-address').assertRouterAddress(db,service,p.ip_address);const cipher=p.access_kind==='ipoe'?prior?.password_cipher||store.encrypt(p.username):p.password?store.encrypt(p.password):prior.password_cipher;
   const args=[p.enabled,p.access_kind,p.username,cipher,p.mac,p.ip_address,p.download_kbps,p.upload_kbps,p.billing_start,p.billing_day,p.grace_days,p.roaming,p.offline_seconds,p.billing_mode,p.payment_terms_days,id];
   const row=prior?await db.get('UPDATE isp_service_policies SET enabled=$1,access_kind=$2,username=$3,password_cipher=$4,mac=$5,ip_address=$6,download_kbps=$7,upload_kbps=$8,billing_start=$9,billing_day=$10,grace_days=$11,roaming=$12,offline_seconds=$13,billing_mode=$14,payment_terms_days=$15,config_revision=config_revision+1,updated_at=now(),last_reconciled_at=NULL,last_error=NULL WHERE service_id=$16 RETURNING *,billing_start::text,next_bill_date::text',args):await db.get('INSERT INTO isp_service_policies(enabled,access_kind,username,password_cipher,mac,ip_address,download_kbps,upload_kbps,billing_start,billing_day,grace_days,roaming,offline_seconds,billing_mode,payment_terms_days,service_id,next_bill_date) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$9) RETURNING *,billing_start::text,next_bill_date::text',args);
   await db.query('UPDATE isp_service_policies SET suspended=$1 WHERE service_id=$2',[p.suspended,id]);row.suspended=p.suspended;
@@ -167,6 +169,7 @@ async function reconcileService(db,store,serviceId,options={}){
   await require('./isp-connection').writable(db);await db.get('SELECT id FROM isp_services WHERE id=$1 FOR UPDATE',[serviceId]);
   const p=await db.get('SELECT p.*,p.billing_start::text,p.next_bill_date::text,s.branch_id,s.customer_id,s.gateway_id,s.monthly_centavos,s.state AS service_state,s.name AS service_name,c.archived_at AS customer_archived_at FROM isp_service_policies p JOIN isp_services s ON s.id=p.service_id JOIN isp_customers c ON c.id=s.customer_id AND c.branch_id=s.branch_id WHERE p.service_id=$1 FOR UPDATE OF p',[serviceId]);
   if(!p)return {service_id:serviceId,created_invoices:0,skipped:true};
+  if(p.billing_owner==='erpnext')return require('./isp-erpnext-bridge').reconcileExternal(db,store,p,{...options,now});
   const recheck=await db.get('SELECT payment_id FROM isp_billing_rechecks WHERE service_id=$1',[serviceId]);
   const rollout=require('./isp-policy-rollout'),pending=await rollout.pending(db,serviceId);let change=pending,terms=require('./isp-billing-terms').normalize(p),created=0,next=p.next_bill_date;
   let history=Boolean(await db.get("SELECT 1 FROM isp_plan_policy_changes WHERE service_id=$1 AND state='applied' LIMIT 1",[serviceId]));

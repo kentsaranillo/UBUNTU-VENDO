@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "kingslink_isp"
+version = "0.1.0"
+description = "Branch-scoped ISP operations using native ERPNext accounting"
+requires-python = ">=3.14"
+authors = [{name="Kingslink"}]
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["kingslink_isp*"]
+[tool.setuptools.package-data]
+"*" = ["*.json", "*.txt", "*.csv", "*.js", "*.css", "*.html", "*.svg", "*.png"]

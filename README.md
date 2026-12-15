@@ -1,5 +1,13 @@
 # Debian VendoOS
 
+## Separate ISP ERP development
+
+ERPNext with HRMS and the actual Nexus Theme is the main ISP ERP development
+application. Vendo remains a separate system. Both can share one development
+server with independent databases, data directories and logins. Use the
+[dedicated ERPNext setup and recovery guide](deploy/erpnext/README.md); the
+Vendo installer and the embedded ISP screens below remain independent.
+
 ## Central ISP workspace
 
 Release [0.43.1](docs/releases/v0.43.1.md) moves branch selection into the workspace menu and corrects authenticated subscriber DNS when streaming policies redirect requests. See the [controlled live billing test boundaries](docs/ISP-LIVE-BILLING-VERIFICATION.md).

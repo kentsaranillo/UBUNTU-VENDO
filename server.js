@@ -438,6 +438,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   const ispPlatform=require('./tools/isp-platform');
   await ispPlatform.initialize(db);
   const ispApi=ispPlatform.createApi({db,json,readBody,dataDir:DATA_DIR,paymentConfig});
+  const erpnextBridge=require('./tools/isp-erpnext-bridge').createHandler({db,json,store:require('./tools/subscribers').secretStore(DATA_DIR)});
   const customerPortalApi=require('./tools/isp-customer-portal').createApi({db,json,readBody,dataDir:DATA_DIR,paymentConfig,store:require('./tools/subscribers').secretStore(DATA_DIR)});
   await seedSetting.run('brand_name', 'VendoOS WiFi');
   await seedSetting.run('currency', 'PHP');
@@ -2172,6 +2173,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       if (!['GET', 'HEAD'].includes(method) && fs.existsSync(path.join(DATA_DIR, 'postgres-cutover.pause'))) return json(res, 503, {
         error: 'Portal is restarting. Please retry shortly.'
       });
+      if(await erpnextBridge(req,res,method,pathname,url))return;
       if(pathname.startsWith('/internal/isp-firmware/')&&await require('./tools/isp-firmware').handleDownload({db,dataDir:DATA_DIR},req,res,pathname))return;
       if(pathname.startsWith('/api/customer/')&&await customerPortalApi(req,res,method,pathname,url))return;
       if (method === 'POST' && pathname.startsWith('/api/webhooks/isp-payments/')) {

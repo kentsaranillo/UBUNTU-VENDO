@@ -14,6 +14,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  erpnext-source:
+    name: ERPNext app source and billing helpers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the tested revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check custom app syntax and native metadata
+        run: |
+          python3 -m compileall -q deploy/erpnext integrations/erpnext
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          files = list(Path('integrations/erpnext/kingslink_isp').rglob('*.json'))
+          assert files
+          for path in files:
+              json.loads(path.read_text())
+          print(f'{len(files)} Frappe metadata files parsed')
+          PY
+      - name: Test pure billing helpers and preview safety contracts
+        run: |
+          PYTHONPATH=integrations/erpnext/kingslink_isp python3 -m unittest discover -s integrations/erpnext/kingslink_isp/kingslink_isp/tests -p test_logic.py
+          python3 -m unittest discover -s integrations/erpnext/qa -p 'test_*.py'
+          node --test integrations/erpnext/qa/test_gateway_discovery.cjs
+
   postgres-linux:
     name: PostgreSQL 18 and Linux application contracts
     runs-on: ubuntu-24.04

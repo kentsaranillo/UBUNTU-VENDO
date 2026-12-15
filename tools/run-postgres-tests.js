@@ -6,7 +6,7 @@ const env={...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL};
 delete env.TEST_API_ONLY;delete env.TEST_STATIC_ONLY;delete env.TEST_PG_RUNTIME;
 const node=env.NODE_BINARY||process.execPath;
 // Cover additive ERP schemas and operator workflows against native PostgreSQL.
-for(const file of ['isp-backup-roundtrip.test.js','isp-schema-lock.test.js','isp-ftth-map.test.js','isp-setup-status.test.js','isp-fiber-drums.test.js','isp-company-finance.test.js','isp-work-schedule.test.js','isp-olt-telemetry.test.js','isp-notification-delivery.test.js']){
+for(const file of ['isp-erpnext-bridge.test.js','isp-backup-roundtrip.test.js','isp-schema-lock.test.js','isp-ftth-map.test.js','isp-setup-status.test.js','isp-fiber-drums.test.js','isp-company-finance.test.js','isp-work-schedule.test.js','isp-olt-telemetry.test.js','isp-notification-delivery.test.js']){
   const result=spawnSync(node,[path.join(__dirname,'../test',file)],{env,stdio:'inherit'});
   if(result.error||result.status!==0){console.error('PostgreSQL tests failed:',file);process.exit(result.status||1);}
 }

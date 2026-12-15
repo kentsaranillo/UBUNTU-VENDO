@@ -1,0 +1,113 @@
+{
+  "doctype": "DocType",
+  "name": "ISP Billing Period",
+  "module": "Kingslink ISP",
+  "custom": 0,
+  "autoname": "hash",
+  "track_changes": 1,
+  "engine": "InnoDB",
+  "field_order": [
+    "subscription",
+    "branch",
+    "period_key",
+    "period_start",
+    "period_end",
+    "due_date",
+    "invoice"
+  ],
+  "fields": [
+    {
+      "fieldname": "subscription",
+      "label": "Subscription",
+      "fieldtype": "Link",
+      "reqd": 1,
+      "options": "ISP Subscription"
+    },
+    {
+      "fieldname": "branch",
+      "label": "Branch",
+      "fieldtype": "Link",
+      "reqd": 1,
+      "options": "ISP Branch"
+    },
+    {
+      "fieldname": "period_key",
+      "label": "Period Key",
+      "fieldtype": "Data",
+      "unique": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "period_start",
+      "label": "Period Start",
+      "fieldtype": "Date",
+      "reqd": 1
+    },
+    {
+      "fieldname": "period_end",
+      "label": "Period End",
+      "fieldtype": "Date",
+      "reqd": 1
+    },
+    {
+      "fieldname": "due_date",
+      "label": "Due Date",
+      "fieldtype": "Date",
+      "reqd": 1
+    },
+    {
+      "fieldname": "invoice",
+      "label": "Invoice",
+      "fieldtype": "Link",
+      "read_only": 1,
+      "options": "Sales Invoice"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "export": 1,
+      "report": 1
+    },
+    {
+      "role": "ISP Owner",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "export": 1,
+      "report": 1
+    },
+    {
+      "role": "ISP Finance",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "export": 1,
+      "report": 1
+    },
+    {
+      "role": "ISP Operator",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "export": 0,
+      "report": 1
+    },
+    {
+      "role": "ISP Viewer",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "export": 0,
+      "report": 1
+    }
+  ]
+}

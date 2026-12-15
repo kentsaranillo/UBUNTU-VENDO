@@ -1,0 +1,154 @@
+{
+  "doctype": "DocType",
+  "name": "ISP Outbox",
+  "module": "Kingslink ISP",
+  "custom": 0,
+  "autoname": "hash",
+  "track_changes": 1,
+  "engine": "InnoDB",
+  "field_order": [
+    "request_id",
+    "subscription",
+    "branch",
+    "operation",
+    "sequence",
+    "payload_cipher",
+    "payload_hash",
+    "state",
+    "attempts",
+    "next_attempt_at",
+    "last_error",
+    "delivered_at"
+  ],
+  "fields": [
+    {
+      "fieldname": "request_id",
+      "label": "Request Id",
+      "fieldtype": "Data",
+      "unique": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "subscription",
+      "label": "Subscription",
+      "fieldtype": "Link",
+      "reqd": 1,
+      "options": "ISP Subscription"
+    },
+    {
+      "fieldname": "branch",
+      "label": "Branch",
+      "fieldtype": "Link",
+      "reqd": 1,
+      "options": "ISP Branch"
+    },
+    {
+      "fieldname": "operation",
+      "label": "Operation",
+      "fieldtype": "Select",
+      "reqd": 1,
+      "options": "subscriber.upsert\nsubscriber.entitlement"
+    },
+    {
+      "fieldname": "sequence",
+      "label": "Sequence",
+      "fieldtype": "Int",
+      "default": "0"
+    },
+    {
+      "fieldname": "payload_cipher",
+      "label": "Payload Cipher",
+      "fieldtype": "Long Text",
+      "read_only": 1,
+      "hidden": 1,
+      "permlevel": 1
+    },
+    {
+      "fieldname": "payload_hash",
+      "label": "Payload Hash",
+      "fieldtype": "Data",
+      "read_only": 1,
+      "hidden": 1,
+      "permlevel": 1
+    },
+    {
+      "fieldname": "state",
+      "label": "State",
+      "fieldtype": "Select",
+      "read_only": 1,
+      "default": "Pending",
+      "options": "Pending\nDelivered\nFailed\nSuperseded"
+    },
+    {
+      "fieldname": "attempts",
+      "label": "Attempts",
+      "fieldtype": "Int",
+      "read_only": 1
+    },
+    {
+      "fieldname": "next_attempt_at",
+      "label": "Next Attempt At",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "last_error",
+      "label": "Last Error",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "delivered_at",
+      "label": "Delivered At",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "export": 1,
+      "report": 1
+    },
+    {
+      "role": "ISP Owner",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "export": 1,
+      "report": 1
+    },
+    {
+      "role": "ISP Finance",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "export": 1,
+      "report": 1
+    },
+    {
+      "role": "ISP Operator",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "export": 0,
+      "report": 1
+    },
+    {
+      "role": "ISP Viewer",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "export": 0,
+      "report": 1
+    }
+  ]
+}

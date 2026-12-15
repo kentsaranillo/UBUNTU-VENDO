@@ -1,0 +1,97 @@
+/* Layout only: the installed Nexus Theme supplies Desk colors, type and elevation. */
+.isp-page .page-head .container,
+.isp-page .page-body .container { width: 100%; max-width: none; }
+.isp-page .layout-main-section-wrapper { margin-bottom: 0; }
+.isp-page .layout-main-section { border: 0; }
+.isp-desk { width: 100%; min-width: 0; padding: .75rem 1rem 1rem; }
+.isp-page .primary-action .icon { color: inherit; stroke: currentColor; --icon-stroke: currentColor; }
+.isp-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+.isp-links .btn,
+.isp-record-actions .btn { min-height: 2.25rem; display: inline-flex; align-items: center; justify-content: center; }
+.isp-links .btn[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--primary, var(--theme-accent)); }
+.isp-section { min-width: 0; margin-bottom: .75rem; }
+.isp-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+.isp-section-head h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+.isp-section-controls { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.isp-search { width: min(100%, 24rem); }
+.isp-record-wrap { width: 100%; max-width: 100%; overflow: auto; border: 1px solid var(--border-color, var(--theme-border)); border-radius: var(--border-radius, 8px); }
+.isp-record-wrap:focus-visible { outline: 2px solid var(--primary, var(--theme-accent)); outline-offset: 2px; }
+.isp-record-table { width: 100%; margin: 0; }
+.isp-record-table th,
+.isp-record-table td { padding: .625rem .75rem; vertical-align: middle; }
+.isp-record-table th { font-size: .75rem; white-space: nowrap; }
+.isp-record-table td { font-size: .875rem; }
+.isp-record-table td:first-child { font-weight: 500; }
+.isp-record-table td:last-child { text-align: right; }
+.isp-record-table .isp-secondary { display: block; margin-top: .25rem; font-weight: 400; }
+.isp-record-actions { display: flex; justify-content: flex-end; gap: .5rem; flex-wrap: wrap; }
+.isp-secondary,
+.isp-read-status { color: var(--text-muted, var(--theme-text-muted)); font-size: .75rem; }
+.isp-read-status { margin: .5rem 0; }
+.isp-empty,
+.isp-error { padding: 1rem; border: 1px solid var(--border-color, var(--theme-border)); border-radius: var(--border-radius, 8px); }
+.isp-error { color: var(--text-color, var(--theme-text-primary)); }
+.isp-empty .btn,
+.isp-error .btn { margin-top: .5rem; }
+.isp-business-links { padding-top: .75rem; border-top: 1px solid var(--border-color, var(--theme-border)); }
+.isp-business-links h3 { font-size: 1rem; margin: 0 0 .5rem; }
+.isp-form-message { margin-top: .75rem; }
+.isp-native-dialog .isp-form-message.text-danger { color: var(--text-color, var(--theme-text-primary)) !important; border-left: 3px solid var(--red-500, #e24c4c); padding-left: .5rem; }
+.isp-native-dialog .modal-body { overflow-wrap: anywhere; }
+.isp-credentials-dialog .toggle-password[role="button"] { cursor: pointer; }
+.isp-credentials-dialog .toggle-password[role="button"]:focus-visible { outline: 2px solid var(--primary, var(--theme-accent)); outline-offset: 2px; }
+.isp-subscription-status { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; }
+.isp-plan-page .es-badge[data-theme="blue"],
+.isp-plan-page .es-badge[data-theme="blue"] .es-badge__label { color: var(--text-color, var(--theme-text-primary)) !important; }
+.isp-subscription-actions { display: none; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+.isp-subscription-actions .btn { min-width: 44px; min-height: 44px; }
+.isp-network-kind { min-width: 10rem; max-width: 100%; }
+
+/* Native Desk controls stay usable on phones even when Nexus is Compact. */
+@media (max-width: 767px) {
+	.isp-page .page-form { display: flex; flex-wrap: wrap; }
+	.isp-page .page-form .form-group { width: 100%; max-width: none; margin-right: 0; }
+	.isp-page .btn,
+	.isp-page .es-button,
+	.isp-native-dialog .btn,
+	.isp-native-dialog .es-button,
+	.isp-subscription-page .btn,
+	.isp-subscription-page .es-button,
+	.isp-plan-page .btn,
+	.isp-plan-page .es-button { min-height: 44px; min-width: 44px; }
+	.isp-page .page-head .page-actions .es-button,
+	.isp-page .es-breadcrumbs__item,
+	.isp-native-dialog .modal-header .es-button,
+	.isp-native-dialog .modal-footer .es-button,
+	.isp-subscription-page .page-head .page-actions .es-button,
+	.isp-plan-page .page-head .page-actions .es-button { min-height: 44px !important; min-width: 44px !important; }
+	.isp-page .form-control,
+	.isp-native-dialog .form-control,
+	.isp-subscription-page .form-control,
+	.isp-plan-page .form-control { min-height: 44px; font-size: 16px; }
+	.isp-native-dialog .checkbox,
+	.isp-native-dialog .checkbox label { min-height: 44px; }
+	.isp-plan-page .checkbox label { min-height: 44px; display: flex; align-items: center; gap: .5rem; }
+	.isp-credentials-dialog .toggle-password[role="button"] { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; top: 0; right: 0; }
+	.isp-credentials-dialog input[data-fieldtype="Password"] { padding-right: 3rem; }
+}
+
+/* Desk's persistent sidebar also narrows tablet content; keep actions in view. */
+@media (max-width: 991px) {
+	.isp-subscription-actions { display: flex; }
+	.isp-subscription-page .custom-mobile-actions { display: none; }
+	.isp-record-wrap { overflow: visible; }
+	.isp-record-table,
+	.isp-record-table tbody { display: block; min-width: 0; }
+	.isp-record-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+	.isp-record-table tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: .5rem; border-bottom: 1px solid var(--border-color, var(--theme-border)); }
+	.isp-record-table tr:last-child { border-bottom: 0; }
+	.isp-record-table td { display: block; min-width: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+	.isp-record-table td::before { content: attr(data-label); display: block; margin-bottom: .25rem; color: var(--text-muted, var(--theme-text-muted)); font-size: .75rem; font-weight: 400; }
+	.isp-record-table td:first-child,
+	.isp-record-table td:last-child { grid-column: 1 / -1; text-align: left; }
+	.isp-record-table td:first-child::before { display: none; }
+	.isp-record-actions { justify-content: flex-start; }
+	.isp-section-controls,
+	.isp-search { width: 100%; }
+}

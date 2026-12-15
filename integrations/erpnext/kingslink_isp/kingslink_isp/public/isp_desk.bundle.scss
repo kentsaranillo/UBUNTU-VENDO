@@ -1,0 +1,3 @@
+// Frappe's Sass includePaths contain each app root. Compile the local CSS first,
+// before postcss2 writes the resulting entry into its temporary directory.
+@use "kingslink_isp/public/css/isp_desk";

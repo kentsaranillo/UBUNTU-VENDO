@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1
+ARG ERPNEXT_IMAGE=frappe/erpnext:v16.63.0@sha256:1260b1d256e8d5c4cfc0b48259092b231bf76fd31e08d1dfb93b99a961a795aa
+FROM ${ERPNEXT_IMAGE}
+
+USER frappe
+WORKDIR /home/frappe/frappe-bench
+ARG HRMS_REV=5853ecbd9564134305cd8ea47323f2c273f4840a
+ARG NEXUS_REV=5e6615bf759b8cae80fb52c6e4249eeb45133940
+
+# All source and dependencies are installed in the image, never in a live gateway.
+RUN git init /tmp/pinned/hrms \
+    && git -C /tmp/pinned/hrms remote add upstream https://github.com/frappe/hrms.git \
+    && git -C /tmp/pinned/hrms fetch --depth 1 upstream "$HRMS_REV" \
+    && git -C /tmp/pinned/hrms checkout --detach "$HRMS_REV" \
+    && bench get-app --skip-assets file:///tmp/pinned/hrms \
+    && test "$(git -C apps/hrms rev-parse HEAD)" = "$HRMS_REV"
+RUN git init /tmp/pinned/nexus_theme \
+    && git -C /tmp/pinned/nexus_theme remote add upstream https://github.com/abbas0444/nexus_theme.git \
+    && git -C /tmp/pinned/nexus_theme fetch --depth 1 upstream "$NEXUS_REV" \
+    && git -C /tmp/pinned/nexus_theme checkout --detach "$NEXUS_REV" \
+    && bench get-app --skip-assets file:///tmp/pinned/nexus_theme \
+    && test "$(git -C apps/nexus_theme rev-parse HEAD)" = "$NEXUS_REV"
+RUN test ! -e sites/assets && ln -s /home/frappe/frappe-bench/assets sites/assets \
+    && bench build --app hrms \
+    && bench build --app nexus_theme
+
+LABEL org.opencontainers.image.title="Kingslink ERPNext application base" \
+      org.opencontainers.image.source="https://github.com/kentsaranillo/UBUNTU-VENDO" \
+      io.kingslink.erpnext.version="16.63.0" \
+      io.kingslink.hrms.revision="5853ecbd9564134305cd8ea47323f2c273f4840a" \
+      io.kingslink.nexus.revision="5e6615bf759b8cae80fb52c6e4249eeb45133940"
