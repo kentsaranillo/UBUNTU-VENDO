@@ -52,6 +52,11 @@ class TestISPBusiness(IntegrationTestCase):
         with self.assertRaises(frappe.ValidationError): api.directory(self.branch, status="online")
 
     def test_business_scope_and_no_implicit_payroll_grant(self):
+        owner_view = business.dashboard(self.branch)
+        self.assertIn("Employee",owner_view["available"])
+        self.assertEqual(owner_view["counts"]["Employee"],0)
+        self.assertIsInstance(owner_view["purchase_invoices"],list)
+        self.assertIsInstance(owner_view["payroll"],list)
         other = frappe.get_doc({"doctype":"ISP Branch", "external_key":str(uuid4()), "branch_name":"Other business branch", "company":"Kingslink", "enabled":1}).insert()
         doc = frappe.new_doc("Stock Entry")
         doc.update({"company":"Kingslink", "custom_isp_branch":other.name})

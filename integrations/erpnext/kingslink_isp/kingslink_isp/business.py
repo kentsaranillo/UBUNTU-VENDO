@@ -122,7 +122,7 @@ def dashboard(branch):
     for doctype in BUSINESS_TYPES:
         if not frappe.has_permission(doctype, "read"): continue
         available.append(doctype)
-        rows = frappe.get_list(doctype, filters={"custom_isp_branch": branch}, fields=["count(name) as total"], limit_page_length=1)
+        rows = frappe.get_list(doctype, filters={"custom_isp_branch": branch}, fields=[{"COUNT": "name", "as": "total"}], limit_page_length=1)
         cards[doctype] = int(rows[0].total or 0) if rows else 0
     return {"branch": branch, "company": location.company, "cost_center": location.get("cost_center"),
             "hr_branch": location.get("hr_branch"), "counts": cards, "available": available,

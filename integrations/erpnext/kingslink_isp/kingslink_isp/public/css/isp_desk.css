@@ -70,6 +70,12 @@
 .isp-subscription-status { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; }
 .isp-plan-page .es-badge[data-theme="blue"],
 .isp-plan-page .es-badge[data-theme="blue"] .es-badge__label { color: var(--text-color, var(--theme-text-primary)) !important; }
+
+/* Native unsaved forms retain their warning colour with readable theme text. */
+html[data-app-theme] body[data-route^="Form/"] .page-head .page-indicator-pill.es-badge[data-theme="orange"],
+html[data-app-theme] body[data-route^="Form/"] .page-head .page-indicator-pill.es-badge[data-theme="orange"] > span {
+	color: var(--text-color, var(--theme-text-primary)) !important;
+}
 .isp-subscription-actions { display: none; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
 .isp-subscription-actions .btn { min-width: 44px; min-height: 44px; }
 .isp-network-kind { min-width: 10rem; max-width: 100%; }

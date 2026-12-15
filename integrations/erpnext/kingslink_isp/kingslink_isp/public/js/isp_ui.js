@@ -428,6 +428,10 @@ frappe.provide("kingslink_isp.ui");
 	ui.label_native_form_controls = function (root, doctype) {
 		const frm = window.cur_frm;
 		if (frm?.doc?.doctype !== doctype) return;
+		// Native Link suggestions can be removed while their last active option ID remains.
+		root.querySelectorAll("[role='combobox'][aria-activedescendant]").forEach(element => {
+			if (!document.getElementById(element.getAttribute("aria-activedescendant"))) element.removeAttribute("aria-activedescendant");
+		});
 		const named = native_control_named;
 		root.querySelectorAll(".grid-row-check").forEach(element => {
 			if (named(element)) return;
@@ -487,7 +491,7 @@ frappe.provide("kingslink_isp.ui");
 			label();
 			const schedule = () => { window.clearTimeout(pending); pending = window.setTimeout(label, 32); };
 			observer = new MutationObserver(schedule);
-			observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-original-title"] });
+			observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-original-title", "aria-activedescendant", "aria-expanded"] });
 			watched_root = root; resized = schedule;
 			window.addEventListener("resize", resized);
 		};
