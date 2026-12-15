@@ -74,7 +74,11 @@ not as customer VLANs or WAN addresses.
 `secrets-init` materializes private input files into app-owned named volumes.
 This handles rootless UID mapping and Docker Desktop file modes without making
 host private keys readable to other users. It has only user-namespace CHOWN
-capability. Normal app containers are nonroot, drop all capabilities, use no host
+capability. It also assigns the empty site/log volume roots to application UID
+1000 before the nonroot configurator runs; it never recursively changes existing
+files. The configurator links an empty site's assets to the exact built image;
+an existing unexpected asset target fails without being overwritten. Normal app
+containers are nonroot, drop all capabilities, use no host
 network and receive read-only secret volumes.
 
 ## Linux rootless runtime

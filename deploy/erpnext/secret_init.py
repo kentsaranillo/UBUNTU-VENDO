@@ -25,6 +25,13 @@ for source, target, mode in entries:
         raise SystemExit("Expected a bounded private input file")
     payloads.append((destination, mode, original.read_bytes()))
 
+# Empty nocopy volumes start as container root on a fresh Linux daemon. Only
+# change these dedicated mount roots, never recursively alter existing records.
+application_directories = [Path('/output/sites'), Path('/output/logs')]
+for directory in application_directories:
+    if directory.is_symlink() or not directory.is_dir():
+        raise SystemExit('Expected the dedicated application volume mounts')
+
 directories = {destination.parent for destination, _, _ in payloads}
 for directory in directories:
     directory.mkdir(parents=True, exist_ok=True)
@@ -37,5 +44,7 @@ for destination, mode, content in payloads:
     os.chown(staging, 1000, 1000)
     staging.replace(destination)
 for directory in directories:
+    os.chown(directory, 1000, 1000)
+for directory in application_directories:
     os.chown(directory, 1000, 1000)
 print("Private development secrets materialized; values omitted.")

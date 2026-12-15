@@ -47,6 +47,14 @@ services:
       - secrets-trust:/output/trust
       - secrets-tls:/output/tls
       - secrets-gateway:/output/bridge
+      - type: volume
+        source: sites
+        target: /output/sites
+        volume: {nocopy: true}
+      - type: volume
+        source: logs
+        target: /output/logs
+        volume: {nocopy: true}
   db:
     image: ${MARIADB_IMAGE:-mariadb:11.8@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24}
     restart: unless-stopped
@@ -87,6 +95,10 @@ services:
       - |
         set -e
         ls -1 apps > sites/apps.txt
+        if test ! -e sites/assets && test ! -L sites/assets; then
+          ln -s /home/frappe/frappe-bench/assets sites/assets
+        fi
+        test "$$(readlink sites/assets)" = /home/frappe/frappe-bench/assets
         bench set-config -g db_host db
         bench set-config -gp db_port 3306
         bench set-config -g redis_cache redis://redis-cache:6379
