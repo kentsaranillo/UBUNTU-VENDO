@@ -39,7 +39,7 @@ jobs:
         run: |
           PYTHONPATH=integrations/erpnext/kingslink_isp python3 -m unittest discover -s integrations/erpnext/kingslink_isp/kingslink_isp/tests -p test_logic.py
           python3 -m unittest discover -s integrations/erpnext/qa -p 'test_*.py'
-          node --test integrations/erpnext/qa/test_gateway_discovery.cjs
+          node --test integrations/erpnext/qa/test_*.cjs
 
   postgres-linux:
     name: PostgreSQL 18 and Linux application contracts

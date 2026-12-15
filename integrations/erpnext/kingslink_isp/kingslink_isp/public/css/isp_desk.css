@@ -126,6 +126,21 @@
 
 /* Native Desk controls stay usable on phones even when Nexus is Compact. */
 @media (max-width: 767px) {
+	body[data-route^="Form/"] .page-head .page-actions .btn,
+	body[data-route^="Form/"] .page-head .page-actions .es-button {
+		min-height: 44px !important;
+		min-width: 44px !important;
+	}
+	body[data-route^="Form/"] .layout-main-section .form-column > form > .frappe-control:not([data-fieldtype^="Table"]):not(.grid-row *):not(.form-in-grid *) .control-input-wrapper .form-control:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) {
+		min-height: 44px;
+		font-size: 16px;
+	}
+	body[data-route^="Form/"] .layout-main-section .form-column > form > .frappe-control[data-fieldtype="Check"]:not(.grid-row *):not(.form-in-grid *) .checkbox label {
+		min-height: 44px;
+		display: flex;
+		align-items: center;
+		gap: .5rem;
+	}
 	.isp-page .page-form { display: flex; flex-wrap: wrap; }
 	.isp-page .page-form .form-group { width: 100%; max-width: none; margin-right: 0; }
 	.isp-page .btn,

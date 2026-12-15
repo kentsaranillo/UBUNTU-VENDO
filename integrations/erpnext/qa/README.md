@@ -87,8 +87,12 @@ Static guard regressions require no Docker daemon or database:
 
 ```text
 python integrations/erpnext/qa/test_portability.py
-node --test integrations/erpnext/qa/test_gateway_discovery.cjs
+node --test integrations/erpnext/qa/test_*.cjs
 ```
+
+The native Desk boot regression loads the owned UI script in a small framework
+stub. It covers uninitialized routes, delayed work, route/resize cleanup and
+same-doctype document changes without a browser, network or database.
 
 State and detailed JSONL evidence must remain outside the checkout. Inspect the
 final statuses and release both holds before handing the preview to a backup or

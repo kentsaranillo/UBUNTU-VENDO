@@ -283,12 +283,13 @@ frappe.provide("kingslink_isp.ui");
 		}
 		native_scroll_regions.delete(element);
 	};
-	ui.label_native_list_controls = function (root) {
-		const named = element => Boolean(element.getAttribute("aria-label")?.trim()
+	const native_control_named = element => Boolean(element.getAttribute("aria-label")?.trim()
 			|| element.getAttribute("title")?.trim()
 			|| [...(element.labels || [])].some(label => label.textContent.trim())
 			|| (element.getAttribute("aria-labelledby") || "").split(/\s+/).some(id => document.getElementById(id)?.textContent.trim())
 			|| (/^(BUTTON|A)$/.test(element.tagName) && /[\p{L}\p{N}]/u.test(element.innerText || "")));
+	ui.label_native_list_controls = function (root) {
+		const named = native_control_named;
 		const field_label = element => {
 			const field = element.closest("[data-original-title], [data-fieldname]");
 			return field?.getAttribute("data-original-title") || element.getAttribute("placeholder")
@@ -339,6 +340,42 @@ frappe.provide("kingslink_isp.ui");
 			});
 		});
 	};
+	ui.label_native_form_controls = function (root, doctype) {
+		const frm = window.cur_frm;
+		if (frm?.doc?.doctype !== doctype) return;
+		const named = native_control_named;
+		root.querySelectorAll(".grid-row-check").forEach(element => {
+			if (named(element)) return;
+			const table = element.closest(".frappe-control[data-fieldtype^='Table']");
+			const label = frm.fields_dict[table?.dataset.fieldname]?.df?.label;
+			if (!label) return;
+			const row = element.closest(".grid-row");
+			const index = row?.querySelector(".row-index")?.textContent.trim().match(/\d+/)?.[0] || row?.dataset.name || "";
+			element.setAttribute("aria-label", element.closest(".grid-heading-row")
+				? __("Select all {0} rows", [__(label)]) : __("Select {0} row {1}", [__(label), index]));
+		});
+		root.querySelectorAll("input:not([type='hidden']), textarea, select").forEach(element => {
+			if (named(element)) return;
+			const control = element.closest(".frappe-control[data-fieldname]");
+			const fieldname = element.dataset.fieldname || control?.dataset.fieldname;
+			const child = element.closest(".grid-row, .form-in-grid");
+			const df = child ? (element.dataset.doctype && frappe.meta?.get_docfield?.(element.dataset.doctype, fieldname)) : frm.fields_dict[fieldname]?.df;
+			const label = df?.label || (!child && control?.querySelector(".control-label")?.textContent.trim()) || element.getAttribute("placeholder");
+			if (label) element.setAttribute("aria-label", __(String(label).replace(/<[^>]*>/g, "")));
+		});
+		root.querySelectorAll("button[data-original-title]").forEach(element => {
+			if (!named(element)) element.setAttribute("aria-label", element.getAttribute("data-original-title"));
+		});
+		for (const [selector, label] of [[".prev-doc", __("Previous record")], [".next-doc", __("Next record")]]) {
+			root.querySelectorAll(selector).forEach(element => { if (!named(element)) element.setAttribute("aria-label", label); });
+		}
+		root.querySelectorAll(".document-link .btn-new[data-doctype]").forEach(element => {
+			if (!named(element)) element.setAttribute("aria-label", __("Add {0}", [__(element.dataset.doctype)]));
+		});
+		root.querySelectorAll(".form-tabs[role='tablist'] > li:not([role])").forEach(element => {
+			if (element.querySelector(":scope > [role='tab']")) element.setAttribute("role", "presentation");
+		});
+	};
 	if (typeof MutationObserver === "function" && frappe.router?.on && !ui.native_list_route_watch) {
 		let observer, pending, watched_root, resized;
 		const detach = () => {
@@ -350,14 +387,17 @@ frappe.provide("kingslink_isp.ui");
 		const attach = () => {
 			detach();
 			const route = frappe.get_route();
-			if (route[0] !== "List") return;
-			const doctype = route[1];
-			const root = document.getElementById(`page-${route.join("/")}`)
-				|| (window.cur_list?.doctype === doctype && window.cur_list.page?.wrapper?.[0]);
+			if (!Array.isArray(route) || !["List", "Form"].includes(route[0])) return;
+			const [kind, doctype, name] = route;
+			const record = kind === "List" ? window.cur_list : window.cur_frm;
+			const root = document.getElementById(kind === "Form" ? `page-${doctype}` : `page-${route.join("/")}`)
+				|| (record?.doctype === doctype && record.page?.wrapper?.[0]);
 			if (!root) return;
 			const label = () => {
 				const current = frappe.get_route();
-				if (root.isConnected && current[0] === "List" && current[1] === doctype) ui.label_native_list_controls(root);
+				if (!root.isConnected || !Array.isArray(current) || current[0] !== kind || current[1] !== doctype) return;
+				if (kind === "List") ui.label_native_list_controls(root);
+				else if (current[2] === name && window.cur_frm?.doc?.name === name) ui.label_native_form_controls(root, doctype);
 			};
 			label();
 			const schedule = () => { window.clearTimeout(pending); pending = window.setTimeout(label, 32); };
