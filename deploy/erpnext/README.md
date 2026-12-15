@@ -88,8 +88,10 @@ The image build fails if the pinned upstream proxy rules change unexpectedly.
 
 After replacing development images, refresh the native cache before opening Desk.
 Redis can retain an older asset manifest even when every container runs the new
-image; that stale hash produces stylesheet 404s. This action changes no business
-records or operator settings:
+image; that stale hash produces stylesheet 404s. Native web workers also retain
+the shared map locally. Refresh clears Redis and restarts only the development
+backend to discard those references. Expect a brief ERP pause; run it outside an
+editing session. It changes no business records or operator settings:
 
 ```sh
 python3 deploy/erpnext/preview-admin.py --env-file /home/administrator/isp-erp-development/private/preview.env refresh
