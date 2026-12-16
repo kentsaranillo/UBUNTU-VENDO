@@ -7,6 +7,7 @@ const {
   asyncFind,
   asyncForEach
 } = require('./tools/async-collections');
+const retiredIsp=require('./tools/retired-isp');
 const {accessView,ratesForMachines,MACHINE_ROWS_SQL,STATION_CLIENTS_SQL,LATEST_PURCHASE_JOIN_SQL}=require('./postgres-reads');
 async function main() {
   'use strict';
@@ -29,7 +30,6 @@ async function main() {
   } = require('./postgres-db');
   const ROOT = __dirname;
   const PUBLIC_DIR = path.join(ROOT, 'public');
-  const ERP_DIR = path.join(__dirname, 'erp');
   const {createPortalAssets,acceptedEncoding,captivePayload}=require('./tools/portal-assets');
   const portalAssets=createPortalAssets(PUBLIC_DIR);
   const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
@@ -435,11 +435,6 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   await db.prepare(`UPDATE access_entitlements SET identity_id=(SELECT d.id FROM device_identities d WHERE d.zone_id=access_entitlements.zone_id AND d.last_mac=access_entitlements.client_mac ORDER BY d.updated_at DESC LIMIT 1) WHERE identity_id IS NULL`).run();
   await db.prepare(`INSERT OR IGNORE INTO device_mac_history(identity_id,zone_id,mac,first_seen_at,last_seen_at) SELECT id,zone_id,last_mac,created_at,updated_at FROM device_identities`).run();
   const seedSetting = db.prepare(`INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING`);
-  const ispPlatform=require('./tools/isp-platform');
-  await ispPlatform.initialize(db);
-  const ispApi=ispPlatform.createApi({db,json,readBody,dataDir:DATA_DIR,paymentConfig});
-  const erpnextBridge=require('./tools/isp-erpnext-bridge').createHandler({db,json,store:require('./tools/subscribers').secretStore(DATA_DIR)});
-  const customerPortalApi=require('./tools/isp-customer-portal').createApi({db,json,readBody,dataDir:DATA_DIR,paymentConfig,store:require('./tools/subscribers').secretStore(DATA_DIR)});
   await seedSetting.run('brand_name', 'VendoOS WiFi');
   await seedSetting.run('currency', 'PHP');
   await seedSetting.run('timezone', 'Asia/Manila');
@@ -1893,12 +1888,12 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   const ADMIN_ROLES = new Set(['owner', 'admin', 'technician', 'collector', 'seller', 'viewer']);
   const FULL_ACCESS_ROLES = new Set(['owner', 'admin']);
   const ROLE_MODULES = {
-    owner: ['isp', 'overview', 'sessions', 'stations', 'rates', 'vouchers', 'sellers', 'sales', 'collections', 'network', 'system', 'activity'],
-    admin: ['isp', 'overview', 'sessions', 'stations', 'rates', 'vouchers', 'sellers', 'sales', 'collections', 'network', 'system', 'activity'],
-    technician: ['isp', 'overview', 'sessions', 'stations', 'rates', 'network', 'system', 'activity'],
+    owner: ['overview', 'sessions', 'stations', 'rates', 'vouchers', 'sellers', 'sales', 'collections', 'network', 'system', 'activity'],
+    admin: ['overview', 'sessions', 'stations', 'rates', 'vouchers', 'sellers', 'sales', 'collections', 'network', 'system', 'activity'],
+    technician: ['overview', 'sessions', 'stations', 'rates', 'network', 'system', 'activity'],
     collector: ['overview', 'sales', 'collections', 'activity'],
     seller: ['overview', 'rates', 'vouchers', 'sellers', 'sales', 'activity'],
-    viewer: ['isp', 'overview', 'sessions', 'stations', 'rates', 'vouchers', 'sellers', 'sales', 'collections', 'network', 'system', 'activity']
+    viewer: ['overview', 'sessions', 'stations', 'rates', 'vouchers', 'sellers', 'sales', 'collections', 'network', 'system', 'activity']
   };
   const ROLE_WRITE_SCOPES = {
     owner: ['*'],
@@ -1950,7 +1945,6 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   }
   function adminCan(row, method, pathname) {
     const role = normalizedAdminRole(row.role);
-    if(pathname.startsWith('/api/admin/isp/'))return ['owner','admin','technician','viewer'].includes(role);
     const group = adminEndpointGroup(pathname);
     if(pathname==='/api/admin/system/remote-access'||group==='backups')return FULL_ACCESS_ROLES.has(role);
     if(/^\/api\/admin\/firmware\/\d+\/download$/.test(pathname))return FULL_ACCESS_ROLES.has(role)||role==='technician';
@@ -2154,37 +2148,15 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     res.end(data);
   }
   async function route(req, res) {
+    if(retiredIsp.handle(req,res))return;
     return db.context(async () => {
       await cleanup();
-      // Reject ERP traversal before WHATWG URL removes encoded dot segments.
-      const rawPath = String(req.url || '').split('?')[0];
-      let rawErpPath = rawPath;
-      try { rawErpPath = decodeURIComponent(rawPath).replaceAll('\\','/'); } catch {}
-      if (['/erp','/isp'].some(prefix=>rawErpPath===prefix || rawErpPath.startsWith(prefix+'/'))) {
-        const erpFiles={'/isp':'index.html','/isp/':'index.html','/isp/assets/app.js':'app.js','/isp/assets/style.css':'style.css','/isp/assets/tools.css':'tools.css','/erp':'index.html','/erp/':'index.html','/erp/assets/app.js':'app.js','/erp/assets/style.css':'style.css','/erp/assets/tools.css':'tools.css'};
-        const toolFiles={'/isp/assets/tools.js':'isp-platform.js','/isp/assets/tools-base.css':'isp-platform.css','/erp/assets/tools.js':'isp-platform.js','/erp/assets/tools-base.css':'isp-platform.css'};
-        if (['GET','HEAD'].includes(req.method || 'GET') && Object.hasOwn(toolFiles,rawPath)) return sendFile(req,res,path.join(PUBLIC_DIR,toolFiles[rawPath]));
-        if (['GET','HEAD'].includes(req.method || 'GET') && Object.hasOwn(erpFiles,rawPath)) return sendFile(req,res,path.join(ERP_DIR,erpFiles[rawPath]));
-        return json(res,404,{error:'Not found'});
-      }
       const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
       const pathname = decodeURIComponent(url.pathname);
       const method = req.method || 'GET';
       if (!['GET', 'HEAD'].includes(method) && fs.existsSync(path.join(DATA_DIR, 'postgres-cutover.pause'))) return json(res, 503, {
         error: 'Portal is restarting. Please retry shortly.'
       });
-      if(await erpnextBridge(req,res,method,pathname,url))return;
-      if(pathname.startsWith('/internal/isp-firmware/')&&await require('./tools/isp-firmware').handleDownload({db,dataDir:DATA_DIR},req,res,pathname))return;
-      if(pathname.startsWith('/api/customer/')&&await customerPortalApi(req,res,method,pathname,url))return;
-      if (method === 'POST' && pathname.startsWith('/api/webhooks/isp-payments/')) {
-        const match = /^\/api\/webhooks\/isp-payments\/([a-f0-9-]{36})\/([1-9][0-9]{0,8})$/.exec(pathname);
-        if (!match) return json(res,404,{error:'Merchant callback not found'});
-        const raw = await readRawBody(req,256 * 1024);
-        try {
-          const result = await require('./tools/isp-branch-payments').webhook({db,store:require('./tools/subscribers').secretStore(DATA_DIR)},req,raw,match[1],Number(match[2]));
-          return json(res,200,{received:true,state:result.state||'ignored'});
-        } catch(error) { return json(res,error.status||503,{error:error.status&&error.status<500?error.message:'Payment verification will be retried'}); }
-      }
       if (method === 'POST' && pathname === '/api/webhooks/paymongo') {
         const config = await paymentConfig();
         const raw = await readRawBody(req, 256 * 1024);
@@ -2199,22 +2171,15 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
             error: 'Invalid webhook payload'
           });
         }
-        const eventData = envelope?.data || {},
-          eventType = cleanText(eventData.attributes?.type || (envelope.event_type==='send.webhook'?eventData.type:''), 100);
-        if (eventType !== 'checkout_session.payment.paid') return json(res, 200, {
-          received: true,
-          ignored: true
-        });
-        let eventId = cleanText(eventData.id, 100),session = eventData.attributes?.data;
-        let ispPayment=false,normalizedPayment=null;
-        const candidate=session||(envelope.event_type==='send.webhook'?eventData.data:null);
-        ispPayment=String(candidate?.attributes?.reference_number||'').startsWith('ISP-');
-        if(ispPayment||envelope.event_type==='send.webhook'){try{normalizedPayment=require('./tools/isp-checkout').normalizeEvent(envelope);eventId=normalizedPayment.event_id;session=normalizedPayment.session;}catch(error){return json(res,400,{error:'Invalid checkout payment event'});}}
+        let paymentEvent;
+        try{paymentEvent=retiredIsp.voucherEvent(envelope);}catch{return json(res,400,{error:'Invalid checkout payment event'});}
+        if(paymentEvent.retired)return retiredIsp.gone(req,res);
+        if(paymentEvent.type!=='checkout_session.payment.paid')return json(res,200,{received:true,ignored:true});
+        const eventId=cleanText(paymentEvent.eventId,100),session=paymentEvent.session;
         if (!eventId || !session?.id || !session?.attributes) return json(res, 400, {
           error: 'Incomplete payment event'
         });
         try {
-          if(ispPayment){const result=await require('./tools/isp-checkout').fulfill(db,session,eventId,{mode:config.mode,livemode:normalizedPayment.livemode,store:require('./tools/subscribers').secretStore(DATA_DIR)});return json(res,200,{received:true,state:result.state||'received'});}
           await fulfillPaymongoSession(session, eventId);
         } catch (error) {
           console.error('PayMongo fulfillment error:', error.message);
@@ -2288,10 +2253,6 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           litePortal,portalTheme
         });
       }
-      if (['/erp','/isp'].some(prefix=>pathname===prefix || pathname.startsWith(prefix+'/'))) return json(res,404,{error:'Not found'});
-      if(method==='GET'&&['/customer','/customer/'].includes(pathname))return sendFile(req,res,path.join(PUBLIC_DIR,'customer.html'));
-      if(method==='GET'&&pathname==='/isp-billing'){const ui=require('./tools/isp-imported-ui'),nonce=crypto.randomBytes(18).toString('base64');res.writeHead(200,ui.headers(nonce));res.end(ui.html(nonce));return;}
-      if(method==='GET'&&pathname.startsWith('/isp-billing/assets/')){const file=require('./tools/isp-imported-ui').asset(pathname.slice('/isp-billing/assets/'.length));return file?sendFile(req,res,file):json(res,404,{error:'Not found'});}
       if (method === 'GET' && pathname === '/admin') return sendFile(req, res, path.join(PUBLIC_DIR, 'admin.html'));
       if (method === 'GET' && ['/seller', '/collector'].includes(pathname)) return sendFile(req, res, path.join(PUBLIC_DIR, 'staff.html'));
       if (method === 'GET' && pathname.startsWith('/assets/')) {
@@ -2927,7 +2888,6 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         });
       }
       if (pathname.startsWith('/api/staff/')) return await staffRoute(req, res, method, pathname);
-      if((pathname.startsWith('/api/gateway/')||pathname.startsWith('/api/internal/radius/'))&&await ispApi(req,res,method,pathname,url,null))return;
       let currentAdmin = null;
       if (pathname.startsWith('/api/admin/')) {
         currentAdmin = await adminAuth(req, res);
@@ -2945,7 +2905,6 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         req.networkChange=await networkCoordinator.begin(currentAdmin.username,pathname);res.networkPending=true;res.setHeader('x-network-change-id',req.networkChange.id);
       }
       if(currentAdmin&&await subscriberApi(req,res,method,pathname,currentAdmin))return;
-      if(currentAdmin&&await ispApi(req,res,method,pathname,url,currentAdmin))return;
       if(currentAdmin&&await networkOps.handle(req,res,method,pathname,url,currentAdmin))return;
       if(currentAdmin&&await tr069NetworkApi(req,res,method,pathname,currentAdmin))return;
       if(pathname==='/api/admin/loyalty/rewards'){const loyalty=require('./tools/loyalty');if(method==='GET')return json(res,200,{rewards:await loyalty.rewards(db)});if(method==='PUT'){const body=await readBody(req),rows=loyalty.validate(body.rewards);await db.transaction(async()=>{await db.prepare('INSERT INTO settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at').run('loyalty_rewards',JSON.stringify(rows),nowIso());await event('info','loyalty.rewards_updated','Points rewards updated',{actor:currentAdmin.username,count:rows.length});});return json(res,200,{rewards:rows});}}
@@ -4668,20 +4627,12 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   // Finalize unattended coin sessions promptly when the customer-facing countdown reaches zero.
   const maintenance = setInterval(async () => cleanup(true).catch(() => console.error('Database maintenance failed')), 1000);
   const usageSampler = setInterval(()=>sampleSystemUsage().catch(()=>console.error('Usage sampling failed')), 2000);
-  const stopIspCollector=ispPlatform.startLocalCollector(db,DATA_DIR);
-  const stopIspTransport=require('./tools/isp-transport').start({db,dataDir:DATA_DIR,route,httpPort:PORT});
-  const customerPortalPort=process.env.CUSTOMER_PORTAL_PORT;
-  if(customerPortalPort!==undefined&&(!/^[1-9][0-9]{0,4}$/.test(customerPortalPort)||Number(customerPortalPort)>65535||Number(customerPortalPort)===Number(PORT)))throw Error('INVALID_CUSTOMER_PORTAL_PORT');
-  const customerPortal=customerPortalPort?await require('./tools/isp-customer-listener').start({port:Number(customerPortalPort),host:HOST,trustLoopbackHttps:process.env.CUSTOMER_PORTAL_SECURE_COOKIES==='1',handler:(req,res)=>server.emit('request',req,res)}):null;
   server.listen(PORT, HOST, () => console.log(`Debian VendoOS listening on http://${HOST}:${PORT}`));
   function shutdown() {
     clearInterval(maintenance);
     clearInterval(usageSampler);
-    stopIspCollector();
-    const stoppingTransport=stopIspTransport().catch(()=>{});
-    const stoppingCustomerPortal=customerPortal?customerPortal.close().catch(()=>{}):Promise.resolve();
     server.close(async () => {
-      await Promise.all([stoppingTransport,stoppingCustomerPortal]);await db.close();
+      await db.close();
       process.exit(0);
     });
     setTimeout(() => process.exit(1), 5000).unref();

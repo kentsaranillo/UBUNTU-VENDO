@@ -4,7 +4,7 @@ function grant(account,now=Date.now()){
  if(!account||account.radius_only||!['full','restricted'].includes(account.access_mode)||!account.payment_access)return null;
  if(account.access_mode==='restricted'&&!['overdue','awaiting_payment'].includes(account.access_reason))return null;
  if(account.access_mode==='full'&&!account.enabled)return null;
- try{const policy=require('./isp-payment-access-policy'),value=policy.normalizeGrant(account.payment_access);return value&&policy.grantAlive(value,now)?value:null;}catch{return null;}
+ try{const policy=require('./subscriber-access-policy'),value=policy.normalizeGrant(account.payment_access);return value&&policy.grantAlive(value,now)?value:null;}catch{return null;}
 }
 function mode(account,now=Date.now()){
  if(account?.access_mode==='blocked')return 'blocked';
@@ -19,8 +19,8 @@ function transition(desired){
  const mode=desired.access_mode||(desired.enabled?'full':'blocked');
  if(!['full','restricted','blocked'].includes(mode)||desired.enabled&&mode!=='full'||!desired.enabled&&mode==='full')throw Error('Invalid native access mode');
  const reason=String(desired.access_reason||'');let payment_access=null;
- if(desired.payment_access&&mode!=='blocked'){payment_access=require('./isp-payment-access-policy').normalizeGrant(desired.payment_access);if(desired.roaming)throw Error('Roaming cannot use native payment-only access');}
- if(mode==='restricted'&&(!['overdue','awaiting_payment'].includes(reason)||!payment_access||!require('./isp-payment-access-policy').grantAlive(payment_access,Date.now())))throw Error('Restricted access requires current non-payment permission');
+ if(desired.payment_access&&mode!=='blocked'){payment_access=require('./subscriber-access-policy').normalizeGrant(desired.payment_access);if(desired.roaming)throw Error('Roaming cannot use native payment-only access');}
+ if(mode==='restricted'&&(!['overdue','awaiting_payment'].includes(reason)||!payment_access||!require('./subscriber-access-policy').grantAlive(payment_access,Date.now())))throw Error('Restricted access requires current non-payment permission');
  if(mode==='blocked')payment_access=null;
  return {access_mode:mode,access_reason:reason,payment_access};
 }

@@ -2,6 +2,7 @@
 """Root-only, fixed-repository updater. No commands or URLs come from requests."""
 import fcntl
 import grp
+import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -15,6 +16,7 @@ import tarfile
 import tempfile
 import time
 import urllib.request
+import urllib.error
 from urllib.parse import urlparse, unquote, parse_qs
 
 REPO = 'kentsaranillo/UBUNTU-VENDO'
@@ -25,28 +27,130 @@ REQUESTS = Path('/run/debian-vendoos/update-requests')
 PROCESSING = Path('/run/debian-vendoos/update-processing')
 UNITS = Path('/etc/systemd/system')
 SERVICES = ['debian-vendoos', 'vendo-access-sync', 'vendo-vlan-sync', 'vendo-multiwan']
-UNIT_FILES = [name + '.service' for name in SERVICES] + ['vendo-dnsmasq.service', 'vendo-update.service', 'vendo-update.path', 'vendo-remote.service', 'vendo-remote.path', 'vendo-remote.timer', 'vendo-network-monitor.service', 'vendo-acs-reconcile.service', 'vendo-streaming-dns.service', 'vendo-network.service', 'vendo-firewall.service', 'vendo-subscriber-worker.service', 'vendo-subscriber-engine.service', 'vendo-subscriber-install.service', 'vendo-restore.service', 'vendo-restore.path', 'vendo-radius-worker.service', 'vendo-radius.service', 'vendo-radius-install.service']
+UNIT_FILES = [name + '.service' for name in SERVICES] + ['vendo-dnsmasq.service', 'vendo-update.service', 'vendo-update.path', 'vendo-remote.service', 'vendo-remote.path', 'vendo-remote.timer', 'vendo-network-monitor.service', 'vendo-acs-reconcile.service', 'vendo-streaming-dns.service', 'vendo-network.service', 'vendo-firewall.service', 'vendo-subscriber-worker.service', 'vendo-subscriber-engine.service', 'vendo-subscriber-install.service', 'vendo-restore.service', 'vendo-restore.path']
 ALLOWED = {'install.sh', 'server.js', 'system-updates.js', 'postgres-db.js', 'postgres-network.js',
            'postgres-reads.js', 'postgres-schema.js', 'postgres-finance.js', 'postgres-store.js',
            'coin-updates.js', 'interface-telemetry.js', 'package.json', 'package-lock.json',
            'access-sync.js', 'multiwan-sync.js', 'vlan-sync.js', 'staff-portals.js',
-           'public', 'erp', 'deploy', 'docs', 'tools', 'test', 'integrations', 'README.md', '.gitignore', '.gitattributes'}
-ERP_FILES = ('erp/index.html', 'erp/app.js', 'erp/style.css')
+           'public', 'deploy', 'docs', 'tools', 'test', 'README.md', '.gitignore', '.gitattributes'}
+CORE_FILES = ('public/admin.html', 'public/admin.js', 'public/portal.html', 'public/portal.css', 'public/app.js', 'tools/retired-isp.js')
+RETIRED_RADIUS_UNITS = ('vendo-radius-worker.service', 'vendo-radius.service', 'vendo-radius-install.service')
+SNAPSHOT_UNITS = UNIT_FILES + list(RETIRED_RADIUS_UNITS)
+STATIC_REFERENCES = {'integrations/mikrotik-billing/public/data/' + name for name in ('network-device-library-source.txt', 'network-device-library.json', 'pole-barangays-LICENSE.txt', 'pole-barangays.geojson')}
 
 
-def requires_erp(version, minimum=(0, 22, 0)):
-    match = re.fullmatch(r'(\d+)\.(\d+)\.(\d+)(?:[-+][\w.-]+)?', str(version))
-    return bool(match and tuple(map(int, match.groups())) >= minimum)
-
-
-def validate_erp_assets(stage, version):
-    if not requires_erp(version):
-        return
-    required = ERP_FILES + (('erp/tools.css', 'public/isp-platform.js', 'public/isp-platform.css') if requires_erp(version, (0, 23, 0)) else ())
-    for name in required:
+def validate_core_assets(stage):
+    for name in CORE_FILES:
         source = stage / name
         if source.is_symlink() or not source.is_file() or not 0 < source.stat().st_size <= 10000000:
-            raise ValueError('Release is missing a valid required ERP asset: ' + name)
+            raise ValueError('Release is missing a valid required Vendo asset: ' + name)
+
+
+def retirement_manifest(stage):
+    manifest = stage / 'deploy/debian/retired-isp-files.json'
+    if manifest.is_symlink(): raise ValueError('Retirement manifest cannot be a symlink.')
+    if not manifest.exists(): return []
+    if manifest.is_symlink() or not manifest.is_file() or manifest.stat().st_size > 1000000:
+        raise ValueError('Invalid retired-source manifest.')
+    values = json.loads(manifest.read_text(encoding='utf-8'))
+    if not isinstance(values, list) or len(values) > 10000 or any(not isinstance(v, str) for v in values) or len(values) != len(set(values)):
+        raise ValueError('Invalid retired-source manifest.')
+    extra = {'public/print-documents.js', 'tools/erp-qa-fixture.cjs'}
+    allowed = ('erp/', 'integrations/', 'deploy/erpnext/', 'tools/isp-', 'tools/payment-providers/', 'public/isp-')
+    retired_units = {'deploy/debian/' + n for n in RETIRED_RADIUS_UNITS} | {'deploy/debian/install-radius.sh'}
+    protected = {'data', 'config', 'backups', 'uploads', 'node_modules', 'logs', 'tmp', 'output', 'firmware', '.git'}
+    result = []
+    for value in values:
+        if not value or '\\' in value or any(ord(c) < 32 for c in value):
+            raise ValueError('Unsafe retired-source path.')
+        relative = PurePosixPath(value)
+        if relative.is_absolute() or '..' in relative.parts or relative.as_posix() != value or any(p.startswith('.env') for p in relative.parts):
+            raise ValueError('Unsafe retired-source path.')
+        if any(p in protected for p in relative.parts) and value not in STATIC_REFERENCES:
+            raise ValueError('Runtime files cannot be retired by an update.')
+        if relative.suffix.lower() in {'.db', '.sqlite', '.sqlite3', '.key', '.pem', '.log'}:
+            raise ValueError('Runtime files cannot be retired by an update.')
+        if not (value.startswith(allowed) or value in extra or value in retired_units or value in {'public/customer.html', 'public/customer.js', 'public/customer.css'}):
+            raise ValueError('Path is outside the retired source families.')
+        if (stage / value).exists() or (stage / value).is_symlink():
+            raise ValueError('A release file is also listed as retired.')
+        result.append(value)
+    return result
+
+
+def regular_source(root, relative):
+    parsed = PurePosixPath(relative)
+    if parsed.is_absolute() or '..' in parsed.parts or parsed.as_posix() != relative or '\\' in relative:
+        raise ValueError('Unsafe retired-source target.')
+    if root.is_symlink(): raise ValueError('Source root cannot be a symlink.')
+    current = root
+    for part in PurePosixPath(relative).parts:
+        current = current / part
+        if current.is_symlink(): raise ValueError('Retirement cannot follow source symlinks.')
+    if current.exists() and not stat.S_ISREG(current.stat().st_mode):
+        raise ValueError('Only regular source files may be retired.')
+    return current
+
+
+def retire_source(paths, backup):
+    records = []
+    # Validate all targets and their matching archived originals before unlinking.
+    for relative in paths:
+        target = regular_source(APP, relative)
+        archived = regular_source(backup / 'source', relative)
+        if not target.exists(): continue
+        if not archived.is_file(): raise ValueError('Retired source has no archived original.')
+        digest = hashlib.sha256(target.read_bytes()).hexdigest()
+        if digest != hashlib.sha256(archived.read_bytes()).hexdigest():
+            raise ValueError('Source changed after its safety backup.')
+        records.append({'path': relative, 'sha256': digest, 'size': target.stat().st_size})
+    archive = backup / 'retired-files.json'
+    with open(archive, 'x', encoding='utf-8') as stream:
+        json.dump({'source_backup': 'source', 'files': records}, stream)
+        stream.flush()
+        os.fsync(stream.fileno())
+    archive.chmod(0o600)
+    for item in records:
+        target = regular_source(APP, item['path'])
+        target.unlink()
+        parent = target.parent
+        while parent != APP:
+            try: parent.rmdir()
+            except OSError: break  # Never recursively remove local-only files.
+            parent = parent.parent
+    return records
+
+
+def radius_dependencies(env):
+    exists = run(['psql', '-XAt', '-v', 'ON_ERROR_STOP=1', '-c', "SELECT to_regclass('public.settings') IS NOT NULL"], env=env).strip()
+    if exists == b't':
+        raw = run(['psql', '-XAt', '-v', 'ON_ERROR_STOP=1', '-c', "SELECT value FROM settings WHERE key='network_subscriber_server'"], env=env).strip()
+        config = json.loads(raw) if raw else {}
+        if not isinstance(config, dict) or config.get('radius_auth', False) is not False:
+            raise ValueError('Disable subscriber RADIUS authentication before retiring ISP services.')
+    column = run(['psql', '-XAt', '-v', 'ON_ERROR_STOP=1', '-c', "SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='subscriber_accounts' AND column_name='radius_only')"], env=env).strip()
+    if column == b't':
+        count = run(['psql', '-XAt', '-v', 'ON_ERROR_STOP=1', '-c', 'SELECT count(*) FROM subscriber_accounts WHERE radius_only AND enabled'], env=env)
+        if int(count.strip()) > 0: raise ValueError('Disable RADIUS-only subscriber accounts before retiring ISP services.')
+
+
+def radius_state():
+    result = {}
+    for unit in RETIRED_RADIUS_UNITS:
+        load = subprocess.run(['systemctl', 'show', unit, '--property=LoadState', '--value'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
+        if load.stdout.strip() == b'not-found': continue
+        if load.returncode or not load.stdout.strip():
+            raise ValueError('Unable to inspect retired RADIUS services safely.')
+        result[unit] = {'enabled': subprocess.run(['systemctl', 'is-enabled', '--quiet', unit], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10).returncode == 0,
+                        'active': subprocess.run(['systemctl', 'is-active', '--quiet', unit], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10).returncode == 0}
+    return result
+
+
+def restore_radius(job):
+    for unit, state in job.get('retired_radius', {}).items():
+        if unit not in RETIRED_RADIUS_UNITS: raise ValueError('Unexpected retired unit in recovery intent.')
+        run(['systemctl', 'enable' if state['enabled'] else 'disable', unit])
+        run(['systemctl', 'start' if state['active'] else 'stop', unit])
 
 
 def atomic(file, value):
@@ -118,19 +222,8 @@ def extract(archive, destination, commit):
                 raise ValueError('Archive links and special files are forbidden.')
             if len(name.parts) < 2 or name.parts[1] not in ALLOWED:
                 continue
-            if name.parts[1] == 'integrations':
-                parts = name.parts[2:]
-                if not parts:
-                    continue
-                if parts[0] != 'mikrotik-billing':
-                    continue
-                tail = parts[1:]
-                if any(p in {'config', 'backups', 'uploads', 'node_modules', 'logs', 'tmp', 'output', 'dist'} for p in tail) or any(p.startswith('.env') for p in tail) or (tail and Path(tail[-1]).suffix.lower() in {'.db', '.sqlite', '.sqlite3', '.key', '.pem', '.log'}):
-                    raise ValueError('Runtime data or credentials are forbidden in imported source.')
-                if 'data' in tail and not (len(tail) == 3 and tail[:2] == ('public', 'data') and tail[-1] in {'pole-barangays.geojson', 'pole-barangays-LICENSE.txt', 'network-device-library.json', 'network-device-library-source.txt'}):
-                    if member.isdir() and tail == ('public', 'data'):
-                        continue
-                    raise ValueError('Only public reference data is allowed in imported source.')
+            if len(name.parts) > 2 and name.parts[1:3] == ('deploy', 'erpnext'):
+                continue
             relative = Path(*name.parts[1:])
             target = destination / relative
             size += member.size
@@ -147,9 +240,8 @@ def extract(archive, destination, commit):
     for required in ['server.js', 'system-updates.js', 'package-lock.json', 'deploy/debian/github-update.py'] + ['deploy/debian/' + unit for unit in UNIT_FILES]:
         if required not in files:
             raise ValueError('Release is missing required updater/application files.')
-    manifest = destination / 'package.json'
-    if manifest.is_file():
-        validate_erp_assets(destination, json.loads(manifest.read_text()).get('version', ''))
+    validate_core_assets(destination)
+    retirement_manifest(destination)
     return files
 
 
@@ -188,7 +280,7 @@ def active_coins(env):
 
 def active_network_change(env):
     exists=run(['psql','-XAt','-v','ON_ERROR_STOP=1','-c',"SELECT to_regclass('public.network_changes') IS NOT NULL"],env=env)
-    if exists.strip()!='t':return False
+    if exists.strip()!=b't':return False
     result=run(['psql','-XAt','-v','ON_ERROR_STOP=1','-c',"SELECT count(*) FROM network_changes WHERE state IN ('saving','applying','awaiting_confirmation','rolling_back','rollback_failed')"],env=env)
     return int(result.strip())>0
 
@@ -213,26 +305,32 @@ def healthy(port):
     raise RuntimeError('Controller health check failed.')
 
 
-def verify_erp(port, version):
-    """Public ERP shell must be served from this installed release, never a redirect."""
-    if not requires_erp(version):
-        return
-    validate_erp_assets(APP, version)
+def verify_vendo(port):
+    """Verify core assets and retired read-only endpoints on the local service."""
+    validate_core_assets(APP)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    routes = [('/erp', 'erp/index.html', 'text/html'),
-              ('/erp/', 'erp/index.html', 'text/html'),
-              ('/erp/assets/app.js', 'erp/app.js', 'text/javascript'),
-              ('/erp/assets/style.css', 'erp/style.css', 'text/css')]
-    if requires_erp(version, (0, 22, 2)):
-        routes += [(route.replace('/erp', '/isp', 1), filename, mime) for route, filename, mime in list(routes)]
-    if requires_erp(version, (0, 23, 0)):
-        routes += [(prefix + route, filename, mime) for prefix in ('/isp', '/erp') for route, filename, mime in [('/assets/tools.js', 'public/isp-platform.js', 'text/javascript'), ('/assets/tools-base.css', 'public/isp-platform.css', 'text/css'), ('/assets/tools.css', 'erp/tools.css', 'text/css')]]
+    routes = [('/admin', 'public/admin.html', 'text/html'),
+              ('/assets/admin.js', 'public/admin.js', 'text/javascript'),
+              ('/assets/portal.css', 'public/portal.css', 'text/css'),
+              ('/assets/app.js', 'public/app.js', 'text/javascript')]
     for route, filename, mime in routes:
         url = 'http://127.0.0.1:' + str(port) + route
         expected = (APP / filename).read_bytes()
         with opener.open(url, timeout=5) as response:
             if response.status != 200 or response.geturl() != url or response.headers.get_content_type() != mime or response.read(len(expected) + 1) != expected:
-                raise RuntimeError('Installed ERP route health check failed: ' + route)
+                raise RuntimeError('Installed Vendo asset check failed: ' + route)
+    with opener.open('http://127.0.0.1:' + str(port) + '/', timeout=5) as response:
+        if response.status != 200 or response.headers.get_content_type() != 'text/html' or b'coinModal' not in response.read(1000000):
+            raise RuntimeError('Installed coin portal check failed.')
+    for route in ('/isp', '/erp', '/isp-billing', '/customer', '/api/admin/isp/snapshot', '/api/customer/summary', '/api/gateway/sync', '/api/erpnext-bridge/v1/request'):
+        try:
+            response = opener.open('http://127.0.0.1:' + str(port) + route, timeout=5)
+            response.close()
+        except urllib.error.HTTPError as error:
+            status = error.code
+            error.close()
+            if status == 410: continue
+        raise RuntimeError('Retired route did not return 410: ' + route)
 
 
 def rollback(job):
@@ -246,13 +344,14 @@ def rollback(job):
     run(['systemctl', 'stop'] + SERVICES)
     if job.get('changed'):
         run(['rsync', '-a', '--delete', '--exclude=data', '--exclude=backups', '--exclude=firmware', str(Path(job['backup']) / 'source') + '/', str(APP) + '/'], timeout=180)
-        for unit in UNIT_FILES:
+        for unit in SNAPSHOT_UNITS:
             source = Path(job['backup']) / 'units' / unit
             if source.exists():
                 shutil.copy2(source, UNITS / unit)
     run(['systemctl', 'daemon-reload'])
     run(['systemctl', 'start'] + SERVICES)
     healthy(job['port'])
+    restore_radius(job)
     if (APP/'tools/subscriber-worker.js').exists() and (UNITS/'vendo-subscriber-worker.service').exists():
         run(['systemctl','start','vendo-subscriber-worker.service'])
     elif (UNITS/'vendo-subscriber-engine.service').exists():
@@ -274,6 +373,7 @@ def perform(job):
         if latest.get('object', {}).get('sha') != job['commit']:
             raise ValueError('GitHub main changed. Check for updates again.')
         config, env = configuration()
+        radius_dependencies(env)
         job.update(pause=str(Path(config.get('DATA_DIR', '/var/lib/debian-vendoos')) / 'postgres-cutover.pause'), port=int(config.get('PORT', '3080')))
         if active_network_change(env):
             raise ValueError('Confirm or roll back the pending network change before updating.')
@@ -289,12 +389,11 @@ def perform(job):
             package = json.loads((stage / 'package.json').read_text())
             if not re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][\w.-]+)?', package.get('version', '')):
                 raise ValueError('Release version is invalid.')
-            validate_erp_assets(stage, package['version'])
+            validate_core_assets(stage)
+            retired = retirement_manifest(stage)
             report(job, 'validating', 25, 'Checking application syntax and preparing production dependencies.')
             for source in list(stage.glob('*.js')) + list((stage / 'public').glob('*.js')) + list((stage / 'tools').glob('*.js')):
                 run(['/usr/local/bin/node', '--check', str(source)])
-            if requires_erp(package['version']):
-                run(['/usr/local/bin/node', '--check', str(stage / 'erp/app.js')])
             run(['npm', 'ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--cache=' + str(temp / 'npm-cache')], cwd=stage, timeout=300)
             for source in (stage / 'deploy').rglob('*.sh'):
                 run(['bash', '-n', str(source)])
@@ -310,7 +409,7 @@ def perform(job):
             report(job, 'backing_up', 42, 'Saving the previous application and service definitions.')
             shutil.copytree(APP, backup / 'source', symlinks=True, ignore=shutil.ignore_patterns('.git', 'data', 'backups', '.pio', '__pycache__'))
             (backup / 'units').mkdir()
-            for unit in UNIT_FILES:
+            for unit in SNAPSHOT_UNITS:
                 if (UNITS / unit).exists():
                     shutil.copy2(UNITS / unit, backup / 'units' / unit)
             if active_network_change(env):
@@ -319,6 +418,8 @@ def perform(job):
                 raise ValueError('Coin insertion became active. No application files were changed.')
             if Path(job['pause']).exists():
                 raise ValueError('Another maintenance operation is active. Try again later.')
+            radius_dependencies(env)
+            job['retired_radius'] = radius_state()
             # Write durable recovery intent before pausing/stopping any service.
             job['recovery_timer'] = subprocess.run(['systemctl', 'is-active', '--quiet', 'vendo-recovery.timer']).returncode == 0
             atomic(journal, job)
@@ -332,6 +433,10 @@ def perform(job):
             if (UNITS/'vendo-subscriber-worker.service').exists():
                 run(['systemctl','stop','vendo-subscriber-worker.service'])
             run(['systemctl', 'stop'] + SERVICES)
+            radius_dependencies(env)
+            for unit in job['retired_radius']:
+                run(['systemctl', 'disable', '--now', unit])
+            radius_dependencies(env)
             if (UNITS/'vendo-acs-reconcile.service').exists():
                 run(['systemctl','stop','vendo-acs-reconcile.service'])
             if active_coins(env):
@@ -343,6 +448,7 @@ def perform(job):
             job.update(database_backup=dump.name, changed=True)
             atomic(journal, job)
             report(job, 'installing', 65, 'Installing application files. The admin page will reconnect after restart.')
+            retire_source(retired, backup)
             # Only allowlisted source is overlaid; firmware, uploads and env stay in place.
             run(['rsync', '-a', str(stage) + '/', str(APP) + '/'], timeout=180)
             run(['rsync', '-a', '--delete', str(stage / 'node_modules') + '/', str(APP / 'node_modules') + '/'], timeout=120)
@@ -353,10 +459,9 @@ def perform(job):
             run(['systemctl', 'start'] + SERVICES)
             report(job, 'verifying', 85, 'Waiting for controller and network services to become healthy.')
             healthy(job['port'])
-            verify_erp(job['port'], package['version'])
+            verify_vendo(job['port'])
             run(['systemctl','enable','--now','vendo-network-monitor.service'])
             run(['systemctl','enable','--now','vendo-subscriber-worker.service'])
-            run(['systemctl','enable','--now','vendo-radius-worker.service'])
             clear_pause(job)
             if job.get('recovery_timer'):
                 run(['systemctl', 'start', 'vendo-recovery.timer'])

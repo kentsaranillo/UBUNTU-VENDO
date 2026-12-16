@@ -147,7 +147,7 @@ def main():
                 run(['ip', '-n', name, 'address', 'add', address + '/' + str(prefix), 'dev', interface])
             run(['ip', '-n', client, 'link', 'set', client_vlan, 'address', MAC]);run(['ip', '-n', web, 'route', 'add', 'default', 'via', '8.8.4.1']);run(ns(server, 'sysctl', '-q', '-w', 'net.ipv4.ip_forward=1'))
             script = r'''
-const s=require('./tools/subscribers'),p=require('./tools/isp-payment-access-policy'),w=require('./tools/subscriber-worker'),b=JSON.parse(process.argv[1]),g=p.makeGrant({revision:1,portal_ipv4:b.gateway,allowed_hosts:['checkout.paymongo.com']});
+const s=require('./tools/subscribers'),p=require('./tools/subscriber-access-policy'),w=require('./tools/subscriber-worker'),b=JSON.parse(process.argv[1]),g=p.normalizeGrant({revision:1,portal_url:'http://'+b.gateway+':3081/customer',portal_ipv4:b.gateway,portal_port:3081,allowed_hosts:['checkout.paymongo.com'],valid_until:new Date(Date.now()+3600000).toISOString(),download_kbps:512,upload_kbps:256});
 const config={...s.defaults(),enabled:true,parent_interface:b.trunk,vlan_id:99},a={kind:'pppoe',enabled:false,access_mode:'restricted',access_reason:'overdue',payment_access:g,download_kbps:10000,upload_kbps:2000,expires_at:new Date(Date.now()+3600000).toISOString()};
 const accounts=[{...a,ip_address:b.ppp_ip},{...a,kind:'ipoe',ip_address:b.ipoe_ip,mac:b.mac}],sessions=[{interface:b.ppp,ip:b.ppp_ip,access_mode:'restricted',payment_access:g,authorization_until:a.expires_at}];
 process.stdout.write(JSON.stringify({config,accounts,sessions,firewall:w.firewall(config,[])}));

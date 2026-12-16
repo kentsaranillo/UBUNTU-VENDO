@@ -1,4 +1,4 @@
-name: ISP ERP Linux verification
+name: VendoOS core verification
 
 on:
   push:
@@ -10,37 +10,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: isp-erp-${{ github.workflow }}-${{ github.ref }}
+  group: vendo-core-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  erpnext-source:
-    name: ERPNext app source and billing helpers
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Check out the tested revision
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Check custom app syntax and native metadata
-        run: |
-          python3 -m compileall -q deploy/erpnext integrations/erpnext
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          files = list(Path('integrations/erpnext/kingslink_isp').rglob('*.json'))
-          assert files
-          for path in files:
-              json.loads(path.read_text())
-          print(f'{len(files)} Frappe metadata files parsed')
-          PY
-      - name: Test pure billing helpers and preview safety contracts
-        run: |
-          PYTHONPATH=integrations/erpnext/kingslink_isp python3 -m unittest discover -s integrations/erpnext/kingslink_isp/kingslink_isp/tests -p test_logic.py
-          python3 -m unittest discover -s integrations/erpnext/qa -p 'test_*.py'
-          node --test integrations/erpnext/qa/test_*.cjs
-
   postgres-linux:
     name: PostgreSQL 18 and Linux application contracts
     runs-on: ubuntu-24.04
@@ -62,7 +35,6 @@ jobs:
           --health-retries 20
     env:
       TEST_DATABASE_URL: postgresql://vendo_erp_ci@127.0.0.1:55432/vendo_erp_ci
-      RUN_RADIUS_REHEARSAL: '1'
       DISABLE_SYSTEM_POWER: '1'
     steps:
       - name: Check out the tested revision
@@ -77,9 +49,7 @@ jobs:
       - name: Install isolated protocol-test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends freeradius freeradius-rest freeradius-utils openssl python3 curl ca-certificates gpg
-          # Tests launch their own bounded loopback daemon, never the stock service.
-          sudo systemctl stop freeradius.service || true
+          sudo apt-get install -y --no-install-recommends openssl python3 curl ca-certificates gpg
       - name: Install PostgreSQL 18 backup clients from the official signed repository
         run: |
           key="$RUNNER_TEMP/postgresql-repository.asc"
@@ -104,6 +74,11 @@ jobs:
           /usr/bin/pg_restore --version
       - name: Install locked application dependencies
         run: npm ci --no-audit --no-fund
+      - name: Check updater and retained ACS safety fixtures
+        run: |
+          python3 test/github-update.test.py
+          python3 test/tr069-acs-ingress.test.py
+          python3 test/tr069-ingress-sync.test.py
       - name: Run syntax and sequential native PostgreSQL suite
         env:
           CI_POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}

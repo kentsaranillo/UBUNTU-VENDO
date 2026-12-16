@@ -1,60 +1,12 @@
 # Debian VendoOS
 
-## Separate ISP ERP development
+VendoOS provides coin-operated Wi-Fi, vouchers, captive portals, station management and gateway networking.
 
-ERPNext with HRMS and the actual Nexus Theme is the main ISP ERP development
-application. Vendo remains a separate system. Both can share one development
-server with independent databases, data directories and logins. Use the
-[dedicated ERPNext setup and recovery guide](deploy/erpnext/README.md); the
-Vendo installer and the embedded ISP screens below remain independent.
+## ISP/ERP retirement (0.46.0)
 
-Start with the [six-module ERPNext operating guide](integrations/erpnext/MODULES.md)
-and [ISP ERPNext 0.2.2 release](docs/releases/isp-erpnext-0.2.2.md). Customer,
-billing, network, operations, business and settings work stays inside ERPNext.
-ERPNext uses its native accounting and HRMS records; the legacy embedded ISP
-tables below are not a second source of truth for this new application.
+The separate ERPNext project and embedded ISP/ERP modules have been retired. VendoOS no longer runs recurring ISP billing, payroll/accounting, monthly subscriber activation, central RADIUS or ISP customer payment portals. Old routes return HTTP 410.
 
-## Legacy embedded ISP workspace
-
-The following sections describe the independent Vendo application's existing
-embedded ISP features. They are retained for its users, not installed into or
-silently migrated to the separate ERPNext development system.
-
-Release [0.43.1](docs/releases/v0.43.1.md) moves branch selection into the workspace menu and corrects authenticated subscriber DNS when streaming policies redirect requests. See the [controlled live billing test boundaries](docs/ISP-LIVE-BILLING-VERIFICATION.md).
-
-The [0.43.0 workspace refinement](docs/ISP-UX-REFINEMENT.md) simplifies all eight ISP task groups, phone navigation, billing search, customer actions and Business workflows. Start with **Settings → Company setup checklist**. Company reports are under **Business → Accounting → Accounting tools → All branch reports**. See the [release and inspected screenshots](docs/releases/v0.43.0.md).
-
-The current [ERP workflow and UX design](docs/ISP-ERP-UX-AND-SYSTEM-DESIGN.md) brings the Kingslink branches into one operating model: one login, shared customer/service context, one company ledger and branch-scoped permissions. Start with **ISP → Settings → Company setup checklist**. Core service steps appear first; additional tools expand when needed. Use **Business → Accounting → All branch reports**, **Operations → Work orders → Dispatcher**, and **Fiber drums** in Purchasing or Inventory for company reporting, technician bookings and measured cable custody. See [company reports](docs/ISP-COMPANY-FINANCE.md), [dispatch](docs/ISP-WORK-SCHEDULE.md) and [cable inventory](docs/ISP-FIBER-DRUMS.md). This current design supersedes the operating sequence in older, dated research snapshots.
-
-The central multi-branch workspace is available under **Admin → ISP platform** on the existing server. It includes branch access assignments, customer/service inventory, invoices and partial manual payments, a financial journal, gateway enrollment and cached telemetry, durable sale receipt synchronization, FTTH inventory/port assignments, pole survey printing and work orders. See [setup, billing rules and current limits](docs/ISP-OPERATIONS.md).
-
-HSGQ and VSOL use read-only standard SNMP monitoring with configurable model OIDs. Enrolled monthly services receive recurring prepaid invoices and payment-triggered activation with gateway acknowledgements. Private FreeRADIUS provides PAP/CHAP and bounded PPPoE subscription roaming; the built-in gateway has an explicit RADIUS mode. Optical OIDs need the actual model MIB, and OLT write provisioning and shared coin-wallet roaming remain separate stages. Existing local paid access continues independently. See the [architecture](docs/CENTRAL-ISP-PLATFORM.md) and [feature roadmap](docs/FEATURE-ROADMAP.md).
-
-The [research-led customer workflow](docs/ISP-CUSTOMER-WORKFLOW.md) adds a plan catalog, frozen sold-service terms, customer workspace and service-linked installation checklists. See the [platform comparison and delivery sequence](docs/ISP-RESEARCH-AND-BUILD.md).
-
-The [support and customer portal](docs/ISP-SUPPORT-AND-PORTAL.md) connects scoped tickets, SLA queues, correlated incidents and physical circuits. Customers can use [hosted invoice checkout](docs/ISP-INVOICE-CHECKOUT.md) when the gateway is configured. Provisioning readiness exposes missing hardware qualifications rather than guessing OLT write commands.
-
-The current workflow is **Add client → plan and billing policy → Done**. Complete installation to start the saved prepaid or postpaid monthly agreement automatically. Future invoices, overdue suspension and confirmed-payment reconnection follow that policy. The customer directory has separate connection and billing status, row actions and printable statements. See [the simple client guide](docs/ISP-CLIENT-DIRECTORY.md).
-
-Optional [managed reminder delivery](docs/ISP-MANAGED-NOTIFICATIONS.md) connects Android SMS Gateway and Resend through the existing Billing reminders screen. New routes start paused; branch overrides, consent, original message identity and delivery evidence stay explicit.
-
-## TR-069 and OLT management
-
-**ISP → Network → Devices** groups OLTs and TR-069 CPEs in one place. OLT status,
-ports and ONU inventory come from background read-only SNMP collectors. The
-Queenslink QLT-E04I profile is qualified for the observed V3.4.3 firmware's
-MAC/position/status table; optical and distance fields remain unknown until their
-model mapping is verified. See [OLT management](docs/ISP-OLT-MANAGEMENT.md).
-
-The [TR-069 integration](docs/ISP-TR069.md) connects GenieACS, links CPEs to branch
-services and records refresh, reboot and proven WiFi operations. Commands keep
-queued, uncertain and observed outcomes distinct. Administrator review of an
-uncertain job records an acknowledgment without retrying or claiming success.
-
-The optional [local ACS installer and backup](docs/ISP-LOCAL-ACS.md) hosts GenieACS
-with a separate authenticated MongoDB instance. Platform records stay in
-PostgreSQL. Initial protocol listeners are private; CPE ingress is configured
-separately for a stable address and access policy.
+Existing records, configuration keys and backups are retained. Coin credit, vouchers and ordinary voucher checkout remain available. Manual PPPoE/IPoE, customer VLANs and the generic TR-069 management network remain separate from monthly billing. See [retirement and recovery](docs/ISP-RETIREMENT.md). Older ISP guides and releases are historical only.
 
 ## Compact admin console
 
@@ -306,42 +258,3 @@ The station inventory uses compact desktop rows and responsive mobile cards. Ico
 Admin module presentation is enhanced by `public/admin-workspace.css` and `public/admin-workspace.js`. It provides compact tables, labeled filters, scoped summary metrics, action icons and responsive forms across the operational modules. Network is explicitly excluded from DOM enhancement and styling; changes must preserve its computed layout and controls. The customer portal and its editor preview are excluded from action enhancement.
 
 IPoE and PPPoE subscriber servers are managed in **Network → Customers → IPoE / PPPoE**. See [subscriber setup, architecture and verification](docs/SUBSCRIBER-SERVERS.md).
-
-
-### Unified FTTH operating workflow (v0.16)
-
-The ISP workspace connects subscriber CRM, installation work, physical fiber
-assignments, recurring prepaid billing, payment records, gateway/RADIUS access,
-stock custody and support in five task groups. **New connection** creates a
-customer, a quoted-plan service and an installation order in one retry-safe
-transaction. It never bills or enables access by itself.
-
-[End-to-end operator guide](docs/ISP-END-TO-END.md) ·
-[Inventory and material controls](docs/ISP-INVENTORY.md) ·
-[Workspace navigation](docs/ISP-WORKSPACE.md).
-
-Customer progress separates operator installation evidence, physical circuits,
-ONU verification, payment eligibility and gateway-confirmed application. Exact
-HSGQ/VSOL provisioning requires a qualified model/firmware adapter and live
-read-back; the dashboard cannot infer it from a connected circuit.
-
-
-### Clear business navigation (v0.17)
-
-Vendo and ISP use separate workspace menus in one sidebar. ISP daily work is
-organized as Today, Customers, Billing, Network and Operations; Setup is separate.
-Customers open on their own page with Summary, Services, Billing, Work and Support
-sections. Billing separates Invoices, Payments, Recurring billing and Reports.
-[Navigation and operating process guide](docs/ISP-NAVIGATION-AND-PROCESSES.md).
-
-
-### Workflow contracts (v0.18)
-
-Billing edits use a configuration revision so two operators cannot silently
-overwrite one another. Work orders validate branch staff and legal transitions
-with explicit reasons and completion evidence. Network writes remain coordinated
-independently of recovery mode, and network/coin admission is protected against
-concurrent starts. GUI actions follow these backend contracts.
-[ISP development standard](docs/ISP-DEVELOPMENT-STANDARD.md).
-
-Client billing and directory: [simple monthly workflow, status labels and client actions](docs/ISP-CLIENT-DIRECTORY.md). Latest: [0.27.0](docs/releases/v0.27.0.md).

@@ -1,5 +1,5 @@
 'use strict';
-const crypto=require('node:crypto'),fs=require('node:fs'),network=require('./tr069-network'),changes=require('./network-changes');
+const crypto=require('node:crypto'),fs=require('node:fs'),network=require('./tr069-network'),changes=require('./network-changes'),localAcsState=require('./local-acs');
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const fingerprint=config=>crypto.createHash('sha256').update(JSON.stringify(config)).digest('hex');
 function context(values,zones,interfaces){
@@ -13,7 +13,7 @@ async function hasLocalCpes(){
  const reader=response.body.getReader();let size=0,text='';try{for(;;){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>8192)fail('Local ACS enrollment check exceeded its limit',409);text+=Buffer.from(part.value).toString('utf8');}}finally{await reader.cancel().catch(()=>{});}
  let devices;try{devices=JSON.parse(text);}catch{fail('Local ACS returned an invalid enrollment check',409);}if(!Array.isArray(devices))fail('Local ACS returned an invalid enrollment check',409);return devices.length>0;
 }
-function create({db,json,readBody,settingsMap,systemSnapshot,event=async()=>{},leases=()=>[],localAcs=()=>require('./isp-tr069').localAcs(),hasDevices=hasLocalCpes}){
+function create({db,json,readBody,settingsMap,systemSnapshot,event=async()=>{},leases=()=>[],localAcs=()=>localAcsState.localAcs(),hasDevices=hasLocalCpes}){
  return async function(req,res,method,path,user){
   if(path!=='/api/admin/network/tr069-management')return false;
   const manage=['owner','admin'].includes(user.role);if(!manage)fail('Only administrators can access the ONU management network',403);
@@ -35,7 +35,7 @@ function create({db,json,readBody,settingsMap,systemSnapshot,event=async()=>{},l
   if(prior.enabled&&transportChanged&&localAcs()&&!prior.automatic_acs&&!config.automatic_acs)fail('Enable automatic ACS synchronization with the current settings before changing the management endpoint.',409);
   if(config.automatic_acs&&!prior.automatic_acs){const local=localAcs();if(!local||!prior.enabled||transportChanged||local.cwmp_url!=='https://'+prior.gateway+':'+prior.acs_port+'/')fail('Enable automatic ACS first with the current, matching management network settings. Apply network changes after it reports Applied.',409);}
   if(prior.automatic_acs&&!config.automatic_acs&&transportChanged)fail('Keep automatic ACS enabled while changing the management network. Disable automation in a separate save.',409);
-  if(transportChanged&&prior.enabled&&(prior.automatic_acs||config.automatic_acs)){if(await db.get("SELECT id FROM isp_tr069_devices LIMIT 1")||await hasDevices())fail('Enrolled ONUs require a separate migration plan before changing the management VLAN, address, port or enabled state.',409);}
+  if(transportChanged&&prior.enabled&&(prior.automatic_acs||config.automatic_acs)){if(await localAcsState.hasCachedCpes(db)||await hasDevices())fail('Enrolled ONUs require a separate migration plan before changing the management VLAN, address, port or enabled state.',409);}
 
   await db.transaction(async()=>{
    await db.query('INSERT INTO settings(key,value,updated_at) VALUES($1,$2,now()) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=now()',[network.KEY,JSON.stringify(config)]);

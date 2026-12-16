@@ -12,7 +12,7 @@ unit_backup=$(mktemp -d)
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 backup="$BACKUPS/release-$stamp.tar.gz"
 changed=0
-UNITS='debian-vendoos.service vendo-access-sync.service vendo-multiwan.service vendo-vlan-sync.service vendo-dnsmasq.service vendo-radius-worker.service vendo-radius.service vendo-radius-install.service vendo-subscriber-worker.service vendo-subscriber-engine.service vendo-subscriber-install.service vendo-restore.service vendo-restore.path'
+UNITS='debian-vendoos.service vendo-access-sync.service vendo-multiwan.service vendo-vlan-sync.service vendo-dnsmasq.service vendo-subscriber-worker.service vendo-subscriber-engine.service vendo-subscriber-install.service vendo-restore.service vendo-restore.path'
 subscriber_active=0
 systemctl is-active --quiet vendo-subscriber-worker.service && subscriber_active=1
 timer_active=0
@@ -111,4 +111,4 @@ healthy || exit 1
 changed=0
 echo "Release healthy. Rollback archive: $backup"
 
-[ ! -f "$APP/tools/isp-radius-worker.js" ] || systemctl enable --now vendo-radius-worker.service
+# Retired ISP RADIUS is never installed or started by core releases.

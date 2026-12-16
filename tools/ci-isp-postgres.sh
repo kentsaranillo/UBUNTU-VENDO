@@ -42,7 +42,7 @@ unset ISP_CENTRAL_URL ISP_GATEWAY_TOKEN ISP_GATEWAY_PIN ISP_GATEWAY_ID ISP_CENTR
 unset PAYMONGO_SECRET_KEY PAYMONGO_WEBHOOK_SECRET PAYMONGO_RETURN_BASE_URL NODE_AUTH_TOKEN
 unset TEST_API_ONLY TEST_STATIC_ONLY TEST_PG_RUNTIME FINANCE_ALREADY_TESTED
 unset NETWORK_SAFE_APPLY
-export DATABASE_URL=$TEST_DATABASE_URL RUN_RADIUS_REHEARSAL=1 DISABLE_SYSTEM_POWER=1
+export DATABASE_URL=$TEST_DATABASE_URL DISABLE_SYSTEM_POWER=1
 export NODE_BINARY
 NODE_BINARY=$(command -v node)
 
@@ -51,8 +51,6 @@ const {Client}=require('pg');
 (async()=>{const client=new Client({connectionString:process.env.TEST_DATABASE_URL});try{await client.connect();const {rows:[r]}=await client.query("SELECT current_database() AS db,inet_server_addr()::text AS addr,current_setting('server_version_num')::int AS version,current_setting('max_locks_per_transaction')::int AS locks");if(r.db!=='vendo_erp_ci'||r.version<180000||r.version>=190000||r.locks<512)throw Error('Unexpected ephemeral PostgreSQL configuration');console.log('Verified isolated PostgreSQL 18; max_locks_per_transaction='+r.locks);}finally{await client.end();}})().catch(error=>{console.error(error.message);process.exitCode=1;});
 NODE
 
-test -x /usr/sbin/freeradius
-test -x /usr/bin/radclient
 # pg_wrapper without PGHOST may report the runner's preinstalled local cluster
 # version. Verify the exact remote test connection context used for real backup.
 client_env=(env -u PGSERVICE -u PGSERVICEFILE -u PGHOSTADDR -u PGOPTIONS -u PGPASSFILE -u PGPASSWORD -u PGCLUSTER PGHOST=127.0.0.1 PGPORT=55432 PGUSER=vendo_erp_ci PGDATABASE=vendo_erp_ci)

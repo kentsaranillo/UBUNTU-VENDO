@@ -3,7 +3,7 @@ import importlib.util,json,os,unittest
 from pathlib import Path
 from unittest.mock import patch
 ROOT=Path(__file__).resolve().parent.parent
-spec=importlib.util.spec_from_file_location('legacy_tests',ROOT/'test/isp-acs-ingress.test.py');legacy=importlib.util.module_from_spec(spec);spec.loader.exec_module(legacy)
+spec=importlib.util.spec_from_file_location('legacy_tests',ROOT/'test/tr069-acs-ingress.test.py');legacy=importlib.util.module_from_spec(spec);spec.loader.exec_module(legacy)
 ingress=legacy.ingress
 spec=importlib.util.spec_from_file_location('managed',ROOT/'deploy/debian/sync-genieacs-ingress.py');managed=importlib.util.module_from_spec(spec);spec.loader.exec_module(managed)
 class Managed(unittest.TestCase):

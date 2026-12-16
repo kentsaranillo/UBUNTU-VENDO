@@ -1,4 +1,0 @@
-[pre_model_sync]
-
-[post_model_sync]
-kingslink_isp.patches.plan_billing_defaults

@@ -1,7 +1,7 @@
 'use strict';
 
 const dns=require('node:dns'),dgram=require('node:dgram'),net=require('node:net'),os=require('node:os'),{createHash}=require('node:crypto'),access=require('./subscriber-payment-access');
-const public4=ip=>require('./isp-payment-access-policy').public4(ip);
+const public4=ip=>require('./subscriber-access-policy').public4(ip);
 function question(wire){
  if(!Buffer.isBuffer(wire)||wire.length<17||wire.length>512||wire.readUInt16BE(2)&0xf800||wire.readUInt16BE(4)!==1||wire.readUInt16BE(6)||wire.readUInt16BE(8)||wire.readUInt16BE(10)>1)throw Error('Invalid DNS question');
  let cursor=12;const labels=[];for(let count=0;count<128;count++){const size=wire[cursor++];if(size===0)break;if(!size||size>63||cursor+size>wire.length)throw Error('Invalid DNS name');const label=wire.subarray(cursor,cursor+size).toString('ascii');if(!/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(label))throw Error('Invalid DNS name');labels.push(label.toLowerCase());cursor+=size;}
