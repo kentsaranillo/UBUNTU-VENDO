@@ -28,6 +28,7 @@
 }
 @media (min-width: 992px) {
 	.isp-groups { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+	.isp-page.isp-sidebar-navigation .isp-groups { display: none; }
 	.isp-business-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .isp-page .primary-action .icon { color: inherit; stroke: currentColor; --icon-stroke: currentColor; }

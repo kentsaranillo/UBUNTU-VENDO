@@ -1,7 +1,7 @@
 name: ${COMPOSE_PROJECT_NAME:-kingslink-erpnext-dev}
 
 x-frappe: &frappe
-  image: ${KINGS_IMAGE:-kingslink/isp-erpnext:0.2.0}
+  image: ${KINGS_IMAGE:-kingslink/isp-erpnext:0.2.1}
   restart: unless-stopped
   volumes:
     - type: volume
@@ -19,7 +19,7 @@ x-frappe: &frappe
 
 services:
   secrets-init:
-    image: ${KINGS_IMAGE:-kingslink/isp-erpnext:0.2.0}
+    image: ${KINGS_IMAGE:-kingslink/isp-erpnext:0.2.1}
     user: "0:0"
     entrypoint: [env/bin/python, /preview/secret_init.py]
     restart: "no"
@@ -222,7 +222,7 @@ services:
 
   bridge-tls:
     profiles: [gateway-test]
-    image: ${KINGS_IMAGE:-kingslink/isp-erpnext:0.2.0}
+    image: ${KINGS_IMAGE:-kingslink/isp-erpnext:0.2.1}
     entrypoint: [env/bin/python, /preview/bridge_tls.py]
     restart: unless-stopped
     volumes:

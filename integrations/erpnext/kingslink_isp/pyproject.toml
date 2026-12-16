@@ -3,7 +3,7 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 [project]
 name = "kingslink_isp"
-version = "0.2.0"
+version = "0.2.1"
 description = "Branch-scoped ISP operations using native ERPNext accounting"
 requires-python = ">=3.14"
 authors = [{name="Kingslink"}]

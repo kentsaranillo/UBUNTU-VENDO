@@ -219,7 +219,7 @@ def main():
     helpers["external_directory"](directory)
     helpers["docker_context"]()
     base, environment = compose(values, env_file)
-    image = values.get("KINGS_IMAGE", "kingslink/isp-erpnext:0.2.0")
+    image = values.get("KINGS_IMAGE", "kingslink/isp-erpnext:0.2.1")
     if args.action == "backup":
         image_id = run(["docker", "image", "inspect", image, "--format", "{{.Id}}"]).strip()
         if directory.exists() and any(directory.iterdir()): raise SystemExit("Use an empty backup directory")

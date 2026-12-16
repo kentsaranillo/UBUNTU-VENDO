@@ -16,7 +16,10 @@ class KingslinkISPDesk {
 		this.open_requested = route[1] === "new";
 		this.data = null; this.epoch = 0; this.network_epoch = 0; this.loaded_at = 0; this.loading = false;
 		this.query = ""; this.directory_status = "All"; this.offset = 0; this.dialog = null;
-		this.groups = { customer: __("Customer"), billing: __("Billing"), network: __("Network"), operations: __("Operations"), business: __("Business"), settings: __("Settings") };
+		this.groups = { customer: __("Customers"), billing: __("Billing"), network: __("Network"), operations: __("Operations"), business: __("Business"), settings: __("Settings") };
+		const sidebarRoutes = new Set((frappe.boot?.module_sidebars?.["Kingslink ISP"]?.items || [])
+			.filter(item => item.link_type === "Page" && item.link_to === "isp-dashboard").map(item => item.route || ""));
+		$(wrapper).toggleClass("isp-sidebar-navigation", ["", "billing", "network", "operations", "business", "settings"].every(route => sidebarRoutes.has(route)));
 		this.network_kinds = { health: __("Gateways"), gateways: __("Gateways"), olt: __("OLT observations"), tr069: __("TR-069 observations"), fiber: __("Fiber observations") };
 		this.page.set_secondary_action(__("Refresh"), () => this.refresh(), "refresh");
 		this.page.btn_secondary?.attr("aria-label", __("Refresh"));

@@ -45,20 +45,8 @@ def after_install():
             for right in rights:
                 update_permission_property(doctype, role, 0, right, 1, validate=False)
         frappe.clear_cache(doctype=doctype)
-    # Current v16 uses Sidebar. Older metadata is left untouched.
-    if frappe.db.exists("DocType", "Sidebar") and frappe.db.exists("Page", "isp-dashboard"):
-        meta = frappe.get_meta("Sidebar")
-        if meta.has_field("title") and meta.has_field("items") and not frappe.db.exists("Sidebar", {"title": "Kingslink ISP"}):
-            child = frappe.get_meta(meta.get_field("items").options)
-            if all(child.has_field(key) for key in ("label", "item_type", "link_to", "link_doctype")):
-                sidebar = frappe.new_doc("Sidebar")
-                sidebar.title = "Kingslink ISP"
-                if meta.has_field("module"): sidebar.module = "Kingslink ISP"
-                if meta.has_field("app"): sidebar.app = "kingslink_isp"
-                sidebar.append("items", {"label": "ISP", "item_type": "Page", "link_doctype": "Page", "link_to": "isp-dashboard"})
-                for name in ("ISP Subscription", "ISP Plan", "ISP Branch", "ISP Gateway"):
-                    sidebar.append("items", {"label": name, "item_type": "DocType", "link_doctype": "DocType", "link_to": name})
-                sidebar.insert(ignore_permissions=True)
+    from .navigation import install_sidebar
+    install_sidebar()
 
 
 def backfill_plan_prices():
