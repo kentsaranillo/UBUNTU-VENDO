@@ -75,4 +75,5 @@ class TestISPSidebar(IntegrationTestCase):
         modified = doc.modified
         self.assertFalse(navigation.install_sidebar())
         saved = frappe.get_doc("Sidebar", self.title)
-        self.assertEqual((saved.app, saved.modified, len(saved.items)), ("erpnext", modified, 1))
+        self.assertEqual((saved.app, frappe.utils.get_datetime(saved.modified), len(saved.items)),
+                         ("erpnext", frappe.utils.get_datetime(modified), 1))
