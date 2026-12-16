@@ -81,6 +81,8 @@ class UpdaterTest(unittest.TestCase):
                     if child.name in excluded: continue
                     if child.is_dir(): shutil.copytree(child, target / child.name, dirs_exist_ok=True)
                     else: shutil.copy2(child, target / child.name)
+                # rsync -a also copies the source directory's permissions.
+                shutil.copystat(source, target)
             return b''
         mocks = {'atomic': atomic, 'download': download, 'run': run, 'active_coins': lambda env: False,
                  'healthy': lambda port: None, 'verify_vendo': lambda port: None,
