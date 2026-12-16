@@ -21,11 +21,24 @@ class TestISPSidebar(IntegrationTestCase):
         frappe.clear_cache()
         super().tearDown()
 
+    def assert_grouped(self, doc):
+        sections = [row for row in doc.items if row.item_type == "Section" and row.key.startswith("isp-records-")]
+        self.assertEqual([row.label for row in sections], [row[0] for row in navigation.GROUPS])
+        current, grouped = None, {}
+        for row in doc.items:
+            if row.item_type == "Section": current = row.label; grouped[current] = []
+            elif row.child and current: grouped[current].append(row)
+        for label, route, _ in navigation.GROUPS:
+            self.assertEqual(grouped[label][0].item_type, "Page")
+            self.assertEqual(grouped[label][0].route or "", route)
+        self.assertTrue(all(row.child for row in doc.items if row.item_type == "Page"))
+        self.assertEqual([row.idx for row in doc.items], list(range(1, len(doc.items)+1)))
+
     def test_install_and_replay_preserve_native_keys_and_do_not_add_permissions(self):
         before = frappe.db.count("Custom DocPerm")
         self.assertTrue(navigation.install_sidebar())
         doc = frappe.get_doc("Sidebar", self.title)
-        self.assertEqual([row.label for row in doc.items[:6]], [row[0] for row in navigation.GROUPS])
+        self.assert_grouped(doc)
         from frappe.desk.doctype.sidebar.sidebar import item_key
         keys = [item_key(row) for row in doc.items]
         self.assertEqual(len(keys), len(set(keys)))
@@ -48,12 +61,12 @@ class TestISPSidebar(IntegrationTestCase):
         old_names = {row.link_to: row.name for row in doc.items if row.link_to and not row.filters}
         self.assertTrue(navigation.install_sidebar())
         saved = frappe.get_doc("Sidebar", self.title)
-        self.assertEqual([row.label for row in saved.items[:6]], [row[0] for row in navigation.GROUPS])
-        self.assertEqual([row.idx for row in saved.items], list(range(1, len(saved.items)+1)))
+        self.assert_grouped(saved)
         for target, name in old_names.items():
             self.assertEqual(next(row.name for row in saved.items if row.link_to == target), name)
         plans = next(row for row in saved.items if row.link_to == "ISP Plan")
         self.assertEqual((plans.label, plans.icon), ("Our plans", "star"))
+        self.assertEqual(next(row.label for row in saved.items if row.link_to == "ISP Subscription"), "Service accounts")
         self.assertEqual(sum(row.url == "https://example.invalid/guide" for row in saved.items), 1)
         invoices = [row for row in saved.items if row.link_to == "Sales Invoice"]
         self.assertEqual(len(invoices), 2)
@@ -67,6 +80,25 @@ class TestISPSidebar(IntegrationTestCase):
         for target in ("Sales Invoice", "Payment Entry", "ISP OLT", "ISP ONU", "ISP Work Order", "ISP Fiber Node", "Stock Entry", "Employee", "Payroll Entry", "Salary Slip", "Company"):
             self.assertIn(target, targets)
         self.assertTrue(all(not row.open_in_new_tab for row in doc.items if row.item_type in ("Page", "DocType")))
+
+    def test_duplicate_primary_and_record_groups_merge_without_losing_rows_or_identities(self):
+        doc = frappe.get_doc(dict(doctype="Sidebar", title=self.title, module="Kingslink ISP", app="kingslink_isp"))
+        for label, route, icon in navigation.GROUPS:
+            doc.append("items", dict(label=label, item_type="Page", link_doctype="Page", link_to="isp-dashboard", route=route))
+        for index, (label, icon, links) in enumerate(navigation.RECORDS):
+            doc.append("items", dict(label=label, item_type="Section", key="isp-records-"+str(index)))
+            for title, target in links:
+                if frappe.db.exists("DocType", target):
+                    doc.append("items", dict(label=title, item_type="DocType", link_doctype="DocType", link_to=target, child=1))
+        doc.insert(ignore_permissions=True)
+        from frappe.desk.doctype.sidebar.sidebar import item_key
+        original = {item_key(row): row.name for row in doc.items}
+        self.assertTrue(navigation.install_sidebar())
+        saved = frappe.get_doc("Sidebar", self.title)
+        self.assert_grouped(saved)
+        self.assertEqual({item_key(row): row.name for row in saved.items}, original)
+        self.assertEqual([row.label for row in saved.items if not row.child], [row[0] for row in navigation.GROUPS])
+        self.assertFalse(navigation.install_sidebar())
 
     def test_foreign_sidebar_with_same_title_is_not_adopted(self):
         doc = frappe.get_doc(dict(doctype="Sidebar", title=self.title, module="Accounts", app="erpnext"))
