@@ -4,7 +4,8 @@ ERPNext is the ISP business system. Vendo stays an independent application on th
 same development host. The ISP application does not mount Vendo data, credentials
 or its database, and never runs privileged network commands on this shared host.
 
-Use the six main links in the native left sidebar. Its record groups keep
+Use the six groups in the native left sidebar, with related pages underneath.
+They keep
 invoices, devices, fiber, stock, staff and payroll inside the Kingslink ISP
 navigation when their native lists or forms open. Existing custom links and
 filtered views survive menu upgrades; record permissions remain authoritative.

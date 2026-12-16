@@ -9,7 +9,7 @@ server with independent databases, data directories and logins. Use the
 Vendo installer and the embedded ISP screens below remain independent.
 
 Start with the [six-module ERPNext operating guide](integrations/erpnext/MODULES.md)
-and [ISP ERPNext 0.2.1 release](docs/releases/isp-erpnext-0.2.1.md). Customer,
+and [ISP ERPNext 0.2.2 release](docs/releases/isp-erpnext-0.2.2.md). Customer,
 billing, network, operations, business and settings work stays inside ERPNext.
 ERPNext uses its native accounting and HRMS records; the legacy embedded ISP
 tables below are not a second source of truth for this new application.
