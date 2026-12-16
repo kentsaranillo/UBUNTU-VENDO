@@ -91,7 +91,7 @@ async function main() {
     }
     return items.sort((a, b) => a.interface.localeCompare(b.interface));
   }
-  const {netplanYaml, resolveWans, routeDefault} = require('./tools/wan-sources');
+  const {netplanYaml, resolveWans, routeDefault, settingsSignature} = require('./tools/wan-sources');
   function peerName(interfaceName) {
     return `${PPP_PEER_PREFIX}${createHash('sha256').update(interfaceName).digest('hex').slice(0, 10)}`;
   }
@@ -470,7 +470,7 @@ async function main() {
       await release();release=null;
       const wans = await Promise.all(configured.map(probe));
       release=await netChanges.lock(db);if(!release)return;
-      if(revision!==await netChanges.revision(db)||JSON.stringify(values)!==JSON.stringify(await settings()))return;
+      if(revision!==await netChanges.revision(db)||settingsSignature(values)!==settingsSignature(await settings()))return;
       applied=true;syncError=interfaceSyncError||null;
       let draining=[];try{draining=JSON.parse(values.network_wan_draining||'[]');}catch{}
       wans.forEach(w=>w.draining=draining.includes(w.source_interface||w.interface));

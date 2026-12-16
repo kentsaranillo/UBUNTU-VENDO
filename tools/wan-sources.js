@@ -28,4 +28,9 @@ function resolveWans(rows,values,run){
  });
 }
 function routeDefault(wan){return [...(!wan.point_to_point&&wan.gateway?['via',wan.gateway]:[]),'dev',wan.interface,...(!wan.point_to_point&&wan.gateway?['onlink']:[])];}
-module.exports={pppInterfaceName,runtimeName,configs,netplanYaml,resolveWans,routeDefault};
+function settingsSignature(values){
+ // Access acknowledgements refresh independently of WAN configuration. They
+ // must not discard completed probes while the network revision is unchanged.
+ return JSON.stringify(Object.keys(values).filter(key=>key!=='customer_bypass_applied').sort().map(key=>[key,values[key]]));
+}
+module.exports={pppInterfaceName,runtimeName,configs,netplanYaml,resolveWans,routeDefault,settingsSignature};
