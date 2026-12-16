@@ -11,6 +11,8 @@ class TestISPSidebar(IntegrationTestCase):
         if not frappe.conf.get("kingslink_isp_test_site"):
             self.skipTest("Marked development site required")
         frappe.set_user("Administrator")
+        migration = patch.dict(frappe.flags, {"in_migrate": True})
+        migration.start(); self.addCleanup(migration.stop)
         self.title = "QA ISP Sidebar " + uuid4().hex[:10]
         self.patched = patch.object(navigation, "SIDEBAR", self.title)
         self.patched.start(); self.addCleanup(self.patched.stop)
@@ -46,6 +48,8 @@ class TestISPSidebar(IntegrationTestCase):
         old_names = {row.link_to: row.name for row in doc.items if row.link_to and not row.filters}
         self.assertTrue(navigation.install_sidebar())
         saved = frappe.get_doc("Sidebar", self.title)
+        self.assertEqual([row.label for row in saved.items[:6]], [row[0] for row in navigation.GROUPS])
+        self.assertEqual([row.idx for row in saved.items], list(range(1, len(saved.items)+1)))
         for target, name in old_names.items():
             self.assertEqual(next(row.name for row in saved.items if row.link_to == target), name)
         plans = next(row for row in saved.items if row.link_to == "ISP Plan")

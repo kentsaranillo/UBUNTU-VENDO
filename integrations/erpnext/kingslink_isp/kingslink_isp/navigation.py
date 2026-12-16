@@ -67,6 +67,7 @@ def install_sidebar():
     result.extend(row for row in old if row.name not in used)
     if [row.name for row in result] != [row.name for row in old]: changed = True
     if not changed: return False
+    for index, row in enumerate(result, 1): row.idx = index
     doc.set("items", result)
     doc.save(ignore_permissions=True)
     frappe.clear_cache()
