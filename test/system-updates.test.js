@@ -130,7 +130,7 @@ with tempfile.TemporaryDirectory() as temporary:
     assert calls==[['systemctl','enable','vendo-radius-worker.service'],['systemctl','start','vendo-radius-worker.service']]
 print('retirement archive, path guards, dependency gate and rollback state passed')
 `;
-  const output=execFileSync('python',['-c',script,path.join(__dirname,'../deploy/debian/github-update.py')],{encoding:'utf8'});
+  const output=execFileSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),['-c',script,path.join(__dirname,'../deploy/debian/github-update.py')],{encoding:'utf8'});
   assert.match(output,/retirement archive, path guards, dependency gate and rollback state passed/);
 });
 

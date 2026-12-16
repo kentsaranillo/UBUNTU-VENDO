@@ -33,10 +33,10 @@ class Ingress(unittest.TestCase):
             etc = root / 'etc'
             etc.mkdir()
             systemd = root / 'systemd'
-            systemd.mkdir()
+            systemd.mkdir(mode=0o755)
             dropin = systemd / 'proxy.service.d/management.conf'
             if existing_dropin:
-                dropin.parent.mkdir()
+                dropin.parent.mkdir(mode=0o755)
                 dropin.write_text('[Service]\nRestartSec=7\n')
             # Windows chmod does not model Unix group/other bits. Model only
             # the already-tested Unix key/private-backup modes for these tests.

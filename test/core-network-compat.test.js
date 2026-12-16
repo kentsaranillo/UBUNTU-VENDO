@@ -18,7 +18,7 @@ test('manual identity reservation works without retired tables and keeps the sha
  assert.equal(db.calls.filter(([sql])=>sql.includes('FROM subscriber_accounts')).length,1);
  assert.equal(db.calls.filter(([sql])=>/FROM isp_/.test(sql)).length,0);
  assert.ok(db.calls.every(([sql])=>sql.startsWith('SELECT ')));
- await assert.rejects(identity.assertUsername(identityDb({conflict:'subscriber_accounts'}),'duplicate'),error=>error.status===400&&/already assigned/.test(error.message));
+ await assert.rejects(identity.assertUsername(identityDb({conflict:'subscriber_accounts'}),'duplicate'),error=>error.status===409&&/already assigned/.test(error.message));
 });
 
 test('retained draft and policy identities remain reserved without writing project records',async()=>{
