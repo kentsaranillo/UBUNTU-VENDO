@@ -16,6 +16,7 @@ const files=[
   "customer-delete.test.js",
   "e2e.test.js",
   "installer.test.js",
+  "integration-api.test.js",
   "interface-telemetry.test.js",
   "loyalty-api.test.js",
   "module-navigation.test.js",

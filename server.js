@@ -1946,6 +1946,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   function adminCan(row, method, pathname) {
     const role = normalizedAdminRole(row.role);
     const group = adminEndpointGroup(pathname);
+    if(pathname.startsWith('/api/admin/integrations/'))return FULL_ACCESS_ROLES.has(role);
     if(pathname==='/api/admin/system/remote-access'||group==='backups')return FULL_ACCESS_ROLES.has(role);
     if(/^\/api\/admin\/firmware\/\d+\/download$/.test(pathname))return FULL_ACCESS_ROLES.has(role)||role==='technician';
     if(/^\/api\/admin\/machines\/\d+\/rates$/.test(pathname)&&method!=='GET')return FULL_ACCESS_ROLES.has(role);
@@ -1972,6 +1973,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     sha,
     event
   });
+  const integrationApi = await require('./tools/integration-api').create({db,json,readBody,event,dataDir:DATA_DIR});
   async function machineAuth(req, res) {
     const hardwareId = cleanText(req.headers['x-vendo-device'], 80);
     const token = bearer(req);
@@ -2157,6 +2159,10 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       if (!['GET', 'HEAD'].includes(method) && fs.existsSync(path.join(DATA_DIR, 'postgres-cutover.pause'))) return json(res, 503, {
         error: 'Portal is restarting. Please retry shortly.'
       });
+      if(pathname.startsWith('/api/integration/')) {
+        if(await integrationApi.handle(req,res,method,pathname,url))return;
+        return json(res,404,{error:'Unsupported integration API version'});
+      }
       if (method === 'POST' && pathname === '/api/webhooks/paymongo') {
         const config = await paymentConfig();
         const raw = await readRawBody(req, 256 * 1024);
@@ -2905,6 +2911,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         req.networkChange=await networkCoordinator.begin(currentAdmin.username,pathname);res.networkPending=true;res.setHeader('x-network-change-id',req.networkChange.id);
       }
       if(currentAdmin&&await subscriberApi(req,res,method,pathname,currentAdmin))return;
+      if(currentAdmin&&await integrationApi.admin(req,res,method,pathname,currentAdmin))return;
       if(currentAdmin&&await networkOps.handle(req,res,method,pathname,url,currentAdmin))return;
       if(currentAdmin&&await tr069NetworkApi(req,res,method,pathname,currentAdmin))return;
       if(pathname==='/api/admin/loyalty/rewards'){const loyalty=require('./tools/loyalty');if(method==='GET')return json(res,200,{rewards:await loyalty.rewards(db)});if(method==='PUT'){const body=await readBody(req),rows=loyalty.validate(body.rewards);await db.transaction(async()=>{await db.prepare('INSERT INTO settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at').run('loyalty_rewards',JSON.stringify(rows),nowIso());await event('info','loyalty.rewards_updated','Points rewards updated',{actor:currentAdmin.username,count:rows.length});});return json(res,200,{rewards:rows});}}

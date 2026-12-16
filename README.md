@@ -8,6 +8,10 @@ The separate ERPNext project and embedded ISP/ERP modules have been retired. Ven
 
 Existing records, configuration keys and backups are retained. Coin credit, vouchers and ordinary voucher checkout remain available. Manual PPPoE/IPoE, customer VLANs and the generic TR-069 management network remain separate from monthly billing. See [retirement and recovery](docs/ISP-RETIREMENT.md). Older ISP guides and releases are historical only.
 
+## External billing API (0.47.0)
+
+**System → API** provides scoped, expiring API keys for an external billing application. Read station/rate/sales/voucher reports, issue vouchers, and create/edit/activate/suspend native PPPoE/IPoE accounts. Write requests use durable idempotency keys; retries cannot issue another voucher batch or repeat account commands. Keys default to read-only and can be restricted by source IPv4/CIDR or revoked. Billing remains in its separate system. See the [integration contract and examples](docs/EXTERNAL-BILLING-API.md), or download OpenAPI from the API panel.
+
 ## Compact admin console
 
 All eleven admin modules, including Network, use compact headers, tables and consistent action icons. Hover or focus an icon for its hint. Help buttons open explanations without leaving the form; Escape closes help. Mobile controls retain 44px touch targets, and lengthy tables scroll within their panels. Customer portal designs remain independent of these admin styles.

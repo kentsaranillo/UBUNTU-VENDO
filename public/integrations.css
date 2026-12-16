@@ -1,0 +1,13 @@
+.api-key-form{display:grid;grid-template-columns:minmax(180px,1fr) minmax(185px,1fr) minmax(220px,1.3fr);gap:12px;align-items:start}
+.api-key-form label{display:grid;gap:5px;margin:0}.api-key-form input{width:100%;min-width:0}
+.api-key-form .api-permissions,.api-key-form>.table-actions{grid-column:1/-1}
+.api-permissions{border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0;margin:0}
+.api-scopes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
+.api-scopes label{display:flex;align-items:flex-start;gap:8px;font-weight:500;font-size:13px}
+.api-scopes input{width:16px;min-width:16px;height:16px;margin:2px 0}
+.api-created-key{display:flex;gap:8px;align-items:end;margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:8px}
+.api-created-key label{flex:1;min-width:0;margin:0}.api-created-key input{width:100%;font:12px monospace;margin-top:5px}
+#apiKeysBody td{vertical-align:top}#apiKeysBody small{display:block;color:var(--muted);margin-top:3px}
+#apiMessage.api-error{color:var(--danger)}#apiBase{overflow-wrap:anywhere;font-family:monospace;font-size:12px}
+@media(max-width:760px){.api-key-form{grid-template-columns:repeat(2,minmax(0,1fr))}.api-ip-field{grid-column:1/-1}.api-scopes{grid-template-columns:1fr}.api-created-key{flex-wrap:wrap}.api-created-key label{flex-basis:100%}.api-key-form input{font-size:16px}}
+@media(max-width:420px){.api-key-form{grid-template-columns:1fr}}

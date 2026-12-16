@@ -15,10 +15,12 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=vendo-core-1" defer>
+<script src="/assets/admin.js?v=vendo-core-2" defer>
 </script>
 <script src="/assets/remote-access.js?v=2" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
+<link rel="stylesheet" href="/assets/integrations.css?v=1">
+<script src="/assets/integrations.js?v=1" defer></script>
 <script src="/assets/admin-campaigns.js?v=4" defer></script>
 <!-- Previous asset revision markers retained for upgrade-test compatibility: style.css?v=0.8.6 admin.js?v=0.8.6 -->
 <!-- Previous portal-theme revision markers: style.css?v=0.8.33 admin.js?v=0.10.22 -->
@@ -26,7 +28,7 @@
 <script src="/assets/modern-ui.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/overview-compact.css?v=1">
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=6">
-<script src="/assets/admin-workspace.js?v=8" defer></script>
+<script src="/assets/admin-workspace.js?v=9" defer></script>
 <link rel="stylesheet" href="/assets/network-ops.css?v=4"><script src="/assets/network-ops.js?v=6" defer></script><script src="/assets/network-customers.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/network-control-center.css?v=3"><script src="/assets/network-control-center.js?v=2" defer></script>
 <script src="/assets/admin-loyalty.js?v=1" defer></script>
@@ -1125,6 +1127,20 @@
     </form>
     <div class="payment-setup"><code id="paymentWebhookUrl">/api/webhooks/paymongo</code><span>Use a public HTTPS domain that routes to this server. Configure test keys first, then switch to live keys after a successful test payment.</span></div>
     <div id="paymentOrderStats" class="campaign-stats"></div>
+  </article>
+  <article id="integrationsPanel" class="panel section-gap">
+    <div class="panel-head"><h2>API integration</h2><div class="table-actions"><button id="apiRefresh" class="button secondary compact" type="button">Refresh</button><button id="apiDownloadSpec" class="button secondary compact" type="button">API docs</button></div></div>
+    <p id="apiBase" class="muted"></p>
+    <form id="apiKeyForm" class="api-key-form">
+      <label>Key name<input name="name" maxlength="80" placeholder="External billing" required></label>
+      <label>Expires<input name="expires_at" type="datetime-local" required></label>
+      <label class="api-ip-field">Allowed IPv4 / CIDRs<input name="allowed_ips" placeholder="172.16.20.5, 10.10.0.0/24"><small>Blank allows any source with the key.</small></label>
+      <fieldset class="api-permissions"><legend>Permissions</legend><div id="apiScopes" class="api-scopes"></div></fieldset>
+      <div class="table-actions"><button id="apiCreateKey" class="button primary compact" type="submit">Create key</button></div>
+    </form>
+    <div id="apiCreatedKey" class="api-created-key hidden"><label>Copy this key now. It is shown once.<input id="apiToken" readonly autocomplete="off" spellcheck="false" aria-label="New integration API key"></label><button id="apiCopyKey" type="button" class="button secondary compact">Copy</button><button id="apiHideKey" type="button" class="button secondary compact">Hide</button></div>
+    <p id="apiMessage" role="status" aria-live="polite"></p>
+    <div class="table-wrap"><table><thead><tr><th>Name / key</th><th>Permissions</th><th>Last used</th><th>Expires / status</th><th>Action</th></tr></thead><tbody id="apiKeysBody"><tr><td colspan="5">No API keys loaded.</td></tr></tbody></table></div>
   </article>
   <article id="remoteAccessPanel" class="panel section-gap">
 <div class="panel-head"><div><p class="eyebrow">PRIVATE REMOTE ADMINISTRATION</p><h2>ZeroTier remote access</h2></div><div class="table-actions"><button id="remoteRefresh" class="button secondary" type="button">Refresh</button><button id="remoteSetup" class="button primary" type="button">Automatic setup</button></div></div>
