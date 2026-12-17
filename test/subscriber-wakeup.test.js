@@ -3,6 +3,14 @@ const test=require('node:test'),assert=require('node:assert/strict'),{EventEmitt
 const {CHANNEL,createWakeup,watchDatabase,watchLinks}=require('../tools/subscriber-wakeup');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
+test('early PPP link events wait for CHAP/IPCP while active unknown, mismatched or expired sessions are rejected',()=>{
+ const {pppSessionState}=require('../tools/subscriber-worker'),account={kind:'pppoe',username:'test',ip_address:'100.64.10.10',enabled:true},row={username:'test',ip:account.ip_address,state:'active'};
+ assert.equal(pppSessionState({username:'',ip:'0.0.0.0',state:'starting'},undefined),'pending');
+ assert.equal(pppSessionState({...row,state:'starting'},account),'pending');
+ assert.equal(pppSessionState(row,account),'active');
+ for(const denied of [undefined,{...account,kind:'ipoe'},{...account,username:'other'},{...account,ip_address:'100.64.10.11'},{...account,enabled:false},{...account,expires_at:'2020-01-01'}])assert.equal(pppSessionState(row,denied),'terminate');
+});
+
 test('reconciliation coalesces events, retains changes during work and preserves its periodic fallback',async t=>{
  t.mock.timers.enable({apis:['setTimeout','Date'],now:1000});
  const wakeup=createWakeup({interval:70,minimum:25});

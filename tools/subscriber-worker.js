@@ -1,6 +1,12 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),net=require('node:net'),crypto=require('node:crypto'),payment=require('./subscriber-payment-access'),{execFileSync}=require('node:child_process'),s=require('./subscribers'),n=require('./network-changes');
 function parseSessions(text){return String(text).split(/\r?\n/).map(l=>l.split('|').map(v=>v.trim())).filter(r=>r.length>=8&&/^vppp\d+$/.test(r[0])&&net.isIPv4(r[2])).map(r=>({interface:r[0],username:r[1],ip:r[2],protocol:r[3],state:r[4],uptime_seconds:Number(r[5])||0,bytes_in:Number(r[6])||0,bytes_out:Number(r[7])||0,rate_limit:r[8]||null}));}
+function pppSessionState(row,account){
+ // A link event can precede CHAP/IPCP completion. Leave that handshake to the
+ // engine, without adding any firewall authorization for the pending session.
+ if(row.state!=='active')return 'pending';
+ return account?.kind==='pppoe'&&account.username===row.username&&account.ip_address===row.ip&&s.admitted(account)?'active':'terminate';
+}
 function cli(command,password,{timeout=3000}={}){return new Promise((resolve,reject)=>{let result='',done=false;const socket=net.createConnection({host:'127.0.0.1',port:2009});const finish=e=>{if(done)return;done=true;socket.destroy();e?reject(e):resolve(result);};socket.setTimeout(timeout,()=>finish(Error('Subscriber engine CLI timed out')));socket.on('error',finish);socket.on('connect',()=>socket.write(password+'\n'+command+'\nexit\n'));socket.on('data',b=>{result+=b;if(result.length>2e6)finish(Error('Subscriber engine response is too large'));});socket.on('close',()=>finish());});}
 function applyIpoeCooldown(cooldown,account,command,now=Date.now()){
  // Reactivation must clear a preceding suspension/disconnect hold immediately.
@@ -81,7 +87,7 @@ async function main(){const {PostgresDatabase}=require('../postgres-db'),db=new 
  for(const q of await db.all("SELECT q.*,COALESCE(a.enabled AND a.access_reason='external-api' AND a.updated_at=q.created_at,false) AS api_activation FROM subscriber_commands q LEFT JOIN subscriber_accounts a ON a.username=q.username WHERE q.state='queued' ORDER BY q.created_at LIMIT 100")){if(!/^[A-Za-z0-9_.@:\-]{1,64}$/.test(q.username))throw Error('Invalid subscriber command');const a=accounts.find(a=>a.username===q.username);if(a?.kind==='ipoe'){applyIpoeCooldown(cooldown,a,q);for(const direction of ['-s','-d'])try{cmd('/usr/sbin/conntrack',['-D','-f','ipv4',direction,a.ip_address]);}catch{}}else if(c.pppoe)await cli('terminate username '+q.username+' hard',password);await db.query("UPDATE subscriber_commands SET state='complete' WHERE id=$1",[q.id]);}
  const eligible=accounts.filter(a=>s.admitted(a)&&c[a.kind]&&(!cooldown.has(a.id)||cooldown.get(a.id)<=Date.now())),valid=[];
  const observed=c.pppoe?parseSessions(await cli('show sessions ifname,username,ip,type,state,uptime-raw,rx-bytes-raw,tx-bytes-raw,rate-limit',password)):[],interfaces=new Set(observed.map(r=>r.interface)),byUsername=new Map(eligible.map(a=>[a.username,a]));for(const name of shaped.keys())if(!interfaces.has(name))shaped.delete(name);const shaping=await shapeSessions(observed,byUsername);
- for(const r of observed){const a=byUsername.get(r.username);if(!a||a.kind!=='pppoe'||a.ip_address!==r.ip){await cli('terminate if '+r.interface+' hard',password);continue;}if(r.state==='active'&&shaping.authorized.has(r.interface)){const mode=payment.mode(a);valid.push({...r,account_id:a.id,label:a.label,access_mode:mode,state:mode==='restricted'?'restricted':'active',authorization_until:a.expires_at,payment_access:payment.grant(a)});}}
+ for(const r of observed){const a=byUsername.get(r.username),state=pppSessionState(r,a);if(state==='pending')continue;if(state==='terminate'){await cli('terminate if '+r.interface+' hard',password);continue;}if(shaping.authorized.has(r.interface)){const mode=payment.mode(a);valid.push({...r,account_id:a.id,label:a.label,access_mode:mode,state:mode==='restricted'?'restricted':'active',authorization_until:a.expires_at,payment_access:payment.grant(a)});}}
  // Link/account events can arrive in bursts. Preserve normal counter sampling
  // cadence while admitting a newly allocated address without waiting for it.
  const nextAccounting=counterEpoch+'|'+accounts.map(a=>a.id+':'+a.ip_address).join('|');if(nextAccounting!==accountingSignature||Date.now()-lastAccounting>=1800){await accounting(accounts);accountingSignature=nextAccounting;lastAccounting=Date.now();}const usage=new Map((await db.all('SELECT id,bytes_in,bytes_out FROM subscriber_accounts')).map(a=>[a.id,a]));for(const a of accounts)Object.assign(a,usage.get(a.id));cmd('/usr/sbin/nft',['-f','-'],authBatch(c,valid,eligible,{ready:paymentApplied,pins:paymentDns.snapshot()}));
@@ -93,4 +99,4 @@ async function main(){const {PostgresDatabase}=require('../postgres-db'),db=new 
  try{await poll();while(await wakeup.wait())await poll();}finally{stopLinks();await stopDatabase();await db.close();}
 }
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1;});
-module.exports={parseSessions,cli,firewall,authBatch,applyIpoeCooldown};
+module.exports={parseSessions,cli,firewall,authBatch,applyIpoeCooldown,pppSessionState};
