@@ -28,14 +28,14 @@
 <script src="/assets/modern-ui.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/overview-compact.css?v=1">
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=6">
-<script src="/assets/admin-workspace.js?v=10" defer></script>
-<link rel="stylesheet" href="/assets/network-ops.css?v=4"><script src="/assets/network-ops.js?v=6" defer></script><script src="/assets/network-customers.js?v=1" defer></script>
+<script src="/assets/admin-workspace.js?v=11" defer></script>
+<link rel="stylesheet" href="/assets/network-ops.css?v=4"><script src="/assets/network-ops.js?v=7" defer></script><script src="/assets/network-customers.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/network-control-center.css?v=3"><script src="/assets/network-control-center.js?v=3" defer></script>
 <script src="/assets/admin-loyalty.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/admin-operations.css?v=3">
 <link rel="stylesheet" href="/assets/subscribers.css?v=1"><script src="/assets/subscribers.js?v=4" defer></script>
 <link rel="stylesheet" href="/assets/admin-reference.css?v=1">
-<link rel="stylesheet" href="/assets/management-ui.css?v=3">
+<link rel="stylesheet" href="/assets/management-ui.css?v=4">
 <script src="/assets/admin-reference.js?v=2" defer></script>
 </head>
 <body class="admin-page">
@@ -91,8 +91,7 @@
 <h1 id="pageTitle">Fleet overview</h1>
 </div>
 </header>
-<p id="adminNotice" class="notice" role="status">
-</p>
+<p id="adminNotice" class="notice" role="status"></p>
 <section id="overviewTab" class="tab-panel active">
 <div id="kpiGrid" class="kpi-grid">
 </div>
@@ -184,10 +183,10 @@
 <p class="eyebrow">REAL TIME</p>
 <h2>Live users</h2><p class="operations-subtitle">Paid access, remaining time and customer controls.</p>
 </div>
-<div class="table-actions operations-filters"><label>Show<select id="sessionStatusFilter"><option value="active">Active paid only</option><option value="all">All sessions</option></select></label><label class="operations-search">Find a customer<input id="sessionSearch" class="search-input" placeholder="Name, MAC, IP or station" type="search"></label></div>
+<div class="table-actions operations-filters"><label><span class="workspace-sr-only">Session status</span><select id="sessionStatusFilter"><option value="active">Paid active</option><option value="all">All sessions</option></select></label><label class="operations-search"><span class="workspace-sr-only">Find a customer</span><input id="sessionSearch" class="search-input" placeholder="Name, MAC, IP or station" type="search"></label></div>
 </div>
 <div id="sessionStationFilter" class="table-actions hidden"><span id="sessionStationLabel"></span><button id="clearSessionStation" type="button" class="mini-button">All stations</button></div>
-<div id="sessionBatchControls" class="table-actions operations-selection"><label class="operations-select-all"><input id="selectAllSessions" type="checkbox" aria-label="Select matching customers">Select all</label><button id="deleteSelectedSessions" type="button" class="mini-button danger" disabled>Delete selected (0)</button><button id="clearSelectedSessions" type="button" class="mini-button">Clear selection</button><span id="sessionSelectionCount" class="muted"></span></div><p id="sessionBatchMessage" class="muted" role="status"></p>
+<div id="sessionBatchControls" class="table-actions operations-selection"><label class="operations-select-all"><input id="selectAllSessions" type="checkbox" aria-label="Select matching customers">Select all</label><button id="deleteSelectedSessions" type="button" class="mini-button danger" disabled>Delete selected (0)</button><button id="clearSelectedSessions" type="button" class="mini-button">Clear selection</button><span id="sessionSelectionCount" class="workspace-sr-only"></span></div><p id="sessionBatchMessage" class="muted" role="status"></p>
 <p class="operations-table-hint">Swipe the table sideways for more columns and actions.</p>
 <div class="table-wrap session-table-wrap" tabindex="0" role="region" aria-label="Live users table">
 <table class="session-table">
@@ -244,7 +243,7 @@
 <article class="panel section-gap">
 <div class="panel-head">
 <span id="stationCount" class="workspace-sr-only"></span><span id="stationClientsUpdated" class="workspace-sr-only" role="status"></span>
-<label class="operations-search">Find a station<input id="stationSearch" class="search-input" type="search" placeholder="Name, IP or location" aria-label="Search vendo stations"></label>
+<label class="operations-search"><span class="workspace-sr-only">Find a station</span><input id="stationSearch" class="search-input" type="search" placeholder="Name, IP or location" aria-label="Search vendo stations"></label>
 <button id="openCustomerVlans" type="button" class="mini-button station-icon-button" title="Manage customer VLANs" aria-label="Manage customer VLANs"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="3" width="8" height="5" rx="1"/><rect x="2" y="16" width="7" height="5" rx="1"/><rect x="15" y="16" width="7" height="5" rx="1"/><path d="M12 8v4M5.5 16v-4h13v4"/></svg><span>Customer VLANs</span></button>
 </div>
 <div id="stationHealthStrip" class="ncc-station-strip" aria-label="Station health filters"></div>
@@ -271,7 +270,7 @@
 
 </section>
 <section id="ratesTab" class="tab-panel">
-<article class="panel rate-management"><div class="panel-head"><h2>WiFi rates &amp; points</h2><small class="muted">Edit cash price, WiFi time and points earned in one row.</small></div>
+<article class="panel rate-management"><div class="panel-head"><h2>WiFi rates &amp; points</h2></div>
 <p id="stationRateScope" class="muted" role="status"></p>
 <div class="rate-toolbar">
 <label>Station<select id="rateMachineSelect">
@@ -291,13 +290,13 @@
 </div>
 </div>
 <div class="table-tools">
-<label>Show<select id="ratePageSize">
+<label>Rows<select id="ratePageSize">
 <option>10</option>
 <option>25</option>
 <option>50</option>
 <option value="100000" selected>All</option>
-</select> entries</label>
-<label>Search<input id="rateSearch" type="search" placeholder="Search rates">
+</select></label>
+<label><span class="workspace-sr-only">Search rates</span><input id="rateSearch" type="search" placeholder="Search rates">
 </label>
 </div>
 <div class="table-wrap">
