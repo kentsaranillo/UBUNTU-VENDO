@@ -4,6 +4,7 @@
  if(window.vendoWorkspaceUiLoaded)return;window.vendoWorkspaceUiLoaded=true;
  const modules=[...document.querySelectorAll('.tab-panel')];
  const paths={info:'M12 11v6M12 7h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',network:'M4 6h16v5H4zM12 11v5M3 20v-4h18v4M7 8h.01',route:'M4 5h6v6H4zM14 13h6v6h-6zM10 8h7v5M7 11v6h7',speed:'M4 18a9 9 0 1 1 16 0M12 15l5-7M5 18h14',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',pause:'M8 5v14M16 5v14',play:'m7 4 14 8-14 8z',back:'m15 5-7 7 7 7',next:'m9 5 7 7-7 7',filter:'M4 5h16l-6 7v6l-4 2v-8Z',export:'M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5',print:'M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7z',add:'M12 4v16M4 12h16',save:'M4 3h13l4 4v14H3V3h1M7 3v6h10V3M7 21v-7h10v7',reset:'M20 7v5h-5M20 12a8 8 0 1 0-2 5M20 7l-3-3',delete:'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5',edit:'m15 4 5 5M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15l-1 5Z',shield:'M12 2 3 6v6c0 6 9 10 9 10s9-4 9-10V6ZM8 12l3 3 5-6',settings:'M4 7h16M4 17h16M8 4v6M16 14v6',wallet:'M3 5h18v15H3ZM3 9h18M16 13h5v4h-5Z',power:'M12 2v10M6 5a9 9 0 1 0 12 0',activity:'M3 12h4l3-8 4 16 3-8h4'};
+ Object.assign(paths,{disconnect:'M12 2v10M6 5a9 9 0 1 0 12 0',block:'M5.6 5.6l12.8 12.8M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0'});
  const svg=name=>{const el=document.createElementNS('http://www.w3.org/2000/svg','svg');el.setAttribute('viewBox','0 0 24 24');el.setAttribute('class','workspace-action-icon');el.setAttribute('aria-hidden','true');const path=document.createElementNS(el.namespaceURI,'path');path.setAttribute('d',paths[name]||paths.settings);el.append(path);return el;};
  const eligible=el=>el&&!el.closest('#portalEditorPreview')&&el.closest('.workspace-module');
  modules.forEach(el=>el.classList.add('workspace-module'));
@@ -42,11 +43,32 @@
 
  // Repeated row actions use the same icons while retaining their original event targets.
  const rowActions=[['data-interface-config','settings','Edit WAN source'],['data-interface-description','edit','Edit interface description'],['data-zone-edit','edit','Edit VLAN'],['data-zone-delete','delete','Delete VLAN'],['data-admin-user-save','save','Save user'],['data-admin-user-delete','delete','Delete user'],['data-firmware-download','export','Download firmware'],['data-firmware-deploy','export','Deploy release'],['data-firmware-machine','export','Update station firmware'],['data-campaign-edit','edit','Edit campaign'],['data-campaign-delete','delete','Delete campaign'],['data-campaign-toggle','pause','Change campaign state'],['data-remote-leave','delete','Leave external ZeroTier network']];
+ rowActions.push(['data-subscriber-edit','edit','Edit subscriber'],['data-subscriber-delete','delete','Delete subscriber'],['data-subscriber-disconnect','disconnect','Disconnect subscriber'],['data-bypass-edit','edit','Edit bypass'],['data-bypass-delete','delete','Remove bypass'],['data-reward-edit','edit','Edit reward'],['data-reward-remove','delete','Remove reward']);
  function decorateRows(root){
   for(const [attribute,icon,label]of rowActions)root.querySelectorAll('['+attribute+']').forEach(button=>{
    if(!button.matches('button,a'))return;
    const subject=button.closest('tr,.health-item')?.querySelector('strong')?.textContent?.trim();
    addIcon(button,icon,true,button.getAttribute('aria-label')||(subject?label+' · '+subject:label));
+  });
+  root.querySelectorAll('[data-subscriber-toggle],[data-bypass-toggle],[data-lease-bypass]').forEach(button=>{
+   if(button.classList.contains('workspace-icon-only'))return;
+   const text=button.textContent.trim(),subject=button.closest('tr')?.querySelector('strong')?.textContent?.trim();
+   addIcon(button,/^enable/i.test(text)?'play':/^disable/i.test(text)?'pause':'shield',true,button.getAttribute('aria-label')||(subject?text+' · '+subject:text));
+  });
+  // A few modules bind row handlers directly instead of exposing a data attribute.
+  root.querySelectorAll('td button:not(.workspace-icon-only):not(.station-icon-button):not(.session-icon-button)').forEach(button=>{
+   const text=button.textContent.trim(),icon=({Revoke:'block',Edit:'edit',Save:'save',Delete:'delete',Remove:'delete',Disconnect:'disconnect',Print:'print',Download:'export'})[text];
+   if(icon){const subject=button.closest('tr')?.querySelector('strong')?.textContent?.trim();addIcon(button,icon,true,button.getAttribute('aria-label')||(subject?text+' · '+subject:text));}
+  });
+  root.querySelectorAll('.table-wrap').forEach(wrap=>{
+   if(!wrap.hasAttribute('tabindex'))wrap.tabIndex=0;
+   if(!wrap.hasAttribute('role'))wrap.setAttribute('role','region');
+   if(!wrap.hasAttribute('aria-label')&&!wrap.hasAttribute('aria-labelledby'))wrap.setAttribute('aria-label',(wrap.closest('.panel')?.querySelector('h2,h3')?.textContent?.trim()||titles[root.id.replace('Tab','')]||'Records')+' table');
+  });
+  root.querySelectorAll('thead th:not([scope])').forEach(cell=>cell.scope='col');
+  root.querySelectorAll('table input[type="checkbox"]').forEach(input=>{
+   if(input.closest('label'))return;
+   const label=document.createElement('label');label.className='table-select-control';input.before(label);label.append(input);
   });
   root.querySelectorAll('.wan-remove,.pbr-remove').forEach(button=>addIcon(button,'delete',true,button.getAttribute('aria-label')||'Remove this configuration row'));
   root.querySelectorAll('[data-network-section]').forEach(button=>{const icon=button.querySelector('.network-task-icon');if(icon&&!icon.querySelector('svg'))icon.replaceChildren(svg(sectionIcons[button.dataset.networkSection]||'network'));button.dataset.workspaceHint=button.querySelector('small')?.textContent||button.textContent.trim();});

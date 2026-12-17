@@ -29,6 +29,7 @@ async function action(path,body) {
   return result;
 }
 function stat(label,value){return '<div class="stat"><span>'+escapeHtml(label)+'</span><strong>'+escapeHtml(value)+'</strong></div>';}
+function soldAction(voucher){const label='Mark sold · '+(voucher.code_value||voucher.code_hint);return '<button type="button" class="table-row-icon" data-sold="'+Number(voucher.id)+'" aria-label="'+escapeHtml(label)+'" title="'+escapeHtml(label)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v15H3ZM3 9h18M16 13h5v4h-5Z"/></svg></button>';}
 function render() {
   const q=$('search').value.toLowerCase();
   $('seller').hidden=context.user.role!=='seller';
@@ -41,7 +42,7 @@ function render() {
     rates.innerHTML=context.rates.map(r=>'<option value="'+r.id+'">'+escapeHtml(r.name)+' · '+money(r.price_centavos)+' · '+time(r.duration_seconds)+'</option>').join('');
     if(context.rates.some(r=>String(r.id)===selected))rates.value=selected;
     $('issue').querySelector('button').disabled=!context.rates.length;
-    $('vouchers').innerHTML=context.vouchers.filter(v=>(v.code_value+' '+v.batch_code).toLowerCase().includes(q)).map(v=>'<tr><td><input type="checkbox" data-voucher="'+v.id+'" aria-label="Select '+escapeHtml(v.code_value||v.code_hint)+'" '+(!v.code_value?'disabled':'')+'></td><td><b>'+escapeHtml(v.code_value||v.code_hint)+'</b><small>'+escapeHtml(v.batch_code)+'</small></td><td>'+time(v.duration_seconds)+'</td><td>'+money(v.price_centavos)+'</td><td>'+escapeHtml(v.status)+'</td><td>'+(v.sold_at?'Sold':v.status==='disabled'?'Unavailable':'<button data-sold="'+v.id+'">Mark sold</button>')+'</td></tr>').join('')||'<tr><td colspan="6">No vouchers found.</td></tr>';
+    $('vouchers').innerHTML=context.vouchers.filter(v=>(v.code_value+' '+v.batch_code).toLowerCase().includes(q)).map(v=>'<tr><td><input type="checkbox" data-voucher="'+v.id+'" aria-label="Select '+escapeHtml(v.code_value||v.code_hint)+'" '+(!v.code_value?'disabled':'')+'></td><td><b>'+escapeHtml(v.code_value||v.code_hint)+'</b><small>'+escapeHtml(v.batch_code)+'</small></td><td>'+time(v.duration_seconds)+'</td><td>'+money(v.price_centavos)+'</td><td>'+escapeHtml(v.status)+'</td><td>'+(v.sold_at?'Sold':v.status==='disabled'?'Unavailable':soldAction(v))+'</td></tr>').join('')||'<tr><td colspan="6">No vouchers found.</td></tr>';
     $('selectAll').checked=false; $('print').disabled=true;
   }else{
     const receipts=context.collections;

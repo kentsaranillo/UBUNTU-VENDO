@@ -19,8 +19,8 @@ fs.mkdirSync(output,{recursive:true});
    await page.locator('[data-collect]').click();assert.equal(await page.locator('#collect').isVisible(),true);await page.locator('#collect [name=amount]').fill('50');await page.locator('#cancelCollection').click();assert.equal(await page.locator('#collect').isVisible(),false);
   }
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  const styles=await page.locator('#workspace button,#workspace input:not([type=checkbox]):not([type=hidden]),#workspace select').evaluateAll(es=>es.filter(e=>e.getBoundingClientRect().height>0).map(e=>({height:e.getBoundingClientRect().height,font:getComputedStyle(e).fontFamily})));
-  assert.equal(styles.every(e=>e.height>=(width<768?44:36)&&e.font.startsWith('Geist')),true);assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
+  const styles=await page.locator('#workspace button,#workspace input:not([type=checkbox]):not([type=hidden]),#workspace select').evaluateAll(es=>es.filter(e=>e.getBoundingClientRect().height>0).map(e=>({height:e.getBoundingClientRect().height,font:getComputedStyle(e).fontFamily,rowAction:!!e.closest('table')})));
+  assert.equal(styles.every(e=>e.height>=(width<768?44:e.rowAction?28:36)&&e.font.startsWith('Geist')),true);assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
   if([375,1440].includes(width))await page.screenshot({path:path.join(output,`staff-${role}-${width}.png`),fullPage:true});checks.push({width,role,noOverflow:true,consistentControls:true,searchOrCollectionForm:true,noWrites:true});await page.close();
  }
  for(const width of [375,1440]){

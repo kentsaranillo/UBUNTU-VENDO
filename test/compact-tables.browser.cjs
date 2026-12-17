@@ -1,0 +1,50 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright-core'),setup=require('./fixtures/admin-management.cjs');
+const output=path.resolve(__dirname,'../output/playwright');fs.mkdirSync(output,{recursive:true});
+(async()=>{const browser=await chromium.launch({headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})}),checks=[];try{
+ for(const config of [{width:320},{width:375},{width:414},{width:768},{width:1024},{width:1440},{width:1024,touch:true}]){
+  const p=await browser.newPage({viewport:{width:config.width,height:980},hasTouch:!!config.touch}),errors=[],writes=[];p.on('pageerror',e=>errors.push(e.message));await setup(p);await p.setViewportSize({width:config.width,height:980});
+  if(process.env.DENSITY_BASE)await p.route('http://vendo.test/assets/management-ui.css*',r=>r.fulfill({path:path.resolve(process.env.DENSITY_BASE)}));
+  if(process.env.DENSITY_BASE)await p.reload();
+  await p.evaluate(()=>{
+   admin.token='fixture-only';admin.currentUser={id:1,username:'QA',role:'owner',modules:Object.keys(titles),can_manage_users:true,write_scopes:['*']};showApp();applyRoleAccess();
+   admin.data={machines:Array.from({length:40},(_,i)=>({id:i+1,name:'Station '+String(i+1).padStart(2,'0'),zone_name:'Customer VLAN',online:true,enabled:1,active_users:8,board:'ESP8266',coin_pin:2,enable_pin:15})),total_machines:40,online_machines:40};
+   admin.sessions=Array.from({length:40},(_,i)=>({id:i+1,hostname:'Phone '+(i+1),ip:'10.0.0.'+(i+10),mac:'02:00:00:00:00:'+String(i+10).padStart(2,'0'),status:'active',remaining_seconds:3600,rate_limit:'10M/5M',bytes_in:1000000,bytes_out:500000,machine_name:'Main station'}));
+   admin.rates=Array.from({length:40},(_,i)=>({id:i+1,name:'Plan '+(i+1),enabled:1,is_default:1,price_centavos:500,duration_seconds:3600,expiry_seconds:86400,points:5,rate_limit:'10M/5M'}));
+   admin.vouchers=Array.from({length:40},(_,i)=>({id:i+1,code_value:'TEST'+String(i+1).padStart(4,'0'),batch_code:'QA-BATCH',status:'unused',duration_seconds:3600,price_centavos:500}));
+   renderStations();renderSessions();renderRates();renderVouchers();
+  });
+  for(const [tab,selector]of [['stations','.station-table'],['sessions','.session-table'],['rates','.rate-table'],['vouchers','#vouchersBody']]){
+   await p.evaluate(tab=>switchTab(tab),tab);if(tab==='vouchers')await p.locator('#vouchersTab [data-section-key=manage]').click();
+   const table=selector==='#vouchersBody'?'#vouchersBody':selector;await p.waitForTimeout(60);
+   const m=await p.evaluate(sel=>{
+    const table=document.querySelector(sel).closest('table'),wrap=table.closest('.table-wrap'),frame=wrap.getBoundingClientRect(),rows=[...table.tBodies[0].rows].map(r=>r.getBoundingClientRect());
+    return {rowHeight:Math.round(rows[0].height*100)/100,visibleRows:rows.filter(r=>r.top>=Math.max(frame.top,0)&&r.bottom<=Math.min(frame.bottom,innerHeight)).length,containerHeight:Math.round(frame.height),documentOverflow:document.documentElement.scrollWidth>innerWidth};
+   },table);
+   checks.push({...config,tab,...m});assert.equal(m.documentOverflow,false);
+   if(!process.env.DENSITY_BASE){
+    assert.equal(m.rowHeight<=(config.width<768||config.touch?64:48),true,JSON.stringify(checks.at(-1)));
+    if(config.width===1440)assert.equal(m.visibleRows>=12,true,JSON.stringify(checks.at(-1)));
+    const actions=await p.locator('#'+tab+'Tab td .table-actions button,#'+tab+'Tab [data-voucher-delete]').evaluateAll(es=>es.filter(e=>e.getBoundingClientRect().height>0).map(e=>({label:e.getAttribute('aria-label'),icon:!!e.querySelector('svg'),height:e.getBoundingClientRect().height,width:e.getBoundingClientRect().width})));
+    assert.equal(actions.every(a=>a.label&&a.icon&&a.height>=(config.width<768||config.touch?44:28)),true,JSON.stringify(actions));
+    assert.equal(await p.locator('#'+tab+'Tab .table-wrap').first().getAttribute('tabindex'),'0');
+    if([375,1440].includes(config.width))await p.screenshot({path:path.join(output,`compact-${tab}-${config.width}.png`),fullPage:true});
+   }
+  }
+  if(!process.env.DENSITY_BASE){
+   let accounts=[{id:1,kind:'pppoe',username:'test-login',label:'Test subscriber',enabled:true,download_kbps:10000,upload_kbps:5000,ip_address:'10.50.0.10',password_set:true}];
+   await p.route('http://vendo.test/api/admin/network/subscribers',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({config:{enabled:true,pppoe:true,ipoe:true,vlan_id:4090,parent_interface:'trunk0'},accounts,runtime:{state:'applied',sessions:[]},engine_installed:true})}));
+   await p.route('http://vendo.test/api/admin/network/subscriber-accounts/*',async r=>{writes.push({path:new URL(r.request().url()).pathname,method:r.request().method()});if(r.request().method()==='DELETE')accounts=[];return r.fulfill({contentType:'application/json',body:'{"ok":true,"archived":true,"message":"Deleted. Historical records preserved."}'});});
+   await p.evaluate(()=>openNetworkView('customers','servers'));await p.locator('#subscriberRefresh').click();await p.waitForSelector('[data-subscriber-edit="1"] svg');
+   await p.locator('[data-subscriber-edit="1"]').focus();assert.match(await p.locator('#workspaceActionHint').textContent(),/Edit subscriber/);await p.keyboard.press('Enter');assert.equal(await p.locator('#subscriberAccountForm [name=label]').inputValue(),'Test subscriber');
+   p.once('dialog',d=>d.accept());await p.locator('[data-subscriber-delete="1"] svg').dispatchEvent('click');await p.waitForSelector('[data-subscriber-delete="1"]',{state:'detached'});assert.deepEqual(writes,[{path:'/api/admin/network/subscriber-accounts/1',method:'DELETE'}]);
+   let keys=[{id:9,name:'Test integration',token_prefix:'fixture',scopes:['reports:read'],expires_at:'2099-01-01',revoked_at:null}];
+   await p.route('http://vendo.test/api/admin/integrations/keys',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({keys,scopes:[]})}));
+   await p.route('http://vendo.test/api/admin/integrations/keys/9',r=>{writes.push({path:new URL(r.request().url()).pathname,method:r.request().method()});keys=[];return r.fulfill({contentType:'application/json',body:'{"ok":true}'});});
+   await p.evaluate(()=>switchTab('system'));await p.locator('#systemTab [data-section-key=integrations]').click();await p.waitForSelector('#apiKeysBody button svg');assert.match(await p.locator('#apiKeysBody button').getAttribute('aria-label'),/Revoke Test integration/);await p.locator('#apiKeysBody button svg').dispatchEvent('click');await p.waitForFunction(()=>document.getElementById('apiKeysBody').textContent.includes('No API keys'));assert.deepEqual(writes.at(-1),{path:'/api/admin/integrations/keys/9',method:'DELETE'});
+   await p.evaluate(()=>{admin.currentUser={...admin.currentUser,role:'viewer',can_manage_users:false,read_only:true,write_scopes:[]};applyRoleAccess();switchTab('rates');});assert.equal(await p.locator('[data-rate-edit]').first().isVisible(),false);
+  }
+  assert.deepEqual(errors,[]);await p.close();
+ }
+ fs.writeFileSync(path.join(output,process.env.DENSITY_BASE?'compact-baseline.json':'compact-tables.json'),JSON.stringify({pass:true,checks},null,2));console.log(JSON.stringify({pass:true,tables:checks.length,checks}));
+ }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});

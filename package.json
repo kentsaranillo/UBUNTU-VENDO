@@ -1,6 +1,6 @@
 {
   "name": "debian-vendoos",
-  "version": "0.47.5",
+  "version": "0.47.6",
   "private": true,
   "description": "Debian-native WiFi vendo gateway without MikroTik",
   "type": "commonjs",

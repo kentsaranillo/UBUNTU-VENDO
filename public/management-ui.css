@@ -4,6 +4,7 @@
  --ink:#1c2940;--muted:#586b86;--line:#e0e7f1;--brand:#00856c;--brand-dark:#006b57;
  --brand-soft:#e6f7f1;--danger:#be2943;--danger-soft:#fff0f2;--focus:#009c7e;
  --control-height:2.75rem;--control-font:1rem;--text-size:.875rem;--small-size:.75rem;--panel-gap:.75rem;
+ --table-font:.875rem;--table-small:.75rem;--table-cell-y:.25rem;--table-cell-x:.5rem;--table-control-height:2.75rem;
  color-scheme:light;font-family:var(--ui-font);color:var(--ink);background:var(--bg);
 }
 body.admin-page #adminApp .tab-panel{font-size:var(--text-size);line-height:1.5}
@@ -39,16 +40,16 @@ body.admin-page #adminApp .button.warning:hover:not(:disabled){background:#ffefc
 body.admin-page #adminApp :is(.workspace-icon-only,.icon-button,.session-icon-button,.station-icon-button,.workspace-help-icon):not(#portalEditorPreview *){width:var(--control-height);min-width:var(--control-height);height:var(--control-height);padding:0;flex:none}
 body.admin-page #adminApp :is(button,input,select,textarea,a,summary):focus-visible:not(#portalEditorPreview *){outline:2px solid var(--brand-dark);outline-offset:2px}
 body.admin-page #adminApp .table-wrap{border:1px solid var(--line);border-radius:.5rem;scrollbar-color:#b9c9d9 #f5f7fb}
-body.admin-page #adminApp table:not(#portalEditorPreview *){font-size:var(--text-size);font-variant-numeric:tabular-nums}
+body.admin-page #adminApp table:not(#portalEditorPreview *){font-size:var(--table-font);font-variant-numeric:tabular-nums}
 /* Operational tables used important cell rules before the shared theme existed. */
-body.admin-page #adminApp .tab-panel :is(th,td):not(#portalEditorPreview *){padding:.5rem .625rem!important;border-bottom-color:#e6ecf4!important;font-size:var(--text-size);line-height:1.4;color:var(--ink)}
-body.admin-page #adminApp #adminMain th{font-size:var(--small-size);font-weight:550;letter-spacing:0}
+body.admin-page #adminApp .tab-panel :is(th,td):not(#portalEditorPreview *){padding:var(--table-cell-y) var(--table-cell-x)!important;border-bottom-color:#e6ecf4!important;font-size:var(--table-font);line-height:1.3;color:var(--ink)}
+body.admin-page #adminApp #adminMain th{font-size:var(--table-small);font-weight:550;letter-spacing:0;white-space:nowrap}
 body.admin-page #adminApp .tab-panel tr:hover td:not(#portalEditorPreview *){background:#f3f9f7!important}
 body.admin-page #adminApp .tab-panel tr.is-selected td{background:#e8f7f0!important}
 body.admin-page #adminApp td :is(strong,b){color:var(--ink);font-size:inherit;font-weight:600}
 body.admin-page #adminApp td small:not(.badge){display:block;margin-top:.125rem}
 body.admin-page #adminApp td:is(.station-network,.station-uptime)>small{display:none}
-body.admin-page #adminApp .operations-view td small{font-size:var(--small-size)!important}
+body.admin-page #adminApp .operations-view td small{font-size:var(--table-small)!important}
 body.admin-page #adminApp .check-row{display:flex;align-items:center;justify-content:flex-start;gap:.5rem}
 body.admin-page #adminApp :is(td small,.muted,.operations-table-hint,#stationCount,#stationClientsUpdated,#sessionBatchMessage,.operations-select-all,#subscriberPanel small):not(#portalEditorPreview *){color:var(--muted);font-size:var(--small-size)}
 body.admin-page #adminApp :is(.session-identity,.station-identity)>strong,body.admin-page #adminApp td.session-remaining{color:var(--ink);font-size:var(--text-size)}
@@ -123,11 +124,12 @@ body.admin-page :is(#workspaceHelpDialog,#networkApplyDialog,#stationViewDialog)
 .staff-page input[type=checkbox]{width:1.125rem;min-height:0;height:1.125rem;accent-color:var(--brand)}
 .staff-page :is(button,input,select,textarea):focus-visible{outline:2px solid var(--brand-dark);outline-offset:2px}
 .staff-page .table{border:1px solid var(--line);border-radius:.5rem;background:#fff;overflow:auto}
-.staff-page table{font-size:var(--text-size);font-variant-numeric:tabular-nums}.staff-page :is(th,td){padding:.5rem .625rem;border-color:#e6ecf4;color:var(--ink)}
-.staff-page th{font-size:var(--small-size);font-weight:550;text-transform:none;background:#f7f9fc;color:var(--muted)}
+.staff-page table{font-size:var(--table-font);font-variant-numeric:tabular-nums}.staff-page :is(th,td){padding:var(--table-cell-y) var(--table-cell-x);border-color:#e6ecf4;color:var(--ink);line-height:1.3}
+.staff-page th{font-size:var(--table-small);font-weight:550;text-transform:none;background:#f7f9fc;color:var(--muted)}
 .staff-page tbody tr:hover{background:#f3f9f7}.staff-page #notice:empty{display:none}.staff-page #notice{min-height:0;color:#067451}.staff-page #notice.error{color:var(--danger)}
 @media(min-width:768px){
  :is(.admin-page,.staff-page){--control-height:2.25rem;--control-font:.8125rem;--text-size:.8125rem;--panel-gap:1rem}
+ :is(.admin-page,.staff-page){--table-font:.8125rem;--table-small:.6875rem;--table-control-height:1.75rem}
  body.admin-page #adminApp #pageTitle{font-size:1.625rem}
  body.admin-page #adminApp :is(#sellersTab,#collectionsTab,#vouchersTab) .split-layout{grid-template-columns:minmax(16rem,21rem) minmax(0,1fr)}
  body.admin-page #adminApp .portal-editor-layout{grid-template-columns:minmax(0,1fr) minmax(20rem,.85fr)}
@@ -151,4 +153,31 @@ body.admin-page :is(#workspaceHelpDialog,#networkApplyDialog,#stationViewDialog)
  body.admin-page #adminApp :is(.portal-assets-grid,.portal-theme-options){grid-template-columns:minmax(0,1fr)}
  .staff-page .toolbar{gap:.5rem}.staff-page .toolbar input{flex:1;max-width:none;width:100%}.staff-page .fields{grid-template-columns:minmax(0,1fr)}
 }
-@media(pointer:coarse){:is(.admin-page,.staff-page){--control-height:2.75rem;--control-font:1rem}}
+/* Row density is independent of form controls. Phone actions retain full touch targets. */
+body.admin-page #adminApp table :is(.button,.mini-button,.session-icon-button,.station-icon-button,[data-station-clients]):not(#portalEditorPreview *){min-height:var(--table-control-height);height:var(--table-control-height);padding:.25rem .375rem;font-size:var(--table-small);line-height:1.2}
+body.admin-page #adminApp table :is(.workspace-icon-only,.session-icon-button,.station-icon-button):not(#portalEditorPreview *){width:var(--table-control-height);min-width:var(--table-control-height);padding:0}
+body.admin-page #adminApp table :is(input,select):not([type=checkbox]):not([type=radio]):not([type=hidden]):not(#portalEditorPreview *){min-height:var(--table-control-height);padding:.25rem .375rem}
+body.admin-page #adminApp #adminMain table td small:not(.badge){font-size:var(--table-small);line-height:1.25;margin-top:.0625rem}
+body.admin-page #adminApp #adminMain td:is(.session-identity,.station-identity) small{white-space:nowrap}
+body.admin-page #adminApp #adminMain table td :is(strong,b){font-size:inherit;line-height:1.3}
+body.admin-page #adminApp .tab-panel table :is(.badge,.station-ping,.ota-status){padding:.125rem .375rem;font-size:var(--table-small);line-height:1.2}
+body.admin-page #adminApp table input[type=checkbox]{width:1rem;height:1rem;margin:.25rem;vertical-align:middle}
+body.admin-page #adminApp table .table-select-control{display:inline-grid;place-items:center;width:var(--table-control-height);height:var(--table-control-height);margin:0;vertical-align:middle;cursor:pointer}
+body.admin-page #adminApp table .check-row{min-height:var(--table-control-height);margin:0;gap:.375rem;font-size:var(--table-font)}
+body.admin-page #adminApp table .table-actions{flex-wrap:nowrap;gap:.25rem}
+body.admin-page #adminApp .table-wrap{overscroll-behavior-inline:contain}
+body.admin-page #adminApp #ratesTab .rate-table{display:table;width:100%;min-width:43rem;table-layout:auto}
+body.admin-page #adminApp #ratesTab .rate-table thead{display:table-header-group}
+body.admin-page #adminApp #ratesTab .rate-table tbody{display:table-row-group}
+body.admin-page #adminApp #ratesTab .rate-table tr{display:table-row;padding:0;margin:0;border:0;border-radius:0;background:transparent}
+body.admin-page #adminApp #ratesTab .rate-table :is(td,th){display:table-cell;width:auto;text-align:left;white-space:nowrap;vertical-align:middle}
+body.admin-page #adminApp #ratesTab .rate-table td::before{display:none}
+body.admin-page #adminApp #ratesTab .rate-table .rate-select-cell{min-height:0}
+body.admin-page #adminApp #ratesTab .rate-table td small.badge{display:inline-flex;vertical-align:middle;margin:0 0 0 .25rem;line-height:1.2}
+.staff-page table :is(button,input,select):not([type=checkbox]){min-height:var(--table-control-height);padding:.25rem .375rem}
+.staff-page table .table-row-icon{display:inline-flex;align-items:center;justify-content:center;width:var(--table-control-height);height:var(--table-control-height);min-width:var(--table-control-height);padding:0}
+.staff-page .table-row-icon svg{width:1rem;height:1rem;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.staff-page td small{font-size:var(--table-small);line-height:1.25;margin-top:.0625rem}
+@media(min-width:768px){body.admin-page #adminApp .table-wrap{max-height:72dvh}body.admin-page #adminApp #subscriberPanel .table-wrap{max-height:60dvh}}
+@media(pointer:coarse){:is(.admin-page,.staff-page){--control-height:2.75rem;--control-font:1rem;--table-control-height:2.75rem}}
+@media(max-width:767px),(pointer:coarse){body.admin-page #adminApp table .table-actions{gap:.5rem}}
