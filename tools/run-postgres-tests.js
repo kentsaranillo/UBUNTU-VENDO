@@ -40,6 +40,7 @@ const files=[
   "sticky-wan.test.js",
   "streaming-routing.test.js",
   "subscriber-accounting.test.js",
+  "subscriber-delete.test.js",
   "subscriber-payment-access.test.js",
   "subscriber-pool.test.js",
   "subscribers.test.js",

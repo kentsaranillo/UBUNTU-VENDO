@@ -254,7 +254,7 @@ async function create({db, json, readBody, event, dataDir, version = require('..
       }
       if (method === 'GET' && relative === '/subscribers') {
         scope(key,'subscribers:read'); const {limit,after} = pagination(url);
-        const rows = await db.all('SELECT * FROM subscriber_accounts WHERE id>$1 ORDER BY id LIMIT $2',[after,limit+1]);
+        const rows = await db.all("SELECT * FROM subscriber_accounts WHERE id>$1 AND access_reason<>'deleted' ORDER BY id LIMIT $2",[after,limit+1]);
         const runtime = await db.get('SELECT sampled_at,payload FROM subscriber_runtime WHERE id=1');
         let actual = {state:'waiting',sessions:[]}; try { actual = JSON.parse(runtime?.payload || '{}'); } catch {}
         const stale = !runtime || Date.now()-Date.parse(runtime.sampled_at)>15000;
@@ -267,7 +267,7 @@ async function create({db, json, readBody, event, dataDir, version = require('..
         if (body.external_reference !== undefined && (typeof body.external_reference !== 'string' || body.external_reference.length>96)) fail(400,'External reference must be at most 96 characters');
         if (Object.hasOwn(body,'expires_at') && body.expires_at !== null && (typeof body.expires_at !== 'string' || !body.expires_at.trim() || !Number.isFinite(Date.parse(body.expires_at)))) fail(400,'Use an ISO expiry timestamp or explicit null');
         return send(await mutation(req,key,path,body,async () => {
-          const prior = id ? await db.get('SELECT * FROM subscriber_accounts WHERE id=$1 FOR UPDATE',[id]) : null;
+          const prior = id ? await db.get("SELECT * FROM subscriber_accounts WHERE id=$1 AND access_reason<>'deleted' FOR UPDATE",[id]) : null;
           if (id && !prior) fail(404,'Subscriber not found');
           const {external_reference,...input} = body;
           if (action) {

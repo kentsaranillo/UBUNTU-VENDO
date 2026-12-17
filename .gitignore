@@ -18,3 +18,7 @@ __pycache__/
 
 # Separate upstream design preview; never part of the live ERP application.
 /my-app/
+
+# Local browser review artifacts.
+/output/playwright/
+/.playwright-cli/
