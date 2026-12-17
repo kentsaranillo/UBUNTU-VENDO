@@ -154,7 +154,7 @@ body.admin-page :is(#workspaceHelpDialog,#networkApplyDialog,#stationViewDialog)
  .staff-page .toolbar{gap:.5rem}.staff-page .toolbar input{flex:1;max-width:none;width:100%}.staff-page .fields{grid-template-columns:minmax(0,1fr)}
 }
 /* Row density is independent of form controls. Phone actions retain full touch targets. */
-body.admin-page #adminApp table :is(.button,.mini-button,.session-icon-button,.station-icon-button,[data-station-clients]):not(#portalEditorPreview *){min-height:var(--table-control-height);height:var(--table-control-height);padding:.25rem .375rem;font-size:var(--table-small);line-height:1.2}
+body.admin-page #adminApp table :is(button,.button,.mini-button):not(#portalEditorPreview *){min-height:var(--table-control-height);height:var(--table-control-height);padding:.25rem .375rem;font-size:var(--table-small);line-height:1.2}
 body.admin-page #adminApp table :is(.workspace-icon-only,.session-icon-button,.station-icon-button):not(#portalEditorPreview *){width:var(--table-control-height);min-width:var(--table-control-height);padding:0}
 body.admin-page #adminApp table :is(input,select):not([type=checkbox]):not([type=radio]):not([type=hidden]):not(#portalEditorPreview *){min-height:var(--table-control-height);padding:.25rem .375rem}
 body.admin-page #adminApp #adminMain table td small:not(.badge){font-size:var(--table-small);line-height:1.25;margin-top:.0625rem}
