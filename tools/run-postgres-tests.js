@@ -17,6 +17,7 @@ const files=[
   "e2e.test.js",
   "installer.test.js",
   "integration-api.test.js",
+  "ipoe-activation.test.js",
   "interface-telemetry.test.js",
   "loyalty-api.test.js",
   "module-navigation.test.js",
