@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="/assets/admin-operations.css?v=3">
 <link rel="stylesheet" href="/assets/subscribers.css?v=1"><script src="/assets/subscribers.js?v=4" defer></script>
 <link rel="stylesheet" href="/assets/admin-reference.css?v=1">
+<link rel="stylesheet" href="/assets/management-ui.css?v=1">
 <script src="/assets/admin-reference.js?v=2" defer></script>
 </head>
 <body class="admin-page">
@@ -48,7 +49,7 @@
 </label>
 <label>Password<span class="password-control"><input id="adminPassword" type="password" autocomplete="current-password" minlength="12" required><button id="toggleAdminPassword" type="button" aria-label="Show password" aria-pressed="false">Show</button></span>
 </label>
-<button class="button primary">SIGN IN</button>
+<button class="button primary">Sign in</button>
 <p id="loginError" class="error" role="alert">
 </p>
 </form>
@@ -233,7 +234,7 @@
 <p id="extendSessionError" class="error" role="alert"></p>
 <div class="table-actions">
 <button type="button" class="button secondary" data-extend-close>Cancel</button>
-<button class="button primary">ADD TIME</button>
+<button class="button primary">Add time</button>
 </div>
 </form>
 </div>
@@ -365,7 +366,7 @@
 </div>
 <div class="table-actions">
 <button type="button" class="button secondary" data-rate-close>Cancel</button>
-<button class="button primary">SAVE RATE</button>
+<button class="button primary">Save rate</button>
 </div>
 </form>
 </div>
@@ -408,7 +409,7 @@
 <option value="">Unassigned</option>
 </select>
 </label>
-<button class="button primary">GENERATE</button>
+<button class="button primary">Generate vouchers</button>
 </form>
 <article class="panel">
 <div class="panel-head">
@@ -479,7 +480,7 @@
 </label>
 <label>Location<input name="location" maxlength="120">
 </label>
-<button class="button primary">SAVE SELLER</button>
+<button class="button primary">Save seller</button>
 </form>
 <article class="panel">
 <div class="panel-head">
@@ -543,7 +544,7 @@
 </label>
 <label>Notes<input name="notes" maxlength="500">
 </label>
-<button class="button primary">RECORD & RESET CASH</button>
+<button class="button primary">Record & reset cash</button>
 </form>
 <article class="panel">
 <div class="panel-head">
@@ -633,7 +634,7 @@
     <div class="table-actions">
       <button id="addWanSource" type="button" class="button secondary compact">Add WAN source</button>
       <button id="addWan" type="button" class="button secondary compact">＋ Add existing interface</button>
-      <button class="button primary compact">SAVE MULTI-WAN</button>
+      <button class="button primary compact">Save multi-WAN</button>
     </div>
   </form>
 </article>
@@ -644,7 +645,7 @@
 <label class="check-row"><input name="enabled" type="checkbox"> Enable policy-based routing</label>
 <p class="muted">Send selected traffic through a preferred ISP. If that ISP is offline, the policy automatically falls back to the normal route.</p>
 <div class="table-wrap"><table><thead><tr><th>On</th><th>Name</th><th>Traffic</th><th>Protocol / provider</th><th>Preferred ISP</th><th>Destination match</th><th>Priority</th><th>Action</th></tr></thead><tbody id="pbrBody"></tbody></table></div>
-<div class="table-actions"><button id="addPbrPolicy" type="button" class="button secondary">+ ADD POLICY</button><button class="button primary">SAVE PBR</button></div>
+<div class="table-actions"><button id="addPbrPolicy" type="button" class="button secondary">+ Add policy</button><button class="button primary">Save routing policy</button></div>
 <p id="pbrStatusDetail" class="pbr-status-detail muted" role="status" aria-live="polite"></p>
 <p class="muted pbr-help"><strong>Custom</strong> matches TCP, UDP, TCP + UDP, ICMP, GRE, ESP or any IPv4 protocol. Enter destination ports or ranges (443,8000-8100), or leave blank for all ports. <strong>Browsing</strong> matches HTTP, HTTPS and QUIC. <strong>Gaming</strong> uses editable ports. <strong>Streaming</strong> offers YouTube/Netflix presets or custom domains with DNS-based IP learning. This is provider steering, not Layer 7 inspection: encrypted DNS may bypass learning and shared CDN addresses can match other traffic. Manual CIDRs remain available. Lower priority numbers run first. Put streaming provider rules ahead of broad Browsing/Any rules.</p>
 </form>
@@ -685,7 +686,7 @@
 </label>
 </div>
 <p class="muted">Set capacity slightly below the measured ISP speed for consistently low latency under load.</p>
-<button class="button primary">SAVE & APPLY NETWORK</button>
+<button class="button primary">Save & apply network</button>
 </form>
 </details>
 <form id="userSpeedForm" class="panel form-panel section-gap">
@@ -696,7 +697,7 @@
 <label>Upload per user (Mbps)<input name="upload_mbps" type="number" min="0.1" max="100000" step="0.1" value="5" required></label>
 </div>
 <label class="check-row"><input name="apply_to_all_users" type="checkbox"> Apply this speed to all active and paused users now</label>
-<button class="button primary">SAVE USER SPEED</button>
+<button class="button primary">Save user speed</button>
 </form>
 <div id="networkCards" class="kpi-grid section-gap">
 </div>
@@ -806,7 +807,7 @@
 </div>
 <div class="optimization-summary"><span><strong>Routing</strong> Loose reverse-path validation prevents multi-WAN drops.</span><span><strong>NAT</strong> MSS clamping avoids PPPoE and tunnel fragmentation.</span><span><strong>TCP</strong> MTU probing repairs broken path-MTU discovery.</span></div>
 <p id="cakeStatusDetail" class="muted" role="status" aria-live="polite">Set capacity to 90–95% of the measured ISP speed for consistently low latency.</p>
-<button class="button primary">SAVE &amp; APPLY SMART QOS</button>
+<button class="button primary">Save &amp; apply QoS</button>
 </form>
 </div>
 <details id="customerVlanCreate" class="panel enroll-panel section-gap">
@@ -863,7 +864,7 @@
 <small class="muted">ESP8266 labels match the D0–D8 names printed on the board.</small>
 </div>
 </details>
-<button class="button primary section-gap">CREATE VLAN / RANGE</button>
+<button class="button primary section-gap">Create VLAN / range</button>
 </form>
 </details>
 <article id="customerVlanPanel" class="panel section-gap">
@@ -896,7 +897,7 @@
       <label><span>Username</span><input name="username" minlength="3" maxlength="64" pattern="[a-zA-Z0-9._-]+" autocomplete="off" required></label>
       <label><span>Temporary password</span><input name="password" type="password" minlength="12" autocomplete="new-password" required></label>
       <label><span>Role</span><select name="role" required><option value="viewer">Viewer · read only</option><option value="seller">Seller · vouchers</option><option value="collector">Collector · cash collection</option><option value="technician">Technician · fleet and network</option><option value="admin">Admin · full access</option><option value="owner">Owner · full access</option></select></label>
-      <button class="button primary compact">ADD USER</button>
+      <button class="button primary compact">Add user</button>
     </form>
     <div class="role-guide" aria-label="Role permission guide">
       <span><strong>Technician</strong> stations, customers, VLANs and firmware</span>
@@ -961,7 +962,7 @@
           <li><strong>Save and preview</strong><span>The ad sits above connection status and Insert Coin.</span></li>
         </ol>
         <div class="ad-guide-example"><span>EXAMPLE</span><strong>VendoOS WiFi</strong><b>Fast WiFi. Fair rates.</b><small>Connect · Stream · Play</small></div>
-        <button id="useSampleAdCopy" class="button secondary compact" type="button">USE SAMPLE AD COPY</button>
+        <button id="useSampleAdCopy" class="button secondary compact" type="button">Use sample ad copy</button>
       </aside>
       <fieldset class="portal-theme-picker">
 <legend>Customer access</legend>
@@ -985,7 +986,7 @@
 </div>
       <label>Timezone<input name="timezone">
 </label>
-<button class="button primary">SAVE SETTINGS</button>
+<button class="button primary">Save settings</button>
     </form>
     <article class="panel portal-preview-panel">
 <div class="panel-head">
@@ -1069,7 +1070,7 @@
 <p class="eyebrow">MEDIA ASSETS</p>
 <h2>Logo, banner and sounds</h2>
 </div>
-<button class="button primary compact">UPLOAD SELECTED</button>
+<button class="button primary compact">Upload selected</button>
 </div>
     <p class="muted">Optimized formats: PNG/WebP logo under 2 MB, JPG/WebP banner under 5 MB, and MP3 audio. Sounds begin only after the customer taps Insert Coin.</p>
     <div class="portal-assets-grid">
@@ -1118,7 +1119,7 @@
       <label>WiFi zone<select name="zone_id"><option value="">All zones</option></select></label>
       <label>Starts<input name="starts_at" type="datetime-local"></label>
       <label>Ends<input name="ends_at" type="datetime-local"></label>
-      <div class="table-actions"><button class="button primary compact">SAVE CAMPAIGN</button><button id="campaignReset" type="button" class="button secondary compact">CLEAR</button></div>
+      <div class="table-actions"><button class="button primary compact">Save campaign</button><button id="campaignReset" type="button" class="button secondary compact">Clear</button></div>
     </form>
     <div id="campaignList" class="health-list"></div>
   </article>
@@ -1132,7 +1133,7 @@
       <label class="check-row"><input name="clear_secret_key" type="checkbox"> Remove stored API secret</label>
       <label class="check-row"><input name="clear_webhook_secret" type="checkbox"> Remove stored webhook secret</label>
       <label class="check-row"><input name="enabled" type="checkbox"> Enable customer checkout</label>
-      <div class="table-actions"><button class="button primary compact">SAVE PAYMENT SETTINGS</button></div>
+      <div class="table-actions"><button class="button primary compact">Save payment settings</button></div>
     </form>
     <div class="payment-setup"><code id="paymentWebhookUrl">/api/webhooks/paymongo</code><span>Use a public HTTPS domain that routes to this server. Configure test keys first, then switch to live keys after a successful test payment.</span></div>
     <div id="paymentOrderStats" class="campaign-stats"></div>
@@ -1186,8 +1187,8 @@
     </div>
     <p class="muted power-warning">Both actions immediately interrupt the customer portal, active sessions, and network services. Reboot starts them again automatically; shutdown requires the server to be powered on manually.</p>
     <div class="power-actions">
-      <button id="rebootServer" type="button" class="button warning">REBOOT SERVER</button>
-      <button id="shutdownServer" type="button" class="button danger">SHUT DOWN SERVER</button>
+      <button id="rebootServer" type="button" class="button warning">Reboot server</button>
+      <button id="shutdownServer" type="button" class="button danger">Shut down server</button>
     </div>
     <p id="powerActionStatus" class="power-action-status" role="status" aria-live="polite"></p>
   </article>
@@ -1286,7 +1287,7 @@
 <input name="enabled" type="checkbox"> VLAN enabled</label>
 <div class="table-actions">
 <button type="button" class="button secondary" data-zone-close>Cancel</button>
-<button class="button primary">SAVE VLAN</button>
+<button class="button primary">Save VLAN</button>
 </div>
 </form>
 </div>
@@ -1308,7 +1309,7 @@
 <p class="warning-copy">Pin changes are delivered automatically on the next heartbeat. The coin slot remains disabled while the ESP applies its new configuration.</p>
 <div class="table-actions">
 <button type="button" class="button secondary" data-machine-close>Cancel</button>
-<button class="button primary">SAVE PINS</button>
+<button class="button primary">Save pins</button>
 </div>
 </form>
 </div>
@@ -1341,7 +1342,7 @@
 <label>Route cost<input name="cost" type="number" min="1" max="65535" value="100" required><small class="muted">Lower cost is preferred when more than one route is available.</small></label>
 <p class="warning-copy">Applying changes can briefly interrupt this interface. If you change the interface used for admin access, reconnect using its new address.</p>
 <div id="interfaceConfigStatus" class="muted"></div>
-<div class="table-actions"><button type="button" class="button secondary" data-interface-config-close>Cancel</button><button class="button primary">APPLY WAN SETTINGS</button></div>
+<div class="table-actions"><button type="button" class="button secondary" data-interface-config-close>Cancel</button><button class="button primary">Apply WAN settings</button></div>
 </form>
 </div>
 
