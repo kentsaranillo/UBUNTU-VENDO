@@ -43,6 +43,7 @@ const files=[
   "subscriber-payment-access.test.js",
   "subscriber-pool.test.js",
   "subscribers.test.js",
+  "subscriber-wakeup.test.js",
   "system-updates.test.js",
   "tr069-network-api.test.js",
   "tr069-network.test.js",
