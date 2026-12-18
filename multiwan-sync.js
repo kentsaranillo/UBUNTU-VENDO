@@ -375,7 +375,7 @@ async function main() {
   let syncing = false;
   async function sync() {
     if (syncing) return;
-    syncing = true;let release,revision,syncError=null,applied=false;
+    syncing = true;let release,revision,syncError=null,applied=false,confirm=false;
     try {
       release=await netChanges.lock(db);if(!release)return;revision=await netChanges.revision(db);
       const values = await settings();
@@ -403,6 +403,7 @@ async function main() {
       release=await netChanges.lock(db);if(!release)return;
       if(revision!==await netChanges.revision(db)||settingsSignature(values)!==settingsSignature(await settings()))return;
       applied=true;syncError=interfaceSyncError||null;
+      confirm=wans.some(w=>w.pending_failure);
       let draining=[];try{draining=JSON.parse(values.network_wan_draining||'[]');}catch{}
       wans.forEach(w=>w.draining=draining.includes(w.source_interface||w.interface));
       await syncPbr(values, wans);
@@ -436,7 +437,7 @@ async function main() {
         updated_at: new Date().toISOString()
       });
     } catch (error) {
-      syncError=error.message;applied=true;
+      syncError=error.message;applied=true;confirm=false;
       writeStatus({
         enabled: true,
         mode: 'weighted-ecmp',
@@ -451,11 +452,12 @@ async function main() {
       if(release){try{if(applied){let pbr={};try{pbr=JSON.parse(fs.readFileSync(PBR_STATUS_FILE,'utf8'));}catch{}await netChanges.report(db,'wan',revision,syncError||(pbr.state==='failed'?pbr.error:null));}}finally{await release();}}
       syncing = false;
     }
+    return confirm;
   }
-  await sync();
-  const timer = setInterval(sync, 5000);
+  const healthLoop = require('./tools/wan-health').createHealthLoop(sync);
+  await healthLoop.start();
   async function shutdown() {
-    clearInterval(timer);
+    await healthLoop.stop();
     try {
       await db.close();
     } finally {

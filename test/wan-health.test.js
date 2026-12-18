@@ -4,7 +4,7 @@ const {createWanProbe}=require('../tools/wan-health');
 const wan={interface:'wanA',gateway:'192.168.10.1',health_target:'1.1.1.1'};
 function fixture({https=()=>true,dns=()=>true,ping=true,cable=true,previous=[]}={}){
  const web=[],queries=[];
- const probe=createWanProbe({previous,run:(file,args)=>file.endsWith('/ip')?JSON.stringify([{flags:cable?['LOWER_UP']:[]}]):ping?'1 packets transmitted, 1 received\ntime=18.2 ms':'1 packets transmitted, 0 received',execAsync:async(file,args,options)=>{web.push({file,args,options});if(!https(args))throw Object.assign(Error('timeout'),{stderr:'HTTPS request timed out'});return {stdout:'OK'};},dnsProbe:async(server,transport,address,interfaceName)=>{queries.push({server,transport,address,interfaceName});const ok=dns(server,transport);return {server,transport,interface:interfaceName,ok,...(!ok?{error:'DNS request timed out'}:{})};}});
+ const probe=createWanProbe({previous,run:()=>JSON.stringify([{flags:cable?['LOWER_UP']:[]}]),execAsync:async(file,args,options)=>{if(file.endsWith('/ping')){if(!ping)throw Error('ICMP timeout');return {stdout:'1 packets transmitted, 1 received\ntime=18.2 ms'};}web.push({file,args,options});if(!https(args))throw Object.assign(Error('timeout'),{stderr:'HTTPS request timed out'});return {stdout:'OK'};},dnsProbe:async(server,transport,address,interfaceName)=>{queries.push({server,transport,address,interfaceName});const ok=dns(server,transport);return {server,transport,interface:interfaceName,ok,...(!ok?{error:'DNS request timed out'}:{})};}});
  return {probe,web,queries};
 }
 test('HTTPS fallback and resolver fallback are bound to the intended WAN',async()=>{
@@ -19,7 +19,7 @@ test('blocked UDP uses TCP DNS with the same resolver and interface',async()=>{
 });
 test('all-provider HTTPS failure still withdraws an established WAN after two failed samples',async()=>{
  const f=fixture({https:()=>false,previous:[{...wan,online:true,last_checked:new Date().toISOString()}]});
- const first=await f.probe(wan);assert.equal(first.online,true);assert.equal(first.failures,1);assert.equal(first.latency_ms,18.2);assert.equal(first.checks.ping,true);assert.equal(first.checks.https,false);
+ const first=await f.probe(wan);assert.equal(first.online,true);assert.equal(first.pending_failure,true);assert.equal(first.failures,1);assert.equal(first.latency_ms,18.2);assert.equal(first.checks.ping,true);assert.equal(first.checks.https,false);
  const second=await f.probe(wan);assert.equal(second.online,false);assert.equal(second.failures,2);assert.equal(second.diagnosis,'internet_unavailable');
 });
 test('all DNS transports failing is a real DNS failure; HTTPS alone cannot declare it healthy',async()=>{
@@ -34,4 +34,24 @@ test('carrier loss and unresolved gateways fail closed without external probes',
 });
 test('stale runtime cannot make a failed WAN usable after a worker restart',async()=>{
  const previous=[{...wan,online:true,last_checked:new Date(Date.now()-60000).toISOString()}];assert.equal((await fixture({https:()=>false,previous}).probe(wan)).online,false);
+});
+
+test('independent web and ICMP probes start together and retain their full deadlines',async()=>{
+ const started=[],waiting=[];const probe=createWanProbe({run:()=>JSON.stringify([{flags:['LOWER_UP']}]),execAsync:(file,args,options)=>{started.push({file,args,options});return new Promise(resolve=>waiting.push(()=>resolve({stdout:file.endsWith('/ping')?'1 received time=19.0 ms':'OK'})));},dnsProbe:async(server,transport)=>({server,transport,ok:true})});
+ const pending=probe(wan);assert.equal(started.length,4,'Two web and two ICMP checks start before any completes');assert.equal(started.filter(p=>p.file.endsWith('/curl')).length,2);assert.ok(started.filter(p=>p.file.endsWith('/curl')).every(p=>p.args[p.args.indexOf('--max-time')+1]==='4'&&p.options.timeout===5000));waiting.forEach(resolve=>resolve());assert.equal((await pending).online,true);
+});
+
+test('one all-provider failure is cleared by recovery without withdrawing the WAN',async()=>{
+ let down=false;const f=fixture({https:()=>!down,dns:()=>!down});assert.equal((await f.probe(wan)).online,true);down=true;const suspect=await f.probe(wan);assert.equal(suspect.pending_failure,true);assert.equal(suspect.online,true);down=false;const recovered=await f.probe(wan);assert.equal(recovered.online,true);assert.equal(recovered.pending_failure,false);assert.equal(recovered.failures,0);
+});
+
+test('the health loop confirms a suspect promptly, never overlaps ticks and stops cleanly',async()=>{
+ const {createHealthLoop}=require('../tools/wan-health');let calls=0,release,second,deadline;const observed=new Promise(r=>second=r);
+ const loop=createHealthLoop(async()=>{calls++;if(calls===1)return true;second();await new Promise(r=>release=r);return false;},{pollIntervalMs:10000,confirmationRetryMs:1});
+ try{await loop.start();await Promise.race([observed,new Promise((_,reject)=>deadline=setTimeout(()=>reject(Error('Confirmation waited for normal polling')),1500))]);assert.equal(calls,2);const stop=loop.stop();release();await stop;assert.equal(calls,2);}finally{clearTimeout(deadline);release?.();await loop.stop();}
+});
+
+test('periodic health ticks never overlap a slower in-flight sample',async()=>{
+ const {createHealthLoop}=require('../tools/wan-health');let calls=0,release,second;const observed=new Promise(r=>second=r),loop=createHealthLoop(async()=>{calls++;if(calls===1)return false;second();await new Promise(r=>release=r);return false;},{pollIntervalMs:5});
+ try{await loop.start();await observed;await new Promise(r=>setTimeout(r,30));assert.equal(calls,2);const stop=loop.stop();release();await stop;}finally{release?.();await loop.stop();}
 });

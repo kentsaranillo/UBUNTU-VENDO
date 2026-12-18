@@ -4,7 +4,8 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),assert=require('node:assert/strict');
 const {spawn,execFileSync,execFile}=require('node:child_process'),{promisify}=require('node:util'),{setTimeout:delay}=require('node:timers/promises');
 const root=path.resolve(process.env.VENDO_TEST_ROOT||path.join(__dirname,'..'));
-const {createWanProbe}=require(path.join(root,'tools/wan-health')),{dnsProbe}=require(path.join(root,'tools/network-dns')),{createStickyWan}=require(path.join(root,'tools/sticky-wan'));
+const {createWanProbe,createHealthLoop,POLL_INTERVAL_MS}=require(path.join(root,'tools/wan-health')),{dnsProbe}=require(path.join(root,'tools/network-dns')),{createStickyWan}=require(path.join(root,'tools/sticky-wan'));
+const {quality,protocolCondition}=require(path.join(root,'tools/network-insights'));
 const providerCode=String.raw`
 const fs=require('fs'),https=require('https'),http=require('http'),net=require('net'),dgram=require('dgram');
 const [label,key,cert,ready]=process.argv.slice(1);let pending=7;const up=()=>{if(!--pending)fs.writeFileSync(ready,'ready');};
@@ -34,7 +35,7 @@ async function main(){
  const hostNs=fs.readlinkSync('/proc/1/ns/net'),routerNs=fs.readlinkSync('/proc/self/ns/net');
  if(hostNs===routerNs)throw Error('Refusing to modify the host network. Use unshare -n.');
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'kingsos-wan-failover-'));fs.chmodSync(temp,0o700);
- const children=[],owned=new Set(),observations=[],cycles=[];let timer,busy=false,stopping=false,controllerError,latest,result;
+ const children=[],owned=new Set(),observations=[],cycles=[],resilience=[];let healthLoop,busy=false,stopping=false,controllerError,latest,result;
  const interrupt=()=>{stopping=true;};process.once('SIGTERM',interrupt);process.once('SIGINT',interrupt);
  const run=(file,args,ignore=false)=>{try{return execFileSync(file,args,{encoding:'utf8',timeout:15000,stdio:['ignore','pipe','pipe']}).trim();}catch(e){if(!ignore)throw e;return '';}};
  const ip=(...args)=>run('/usr/sbin/ip',args);
@@ -73,9 +74,9 @@ async function main(){
    const measured=await Promise.all(wans.map(probe)),active=measured.filter(w=>w.online);
    manager.sync({enabled:true,active,customers:['lan0'],mode:'pcc'});
    if(active.length){const args=['route','replace','default','proto','186','metric','20'];for(const w of active)args.push('nexthop','via',w.gateway,'dev',w.interface,'weight','1');ip(...args);}else run('/usr/sbin/ip',['route','del','default','proto','186','metric','20'],true);
-   latest={at:Date.now(),wans:measured,active:active.map(w=>w.interface)};observations.push(latest);
+   latest={at:Date.now(),wans:measured,active:active.map(w=>w.interface)};observations.push(latest);return measured.some(w=>w.pending_failure);
   }catch(e){controllerError=e;}finally{busy=false;}}
-  await tick();assert.equal(controllerError,undefined);timer=setInterval(tick,5000);
+  healthLoop=createHealthLoop(tick,{onError:e=>{controllerError=e;}});await healthLoop.start();assert.equal(controllerError,undefined);
   await waitFor(()=>latest?.active.length===2,'Initial dual WAN readiness');const initial=await traffic({group:'baseline'});const baseline=balanced(initial);balanced(await traffic({tcp:true}));assert.deepEqual(await traffic({group:'baseline'}),initial);
   let group='baseline';
   for(const kind of ['carrier','upstream-blackhole'])for(const failed of wans){
@@ -87,6 +88,7 @@ async function main(){
    await waitFor(()=>latest?.at>=start&&latest.active.length===1&&latest.active[0]===survivor.interface,failed.interface+' '+kind+' automatic failover');
    const failedSamples=observations.slice(index).map(o=>o.wans.find(w=>w.interface===failed.interface)),detectionMs=Date.now()-start;
    if(kind==='upstream-blackhole'){assert.ok(failedSamples.some(w=>w.online&&w.failures===1));assert.ok(failedSamples.some(w=>!w.online&&w.failures>=2));assert.ok(failedSamples.at(-1).checks.cable&&failedSamples.at(-1).checks.gateway);}
+   if(kind==='upstream-blackhole')assert.ok(detectionMs<12000,'Upstream failover exceeded the 12-second isolated regression limit');
    const switched=await traffic({group}),newFailed=await traffic({tcp:true});assert.ok(switched.every(v=>v===survivorLabel));assert.ok(newFailed.every(v=>v===survivorLabel));
    const recoveryStart=Date.now();if(kind==='carrier')ip('link','set',failed.interface,'up');else inside(provider.pid,'/usr/sbin/nft','delete','table','inet','kingsos_fixture_outage');
    await waitFor(()=>latest?.at>=recoveryStart&&latest.active.length===2,failed.interface+' '+kind+' automatic recovery');
@@ -94,9 +96,23 @@ async function main(){
    const restored=balanced(await traffic({group})),tcpRestored=balanced(await traffic({tcp:true}));
    const cycle={failed:failed.interface,kind,detection_ms:detectionMs,recovery_ms:Date.now()-recoveryStart,failed_wan:failedSamples.at(-1),traffic_after_failure:count(switched),new_tcp_after_failure:count(newFailed),recovered_udp:restored,recovered_tcp:tcpRestored,existing_flows_pinned:true};cycles.push(cycle);console.log(JSON.stringify({cycle:cycles.length,...cycle,failed_wan:undefined}));
   }
-  result={pass:true,isolated_network:true,production_modules_root:root,source_version:JSON.parse(fs.readFileSync(path.join(root,'package.json'))).version,router_namespace:routerNs,host_namespace:hostNs,baseline_udp:baseline,cycles,observations,poll_interval_ms:5000,real_tls_and_udp_tcp_dns:true,traffic_clients:64,host_network_modified:false,database_used:false,fixture_pids:children.map(c=>c.pid)};
+  // Provider-specific errors and a single failed protocol sample must not
+  // withdraw a working WAN or create an unconfirmed protocol warning.
+  for(const fault of ['provider-only','single-protocol-stall'])for(const tested of wans){
+   const provider=tested.interface==='wanA'?a:b,index=observations.length,started=Date.now(),file=path.join(temp,'resilience.nft');
+   const rules=fault==='provider-only'?'ip daddr 1.1.1.1 tcp dport 443 drop\n ip daddr 8.8.8.8 meta l4proto { tcp, udp } th dport 53 drop':'meta l4proto tcp tcp dport 443 drop\n meta l4proto { tcp, udp } th dport 53 drop';
+   fs.writeFileSync(file,'table inet kingsos_fixture_resilience {\n chain input {\n type filter hook input priority -10; policy accept;\n '+rules+'\n }\n}\n');inside(provider.pid,'/usr/sbin/nft','-f',file);
+   if(fault==='provider-only')await waitFor(()=>observations.slice(index).filter(o=>o.wans.find(w=>w.interface===tested.interface)?.checks.https_probes.some(p=>!p.ok)).length>=2,'Independent provider fallback');
+   else await waitFor(()=>latest?.at>=started&&latest.wans.find(w=>w.interface===tested.interface)?.pending_failure,'Pending transient confirmation');
+   const atRestore=Date.now();inside(provider.pid,'/usr/sbin/nft','delete','table','inet','kingsos_fixture_resilience');
+   await waitFor(()=>latest?.at>=atRestore&&latest.wans.every(w=>w.online&&!w.pending_failure),'Protocol recovery');
+   const affected=observations.slice(index);assert.ok(affected.length);assert.ok(affected.every(o=>o.active.length===2),'Resilience fault withdrew a WAN');
+   for(const o of affected){for(const w of o.wans){const condition=protocolCondition(quality([{online:w.online,ping_ok:w.checks.ping,rtt_ms:w.latency_ms}]).condition,w);assert.equal(condition,'healthy','Unconfirmed protocol/provider failure created a warning');}}
+   balanced(await traffic({tcp:true}));resilience.push({fault,wan:tested.interface,observations:affected.length,withdrawals:0,false_protocol_warnings:0});console.log(JSON.stringify({resilience:resilience.at(-1)}));
+  }
+  result={pass:true,isolated_network:true,production_modules_root:root,source_version:JSON.parse(fs.readFileSync(path.join(root,'package.json'))).version,router_namespace:routerNs,host_namespace:hostNs,baseline_udp:baseline,cycles,resilience,observations,poll_interval_ms:POLL_INTERVAL_MS,real_tls_and_udp_tcp_dns:true,traffic_clients:64,host_network_modified:false,database_used:false,fixture_pids:children.map(c=>c.pid)};
  }finally{
-  stopping=true;clearInterval(timer);for(let n=0;busy&&n<300;n++)await delay(50);
+  stopping=true;await healthLoop?.stop();for(let n=0;busy&&n<300;n++)await delay(50);
   for(const child of children.reverse())child.kill('SIGTERM');await delay(150);
   for(const child of children)if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');await delay(150);
   assert.ok(children.every(c=>c.exitCode!==null||c.signalCode!==null),'Fixture processes must terminate');

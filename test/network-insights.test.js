@@ -50,6 +50,15 @@ test('successful ICMP without an RTT is not packet loss when a separate web chec
  assert.equal(quality([...samples,{ping_ok:false,rtt_ms:null,online:true}]).packet_loss_percent,25);
  assert.equal(quality([{ping_ok:true,rtt_ms:null,online:true}]).latency_ms,null);
 });
+
+test('a pending protocol confirmation and older DNS diagnostics cannot create false warnings',()=>{
+ const {protocolCondition}=require('../tools/network-insights'),failedDns=[{ok:false},{ok:false}];
+ assert.equal(protocolCondition('healthy',{online:true,pending_failure:true,checks:{https:false,dns:false}},failedDns),'healthy');
+ assert.equal(protocolCondition('healthy',{online:true,checks:{https:true,dns:true}},failedDns),'healthy');
+ assert.equal(protocolCondition('degraded',{online:true,pending_failure:true,checks:{https:false,dns:false}},failedDns),'degraded','Real ICMP quality warnings remain');
+ assert.equal(protocolCondition('healthy',{online:true,checks:{https:false,dns:true}}),'degraded');assert.equal(protocolCondition('offline',{online:false,checks:{https:false,dns:false}}),'offline');
+ assert.equal(protocolCondition('healthy',{online:true,checks:{}},failedDns),'degraded','Legacy measurements still have a diagnostic fallback');
+});
 test('connection view reads original tuples and identifies owned WAN marks',()=>{const rows=parseConnections('ipv4 2 tcp 6 30 ESTABLISHED src=10.20.0.20 dst=1.1.1.1 sport=40000 dport=443 src=1.1.1.1 dst=192.168.1.2 sport=443 dport=40000 mark='+markFor('wan1'),[{interface:'wan1'}]);assert.equal(rows[0].source,'10.20.0.20');assert.equal(rows[0].wan,'wan1');assert.equal(rows[0].destination_port,443);});
 test('customer diagnosis identifies blocked and expired access without modifying balances',()=>{assert.match(customerDiagnosis({lease:{},access:{status:'blocked'}}).reasons.join(),/blocked/);assert.match(customerDiagnosis({lease:{},access:{status:'active',expires_at:'2020-01-01'}}).reasons.join(),/expired/);});
 test('history never exposes PPPoE passwords or usernames',()=>{const b={settings:{'network_interface_secret:wan0':'old'},zones:[]},a={settings:{'network_interface_secret:wan0':'new','network_interface_config:wan0':JSON.stringify({pppoe_username:'private-user',pppoe_password:'private-password'})},zones:[]};const serialized=JSON.stringify(difference(b,a));for(const secret of ['private-user','private-password','"old"','"new"'])assert.ok(!serialized.includes(secret));assert.equal(redact('password','x'),'[redacted]');});
