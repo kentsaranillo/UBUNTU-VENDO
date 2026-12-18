@@ -7,7 +7,7 @@ const audit=()=>{
  const describe=e=>(e.id?'#'+e.id:e.tagName.toLowerCase()+'.'+String(e.className).replace(/\s/g,'.')).slice(0,130);
  const inPreview=e=>e.closest('#portalEditorPreview,.theme-thumbnail,.ad-guide-example');
  const controls=[...document.querySelectorAll('#adminMain button,#adminMain input:not([type=hidden]),#adminMain select,#adminMain textarea,.modal.open button,.modal.open input,.modal.open select,dialog[open] button')].filter(e=>shown(e)&&!inPreview(e));
- const dark=[...document.querySelectorAll('#adminMain *,.modal.open *,dialog[open] *')].filter(e=>shown(e)&&!inPreview(e)&&!e.closest('svg')&&!e.matches('meter,progress,input[type=color]')).map(e=>{const s=getComputedStyle(e),c=s.backgroundColor.match(/[\d.]+/g)?.map(Number);return c&&c.length>=3&&(c.length<4||c[3]>.5)&&Math.max(...c.slice(0,3))<120?{element:describe(e),color:s.backgroundColor}:null;}).filter(Boolean);
+ const dark=[...document.querySelectorAll('#adminMain *,.modal.open *,dialog[open] *')].filter(e=>shown(e)&&!inPreview(e)&&!e.closest('svg')&&!e.matches('meter,progress,input[type=color],.network-health-indicator')).map(e=>{const s=getComputedStyle(e),c=s.backgroundColor.match(/[\d.]+/g)?.map(Number);return c&&c.length>=3&&(c.length<4||c[3]>.5)&&Math.max(...c.slice(0,3))<120?{element:describe(e),color:s.backgroundColor}:null;}).filter(Boolean);
  const tiny=controls.filter(e=>!e.matches('[type=checkbox],[type=radio],[type=color]')&&e.getBoundingClientRect().height<43.8).map(e=>({element:describe(e),height:e.getBoundingClientRect().height}));
  const fonts=[...new Set(controls.map(e=>getComputedStyle(e).fontFamily))];
  const lowContrast=[];
@@ -20,7 +20,7 @@ const audit=()=>{
  }
  const overflow=document.documentElement.scrollWidth>innerWidth;
  const overflowElements=overflow?[...document.querySelectorAll('#adminMain *')].filter(e=>shown(e)&&!e.closest('.table-wrap,#portalEditorPreview')&&e.getBoundingClientRect().right>innerWidth+1).map(e=>({element:describe(e),right:e.getBoundingClientRect().right,width:e.getBoundingClientRect().width})).slice(0,15):[];
- const tableColumns=[...document.querySelectorAll('#adminMain .table-wrap>table')].filter(shown).map(table=>({identity:!!table.tHead?.querySelector('.table-pin-name'),columns:[...table.querySelectorAll('thead .table-pin-name,thead .table-pin-actions,tbody .table-pin-name,tbody .table-pin-actions')].every(e=>getComputedStyle(e).position==='sticky')}));
+ const tableColumns=[...document.querySelectorAll('#adminMain .table-wrap>table')].filter(shown).map(table=>{const w=table.parentElement,h=table.tHead?.querySelector('.table-pin-name'),a=table.tHead?.querySelector('.table-pin-actions'),start=w.scrollLeft;w.scrollLeft=0;const x=h?.getBoundingClientRect().x,ax=a?.getBoundingClientRect().x;w.scrollLeft=w.scrollWidth;const fixed=!!h&&Math.abs(h.getBoundingClientRect().x-x)<1&&(!a||Math.abs(a.getBoundingClientRect().x-ax)<1&&h.getBoundingClientRect().right<=a.getBoundingClientRect().left+1);w.scrollLeft=start;return {identity:!!h,fixed,columns:[...table.querySelectorAll('thead .table-pin-name,thead .table-pin-actions,tbody .table-pin-name,tbody .table-pin-actions')].every(e=>getComputedStyle(e).position==='sticky')};});
  return {overflow,overflowElements,dark,tiny,fonts,lowContrast,controlCount:controls.length,tableColumns};
 };
 async function populate(p){
@@ -42,6 +42,7 @@ async function populate(p){
   admin.sellers=[{code:'TEST',name:'Test seller',enabled:1,redeemed_count:2,voucher_count:10,location:'Main station'}];
   admin.sales=admin.data.sales;admin.collections=[{id:1,collected_at:new Date().toISOString(),machine_name:'Main station',actual_amount_centavos:10000,system_amount_centavos:10000,variance_centavos:0}];
   admin.users=[{id:1,username:'Admin',role:'owner',enabled:1,updated_at:new Date().toISOString()}];
+  admin.network={settings:{},uptime_seconds:3600,memory_percent:25,disk:{used_percent:20},dhcp_leases:[],interfaces:[{ifname:'eno1',operstate:'up',carrier:1,speed_mbps:1000,mtu:1500,addr_info:[{local:'192.168.1.10',prefixlen:24}]}],interface_configs:{}};renderNetwork();
   admin.zones=[{id:1,name:'Test customer VLAN',vlan_id:100,parent_if:'trunk0',subnet:'10.100.0.0/24',gateway:'10.100.0.1',dhcp_start:'10.100.0.10',dhcp_end:'10.100.0.250',enabled:true}];
   admin.firmware=[{id:1,version:'1.0.0',board:'ESP8266',file_name:'station.bin',size_bytes:360000,signed:true,sha256:'a'.repeat(64)}];admin.firmwareStatus={counts:{total:1,online:1,up_to_date:1},machines:[{id:1,name:'Main station',hardware_id:'QA-ONLY',board:'ESP8266',installed_version:'1.0.0',target_version:'1.0.0',status:'up_to_date',online:true}],rollouts:[{board:'ESP8266',version:'1.0.0',status:'canary',canary_count:1,target_count:3}]};
   renderSessions();renderRates();renderVouchers();renderSellers();renderSales();renderCollections();renderAdminUsers();renderBackups([{name:'vendo-test.dump',size_bytes:240000,created_at:new Date().toISOString()}]);renderFirmware();
@@ -75,6 +76,6 @@ async function populate(p){
   results.push({width,errors});await p.close();
  }
  fs.writeFileSync(path.join(output,'modules-review.json'),JSON.stringify(results,null,2));
- for(const r of results){assert.equal(r.overflow||false,false,JSON.stringify({width:r.width,tab:r.tab,section:r.section,overflow:r.overflowElements}));assert.deepEqual(r.dark||[],[],JSON.stringify(r));assert.deepEqual(r.lowContrast||[],[],JSON.stringify(r));if(r.width<768)assert.deepEqual(r.tiny||[],[],JSON.stringify(r));assert.deepEqual(r.errors||[],[],JSON.stringify(r));assert.equal((r.tableColumns||[]).every(t=>t.identity&&t.columns),true,JSON.stringify({width:r.width,tab:r.tab,section:r.section,tableColumns:r.tableColumns}));}
+ for(const r of results){assert.equal(r.overflow||false,false,JSON.stringify({width:r.width,tab:r.tab,section:r.section,overflow:r.overflowElements}));assert.deepEqual(r.dark||[],[],JSON.stringify(r));assert.deepEqual(r.lowContrast||[],[],JSON.stringify(r));if(r.width<768)assert.deepEqual(r.tiny||[],[],JSON.stringify(r));assert.deepEqual(r.errors||[],[],JSON.stringify(r));assert.equal((r.tableColumns||[]).every(t=>t.identity&&t.columns&&t.fixed),true,JSON.stringify({width:r.width,tab:r.tab,section:r.section,tableColumns:r.tableColumns}));}
  console.log(JSON.stringify({pass:true,widths:[...new Set(results.map(r=>r.width))],views:results.filter(r=>r.tab).length,noOverflow:true,lightComponents:true,textContrast:true,touchTargets:true,noPageErrors:true}));
  }finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1});

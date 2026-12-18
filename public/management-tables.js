@@ -66,6 +66,11 @@
    if(row.cells.length!==heads.length||[...row.cells].some(cell=>cell.colSpan!==1))continue;
    for(const [index,cell]of [...row.cells].entries()){
     mark(cell,'table-pin-select',index===selection);mark(cell,'table-pin-name',index===identity);mark(cell,'table-pin-actions',index===action);
+    if(index===action&&row.parentElement!==table.tHead&&(cell.classList.contains('table-actions')||[...cell.children].some(child=>child.matches('button,a')))){
+     const group=document.createElement('div');group.className='table-actions';
+     while(cell.firstChild)group.append(cell.firstChild);
+     cell.append(group);mark(cell,'table-actions',false);
+    }
    }
    state.rows.add(row);
   }
