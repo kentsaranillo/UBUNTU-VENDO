@@ -47,7 +47,9 @@ async function main() {
   fs.mkdirSync(RUN_DIR, {
     recursive: true
   });
-  const linkState = new Map();
+  let previousWanStatus = {};
+  try { previousWanStatus = JSON.parse(fs.readFileSync(STATUS_FILE, 'utf8')); } catch {}
+  const probe = require('./tools/wan-health').createWanProbe({run, execAsync, dnsProbe: require('./tools/network-dns').dnsProbe, previous: previousWanStatus.wans || []});
   let appliedSignature = '';
   let interfaceSignature = '';
   let pbrSignature = '';
@@ -300,16 +302,7 @@ async function main() {
     }
     try {
       const activePolicies = policies.filter(item => wanMap.get(item.interface)?.online);
-      for(let slot=1;slot<=32;slot++){run('/usr/sbin/ip',['rule','del','priority',String(11100+slot)],true);run('/usr/sbin/ip',['route','flush','table',String(10100+slot)],true);}
-      activePolicies.forEach((item) => {
-        const index=policies.indexOf(item);
-        const wan = wanMap.get(item.interface),
-          table = 10100 + index + 1,
-          priority = 11100 + index + 1,
-          mark = 0x100 + index + 1;
-        run('/usr/sbin/ip', ['route', 'replace', 'table', String(table), 'default', ...routeDefault(wan)]);
-        run('/usr/sbin/ip', ['rule', 'add', 'priority', String(priority), 'fwmark', `${mark}/0xffff`, 'table', String(table)]);
-      });
+      const retireRoutes = require('./tools/policy-routes').preparePolicyRoutes(run, policies, activePolicies, wanMap);
       const file = path.join(RUN_DIR, 'pbr.nft');
       let existing=null;try{existing=JSON.parse(run('/usr/sbin/nft',['-j','list','table','inet',PBR_TABLE],true)||'null');}catch{}
       const classification=pbrNft(policies.map(item=>({...item,available:activePolicies.includes(item)})),customers);
@@ -318,6 +311,7 @@ async function main() {
       });
       runLong('/usr/sbin/nft', ['-c','-f',file]);
       runLong('/usr/sbin/nft', ['-f', file]);
+      retireRoutes();
       syncStreamingDns(policies,customers,true);
       pbrSignature = signature;
       writeJson(PBR_STATUS_FILE, {
@@ -337,7 +331,7 @@ async function main() {
         updated_at: new Date().toISOString()
       });
     } catch (error) {
-      syncStreamingDns([],[]);clearPbr();
+      // Keep the last applied routes and learned DNS sets when a new apply fails.
       writeJson(PBR_STATUS_FILE, {
         enabled: true,
         state: 'failed',
@@ -356,69 +350,6 @@ async function main() {
     } catch {
       return [];
     }
-  }
-  async function probe(item) {
-    const started = Date.now();
-    const output = run('/usr/bin/ping', ['-n', '-I', item.interface, '-c', '1', '-W', '1', item.health_target], true);
-    const pingOk = /1 received|1 packets received/.test(output);
-    const carrier = run('/usr/sbin/ip', ['-j', 'link', 'show', 'dev', item.interface], true);
-    const link = JSON.parse(carrier || '[]')[0];
-    const cable = Boolean(link?.flags?.includes('LOWER_UP'));
-    const gatewayOk = cable && (item.point_to_point || (item.gateway && /1 received|1 packets received/.test(run('/usr/bin/ping', ['-n', '-I', item.interface, '-c', '1', '-W', '1', item.gateway], true))));
-    async function fetchProbe(host, address, route, dns = false) {
-      try {
-        const {
-          stdout
-        } = await execAsync('/usr/bin/curl', ['--silent', '--show-error', '--fail', '--noproxy', '*', '--interface', item.interface, '--connect-timeout', '2', '--max-time', '4', '--resolve', `${host}:443:${address}`, '-H', 'accept: application/dns-json', `https://${host}${route}`], {
-          timeout: 5000,
-          maxBuffer: 65536
-        });
-        if (!dns) return true;
-        const reply = JSON.parse(stdout);
-        return reply.Status === 0 && reply.Answer?.some(answer => answer.type === 1);
-      } catch {
-        return false;
-      }
-    }
-    const [httpsOk, dnsOk] = cable ? await Promise.all([fetchProbe('one.one.one.one', '1.1.1.1', '/cdn-cgi/trace'), fetchProbe('dns.google', '8.8.8.8', '/resolve?name=example.com&type=A', true)]) : [false, false];
-    const ok = !item.unresolved && cable && httpsOk && dnsOk;
-    const diagnosis = item.unresolved ? 'gateway_pending' : item.point_to_point && !cable ? 'pppoe_disconnected' : !cable ? 'cable_disconnected' : !httpsOk && !gatewayOk ? 'gateway_unreachable' : !httpsOk ? 'internet_unavailable' : !dnsOk ? 'dns_failed' : 'online';
-    const errors = {
-      pppoe_disconnected: 'PPPoE client disconnected; waiting for ISP connection',
-      gateway_pending: 'Waiting for an automatic gateway',
-      cable_disconnected: 'Cable disconnected',
-      gateway_unreachable: 'Gateway unreachable',
-      internet_unavailable: 'Internet HTTPS check failed',
-      dns_failed: 'DNS service check failed'
-    };
-    const prior = linkState.get(item.interface) || {
-      online: false,
-      failures: 0
-    };
-    const failures = ok ? 0 : prior.failures + 1;
-    const online = !item.unresolved && (!item.point_to_point || cable) && (ok || prior.online && failures < 2);
-    const match = output.match(/time[=<]([0-9.]+)/);
-    const state = {
-      online,
-      failures,
-      latency_ms: ok ? Number(match?.[1] || Date.now() - started) : null
-    };
-    linkState.set(item.interface, state);
-    return {
-      ...item,
-      ...state,
-      diagnosis,
-      checks: {
-        cable,
-        gateway: gatewayOk,
-        ping: pingOk,
-        https: httpsOk,
-        dns: dnsOk,
-        dns_transport: 'https'
-      },
-      last_checked: new Date().toISOString(),
-      error: errors[diagnosis] || ''
-    };
   }
   function removeManagedRoute() {
     const present = run('/usr/sbin/ip', ['route', 'show', 'default', 'proto', ROUTE_PROTOCOL], true);

@@ -26,6 +26,7 @@ const files=[
   "network-insights.test.js",
   "network-startup.test.js",
   "policy-routing.test.js",
+  "policy-routes.test.js",
   "portal-assets.test.js",
   "postgres-finance.test.js",
   "postgres-import.test.js",
@@ -51,7 +52,8 @@ const files=[
   "vlan-clients.test.js",
   "vlan-recovery.test.js",
   "voucher-print.test.js",
-  "wan-sources.test.js"
+  "wan-sources.test.js",
+  "wan-health.test.js"
 ];
 for(const file of files){
  const result=spawnSync(node,[path.join(__dirname,'../test',file)],{env,stdio:'inherit'});
