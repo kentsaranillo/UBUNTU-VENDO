@@ -61,7 +61,7 @@ const PORTAL_THEME_COPY = {
 };
 function themeCopy(){return PORTAL_THEME_COPY[state.portalTheme]||{active:'CONNECTED',ready:'READY TO CONNECT',paused:'TIME PAUSED',coin:'INSERT COIN / ADD TIME',coinDetail:'Add time by inserting coin',rates:'WIFI RATES',ratesDetail:'View available WiFi rates',voucher:'Enter voucher code',redeem:'REDEEM'}}
 function applyBranding(settings = {}) {
-  const brand = settings.brand_name || 'VendoOS WiFi';
+  const brand = settings.brand_name || 'KingsOS WiFi';
   const theme = PORTAL_THEMES.includes(settings.portal_theme) ? settings.portal_theme : 'battle-royale';
   const primary = validColor(settings.portal_primary_color, '#ffa847');
   const accent = validColor(settings.portal_accent_color, '#70d5ff');
@@ -88,7 +88,7 @@ function applyBranding(settings = {}) {
   for (const name of PORTAL_THEMES) document.body.classList.toggle(name==='lite'?'portal-lite-mode':`portal-theme-${name}`, theme === name);
   document.body.classList.remove('portal-theme-command');
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'lite' ? '#ffffff' : theme === 'neon' ? '#070713' : theme === 'ad-showcase' ? '#fff8ef' : '#eef2f5');
-  document.title = 'WiFi Access';
+  document.title = 'KingsOS WiFi';
   const announcement = settings.portal_announcement || '';
   $('portalAnnouncement').textContent = announcement;
   $('portalAnnouncement').classList.toggle('hidden', !announcement || theme === 'ad-showcase');

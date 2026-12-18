@@ -435,7 +435,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   await db.prepare(`UPDATE access_entitlements SET identity_id=(SELECT d.id FROM device_identities d WHERE d.zone_id=access_entitlements.zone_id AND d.last_mac=access_entitlements.client_mac ORDER BY d.updated_at DESC LIMIT 1) WHERE identity_id IS NULL`).run();
   await db.prepare(`INSERT OR IGNORE INTO device_mac_history(identity_id,zone_id,mac,first_seen_at,last_seen_at) SELECT id,zone_id,last_mac,created_at,updated_at FROM device_identities`).run();
   const seedSetting = db.prepare(`INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING`);
-  await seedSetting.run('brand_name', 'VendoOS WiFi');
+  await seedSetting.run('brand_name', 'KingsOS WiFi');
   await seedSetting.run('currency', 'PHP');
   await seedSetting.run('timezone', 'Asia/Manila');
   await seedSetting.run('support_text', 'Ask the operator for assistance.');
@@ -2314,7 +2314,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       if (method === 'POST' && pathname === '/api/public/payments/checkout') {
         const gateway = await paymentConfig();
         if (!gateway.enabled) return json(res, 503, {
-          error: 'Online checkout is not configured for this VendoOS server yet'
+          error: 'Online checkout is not configured for this KingsOS server yet'
         });
         const mac = await requireMac(req, res);
         if (!mac) return;
@@ -4634,7 +4634,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   // Finalize unattended coin sessions promptly when the customer-facing countdown reaches zero.
   const maintenance = setInterval(async () => cleanup(true).catch(() => console.error('Database maintenance failed')), 1000);
   const usageSampler = setInterval(()=>sampleSystemUsage().catch(()=>console.error('Usage sampling failed')), 2000);
-  server.listen(PORT, HOST, () => console.log(`Debian VendoOS listening on http://${HOST}:${PORT}`));
+  server.listen(PORT, HOST, () => console.log(`Debian KingsOS listening on http://${HOST}:${PORT}`));
   function shutdown() {
     clearInterval(maintenance);
     clearInterval(usageSampler);

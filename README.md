@@ -1,10 +1,10 @@
-# Debian VendoOS
+# Debian KingsOS
 
-VendoOS provides coin-operated Wi-Fi, vouchers, captive portals, station management and gateway networking.
+KingsOS provides coin-operated Wi-Fi, vouchers, captive portals, station management and gateway networking.
 
 ## ISP/ERP retirement (0.46.0)
 
-The separate ERPNext project and embedded ISP/ERP modules have been retired. VendoOS no longer runs recurring ISP billing, payroll/accounting, monthly subscriber activation, central RADIUS or ISP customer payment portals. Old routes return HTTP 410.
+The separate ERPNext project and embedded ISP/ERP modules have been retired. KingsOS no longer runs recurring ISP billing, payroll/accounting, monthly subscriber activation, central RADIUS or ISP customer payment portals. Old routes return HTTP 410.
 
 Existing records, configuration keys and backups are retained. Coin credit, vouchers and ordinary voucher checkout remain available. Manual PPPoE/IPoE, customer VLANs and the generic TR-069 management network remain separate from monthly billing. See [retirement and recovery](docs/ISP-RETIREMENT.md). Older ISP guides and releases are historical only.
 
@@ -49,7 +49,7 @@ curl -fsSL https://raw.githubusercontent.com/kentsaranillo/UBUNTU-VENDO/main/ins
 sudo bash install-vendo.sh
 ```
 
-The installer lists interfaces and asks for your WAN port, dedicated customer port, and trusted management IPv4 subnet. External access point/LAN mode is the default. It downloads the source from GitHub, installs prerequisites, Node.js and PostgreSQL, configures VendoOS services, and prints the generated administrator password. The selected Git commit is recorded in `/opt/debian-vendoos/INSTALL-SOURCE`. WAN addressing stays under the existing DHCP/static configuration.
+The installer lists interfaces and asks for your WAN port, dedicated customer port, and trusted management IPv4 subnet. External access point/LAN mode is the default. It downloads the source from GitHub, installs prerequisites, Node.js and PostgreSQL, configures KingsOS services, and prints the generated administrator password. The selected Git commit is recorded in `/opt/debian-vendoos/INSTALL-SOURCE`. WAN addressing stays under the existing DHCP/static configuration.
 
 To check settings first, replace the example interface names and subnet with your own:
 
@@ -61,7 +61,7 @@ sudo bash install-vendo.sh --check \
 
 Remove `--check` to install. Add `--mode wifi` for a supported WiFi AP adapter, `--ref v0.10.5` for the published installer revision, or `--yes` for unattended installation with all three network settings supplied. Use local console access for the first network setup. Open `http://SERVER-IP:3080/admin` afterward. See [GitHub installer options and verification](docs/GITHUB-INSTALLER.md).
 
-An existing VendoOS installation is refused **before any package, application or network changes**. For an installed system, use the release deployment workflow below; do not rerun the fresh installer.
+An existing KingsOS installation is refused **before any package, application or network changes**. For an installed system, use the release deployment workflow below; do not rerun the fresh installer.
 
 Recent features include Lite, Neon and Battle Royale portals, voucher print templates, pause/resume, PayMongo settings, backup and restore, weighted Multi-WAN routing, HTTPS and DNS-over-HTTPS WAN checks, per-WAN diagnostics, and ESP fleet firmware downloads. Payment setup is documented in [payments and loyalty](docs/payments-ads-loyalty.md). Firmware builds and installation-key requirements are in [fleet firmware](firmware/fleet/README.md).
 
@@ -97,7 +97,7 @@ Sellers issue vouchers using enabled Admin rates, print their own stock, and rec
 Internet
    |
 [Debian WAN: eth0]
-[Debian VendoOS]
+[Debian KingsOS]
 [Customer WiFi/LAN: wlan0 or enp2s0] --- phones + ESP vendo stations
 ```
 
@@ -105,7 +105,7 @@ Use a dedicated customer interface. Never use the same interface for both WAN an
 
 ### Multi-WAN load balancing and failover
 
-Open **Network → Multi-WAN**, add each internet interface, confirm its IPv4 gateway, choose a weight, and set a health target. Saving while the enable switch is off stores the configuration without changing live routes. When enabled, VendoOS installs a weighted ECMP default route at metric 20 while retaining the DHCP/static default route as an emergency fallback.
+Open **Network → Multi-WAN**, add each internet interface, confirm its IPv4 gateway, choose a weight, and set a health target. Saving while the enable switch is off stores the configuration without changing live routes. When enabled, KingsOS installs a weighted ECMP default route at metric 20 while retaining the DHCP/static default route as an emergency fallback.
 
 - Weight `2` receives approximately twice as many new connections as weight `1`.
 - Load balancing is per connection, so a single download uses one WAN rather than bonding both links.
@@ -119,7 +119,7 @@ The WiFi adapter must support AP mode (`iw list` should show `AP`).
 
 ```sh
 sudo CUSTOMER_IF=wlan0 WAN_IF=eth0 HOTSPOT_MODE=wifi \
-  SSID=VendoOS-WiFi bash deploy/debian/install.sh
+  SSID=KingsOS-WiFi bash deploy/debian/install.sh
 ```
 
 ### Mode B: external access point
@@ -162,7 +162,7 @@ See [ESP protocol](docs/esp-protocol.md) for the exact requests.
 
 ## Multiple stations on one customer network
 
-All online vendos can share the same customer network. A captive popup cannot physically know which coin slot a person is standing beside, so VendoOS provides two reliable association methods:
+All online vendos can share the same customer network. A captive popup cannot physically know which coin slot a person is standing beside, so KingsOS provides two reliable association methods:
 
 1. the customer selects the nearby station by name; or
 2. a station-specific QR/NFC link opens `http://10.88.0.1:3080/?machine=ID` and locks the portal to that online station.
@@ -205,7 +205,7 @@ The firewall installer owns only `table inet vendo`; it does not flush unrelated
 
 ## Captive portal behavior
 
-The customer portal stays on HTTP. Android, iOS, Windows, Firefox and many Linux clients use platform connectivity-check endpoints, which VendoOS answers locally. Captive clients receive an HTTP redirect; authorized clients receive the expected success response. HTTPS is not intercepted.
+The customer portal stays on HTTP. Android, iOS, Windows, Firefox and many Linux clients use platform connectivity-check endpoints, which KingsOS answers locally. Captive clients receive an HTTP redirect; authorized clients receive the expected success response. HTTPS is not intercepted.
 
 HTTP installations do not advertise DHCP option 114: RFC 8908 requires an HTTPS captive API. The local `/api/captive` diagnostic returns `application/captive+json`, private/no-store responses and active-session remaining seconds. This HTTP deployment is not a full RFC 8908/8910 CAPPORT implementation.
 
@@ -217,7 +217,7 @@ In **Vendo Stations**, use the **Rates** tag icon on a station to open its curre
 
 ## ZeroTier remote administration
 
-Open **System > Remote access** as Owner/Admin and select **Automatic setup**. VendoOS installs ZeroTier if missing, creates a private self-hosted network, joins the server and displays its Network ID and remote admin address. No pre-existing Network ID or Central account is needed. Install ZeroTier on a trusted phone/PC, join the displayed ID, then authorize its Node ID in this panel. Revoke access in the same table.
+Open **System > Remote access** as Owner/Admin and select **Automatic setup**. KingsOS installs ZeroTier if missing, creates a private self-hosted network, joins the server and displays its Network ID and remote admin address. No pre-existing Network ID or Central account is needed. Install ZeroTier on a trusted phone/PC, join the displayed ID, then authorize its Node ID in this panel. Revoke access in the same table.
 
 To join a network owned by another ZeroTier account, enter its 16-character Network ID under **Join another ZeroTier network**. The owner authorizes the displayed Server Node ID in their controller/Central account. Joined networks show their authorization status and admin addresses; **Leave** removes an external membership while the automatic management network is protected. Multiple memberships are supported. Only non-conflicting private IPv4 addresses are applied; imported managed routes, default routes and DNS are disabled. This feature joins ZeroTier networks, not OpenVPN or WireGuard accounts. See the [ZeroTier CLI documentation](https://docs.zerotier.com/cli/).
 

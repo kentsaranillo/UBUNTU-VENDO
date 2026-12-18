@@ -16,7 +16,7 @@ function retiredPath(value){
     /^\/api\/(?:v[12]\/)?method\/kingslink_isp\./.test(p));
 }
 function gone(req,res){
-  const body=JSON.stringify({error:'This ISP/ERP module has been retired from VendoOS.',code:'ISP_MODULE_RETIRED'});
+  const body=JSON.stringify({error:'This ISP/ERP module has been retired from KingsOS.',code:'ISP_MODULE_RETIRED'});
   res.writeHead(410,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','content-length':Buffer.byteLength(body)});
   res.end(req.method==='HEAD'?undefined:body);
   return true;

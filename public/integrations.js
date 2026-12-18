@@ -26,7 +26,7 @@
  async function load(){if(!allowed()||loading)return;loading=true;try{render(await api('/api/admin/integrations/keys'));}catch(error){message(error.message,true);}finally{loading=false;}}
  q('apiRefresh').onclick=load;q('apiHideKey').onclick=hideKey;
  q('apiCopyKey').onclick=async()=>{try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(q('apiToken').value);else{q('apiToken').select();if(!document.execCommand('copy'))throw Error('Select the key and copy it.');}message('Key copied.');}catch(error){q('apiToken').select();message('Select the key and copy it.');}};
- q('apiDownloadSpec').onclick=()=>download('/api/admin/integrations/openapi','vendoos-integration-v1.openapi.json').catch(error=>message(error.message,true));
+ q('apiDownloadSpec').onclick=()=>download('/api/admin/integrations/openapi','kingsos-integration-v1.openapi.json').catch(error=>message(error.message,true));
  q('apiKeyForm').onsubmit=async event=>{
   event.preventDefault();if(!allowed())return;const form=event.currentTarget,button=q('apiCreateKey');button.disabled=true;hideKey();
   try{const result=await api('/api/admin/integrations/keys',{method:'POST',body:JSON.stringify({name:form.elements.name.value,expires_at:new Date(form.elements.expires_at.value).toISOString(),allowed_ips:form.elements.allowed_ips.value.split(/[\s,]+/).filter(Boolean),scopes:[...form.querySelectorAll('input[name=scope]:checked')].map(input=>input.value)})});
