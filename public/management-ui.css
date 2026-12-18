@@ -290,3 +290,21 @@ body.admin-page #adminApp #adminMain .table-pinned :is(th,td).table-pin-actions,
 body.admin-page #adminApp .table-pinned thead :is(th.table-pin-select,th.table-pin-name,th.table-pin-actions),.staff-page .table-pinned thead :is(th.table-pin-select,th.table-pin-name,th.table-pin-actions){z-index:5;background:#f7f9fc}
 .staff-page .table-pinned tbody tr:hover :is(.table-pin-select,.table-pin-name,.table-pin-actions){background:#f3f9f7}
 :is(body.admin-page #adminApp,.staff-page) :is(.table-wrap,.table):has(>.table-pinned){scroll-padding-inline:calc(var(--table-frozen-left,0px) + .5rem) calc(var(--table-frozen-right,0px) + .5rem)}
+/* Keep phone rows one action high; the menu stays outside the scrolling table. */
+:is(body.admin-page #adminApp,.staff-page) .table-actions-compact{display:none!important}
+@media(max-width:767px){
+ :is(body.admin-page #adminApp,.staff-page) .table-actions-mobile>.table-actions-source{display:none!important}
+ :is(body.admin-page #adminApp,.staff-page) .table-actions-mobile>.table-actions-compact{display:flex!important;flex-wrap:nowrap;gap:.25rem;align-items:center}
+ :is(body.admin-page #adminApp,.staff-page) .table-actions-compact .table-action-primary[hidden]{display:none!important}
+ .table-actions-compact svg{width:1rem;height:1rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+ .table-actions-compact .table-action-more svg{stroke-width:3}
+ body.admin-page #adminApp #adminMain .table-pinned .table-pin-select,.staff-page .table-pinned .table-pin-select{padding-left:0!important;padding-right:0!important}
+ body.admin-page #adminApp #adminMain .table-pinned td.table-pin-name>strong,.staff-page .table-pinned td.table-pin-name>strong{display:block;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}
+ body.admin-page #adminApp #adminMain .table-pinned td.table-pin-name small:not(.badge),.staff-page .table-pinned td.table-pin-name small:not(.badge){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-height:2.6em;line-height:1.3;overflow:hidden}
+}
+.table-row-menu{box-sizing:border-box;position:fixed;left:var(--row-menu-x,.5rem);top:var(--row-menu-y,.5rem);z-index:1000;width:min(20rem,calc(100vw - 1rem));max-height:var(--row-menu-height,80dvh);overflow:auto;overscroll-behavior:contain;padding:.25rem;border:1px solid #d6dfeb;border-radius:.5rem;background:#fff;color:#1c2940;box-shadow:0 4px 16px #10203326;font-family:Geist,ui-sans-serif,system-ui,sans-serif}
+.table-row-menu-title{padding:.5rem .625rem;border-bottom:1px solid #e0e7f1;font-size:.8125rem;font-weight:600;overflow-wrap:anywhere;white-space:pre-line}
+.table-row-menu .table-row-menu-item{display:flex;align-items:center;gap:.625rem;width:100%;min-height:2.75rem;padding:.5rem .625rem;border:0;border-radius:.25rem;background:#fff;color:#1c2940;text-align:left;font:500 .875rem/1.3 Geist,ui-sans-serif,system-ui,sans-serif;white-space:normal}
+.table-row-menu-item svg{flex:none;width:1rem;height:1rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.table-row-menu .table-row-menu-item:hover,.table-row-menu .table-row-menu-item:focus-visible{background:#eff7f4;outline:2px solid #006b57;outline-offset:-2px}
+.table-row-menu .table-row-menu-item.danger{color:#ad2440}.table-row-menu .table-row-menu-item:disabled{opacity:.55;cursor:default}

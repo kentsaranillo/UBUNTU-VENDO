@@ -6,6 +6,8 @@ const output=path.resolve(__dirname,'../output/playwright');fs.mkdirSync(output,
   const p=await browser.newPage({viewport:{width:config.width,height:config.height},hasTouch:!!config.touch}),errors=[];
   p.on('pageerror',e=>errors.push(e.message));await setup(p);await p.setViewportSize({width:config.width,height:config.height});
   await p.evaluate(()=>{
+   // Exercise layout with stable records; polling and menu refreshes have a separate behavior check.
+   sessionUsageRefreshBusy=true;sessionListRevision++;refresh=async()=>{};
    notice('');admin.sessions=Array.from({length:200},(_,i)=>({id:i+1,hostname:'Phone '+String(i+1).padStart(3,'0'),ip:'10.0.0.'+(i+10),mac:'02:00:00:00:00:'+String(i+10),status:'active',remaining_seconds:3600,rate_limit:'10M/5M',machine_name:'Main station',bytes_in:1e6,bytes_out:1e5}));
    admin.rates=Array.from({length:80},(_,i)=>({id:i+1,name:'Plan '+(i+1),price_centavos:500,duration_seconds:3600,expiry_seconds:86400,points:5,enabled:1,is_default:1,rate_limit:'10M/5M'}));
    admin.vouchers=Array.from({length:200},(_,i)=>({id:i+1,code_value:'TEST'+String(i+1).padStart(4,'0'),batch_code:'QA-BATCH',status:'unused',duration_seconds:3600,price_centavos:500}));
@@ -29,16 +31,16 @@ const output=path.resolve(__dirname,'../output/playwright');fs.mkdirSync(output,
     await wrap.evaluate((w,edge)=>w.scrollLeft=edge==='start'?0:edge==='end'?w.scrollWidth:180,edge);await p.waitForTimeout(30);
     const pins=await wrap.evaluate(w=>{
      const table=w.querySelector('table'),row=table.tBodies[0].rows[table.tBodies[0].rows.length-1],name=row.querySelector('.table-pin-name').getBoundingClientRect(),head=table.tHead.querySelector('.table-pin-name').getBoundingClientRect(),a=row.querySelector('.table-pin-actions'),action=a?.getBoundingClientRect(),frame=w.getBoundingClientRect();
-     return {nameX:name.x,actionX:action?.x,nameRight:name.right,actionLeft:action?.left,frameRight:frame.right,headDelta:Math.abs(head.x-name.x),actionsReachable:!a||[...a.querySelectorAll('button')].every(b=>{const r=b.getBoundingClientRect();return r.left>=action.left&&r.right<=action.right&&r.width>=28;}),headerOnTop:document.elementFromPoint(head.x+head.width/2,head.y+head.height/2)?.closest('th')===table.tHead.querySelector('.table-pin-name')};
+     return {nameX:name.x,actionX:action?.x,nameRight:name.right,actionLeft:action?.left,frameRight:frame.right,headDelta:Math.abs(head.x-name.x),actionsReachable:!a||[...a.querySelectorAll('button')].filter(b=>b.getBoundingClientRect().width>0).every(b=>{const r=b.getBoundingClientRect();return r.left>=action.left&&r.right<=action.right&&r.width>=28;}),headerOnTop:document.elementFromPoint(head.x+head.width/2,head.y+head.height/2)?.closest('th')===table.tHead.querySelector('.table-pin-name')};
     });
     assert.equal(pins.headDelta<1&&pins.actionsReachable&&pins.headerOnTop,true,JSON.stringify({tab,config,edge,pins}));
     if(pins.actionX!==undefined){assert.equal(pins.actionLeft-pins.nameRight>=45,true,'Frozen columns leave room for scrolling data '+JSON.stringify({tab,config,pins}));assert.equal(pins.actionX<pins.frameRight,true);}
-    if(frozen){assert.equal(Math.abs(pins.nameX-frozen.nameX)<1,true,'Identity stays fixed');if(pins.actionX!==undefined)assert.equal(Math.abs(pins.actionX-frozen.actionX)<1,true,'Actions stay fixed');}else frozen=pins;
+    if(frozen){assert.equal(Math.abs(pins.nameX-frozen.nameX)<1,true,'Identity stays fixed '+JSON.stringify({tab,config,edge,pins,frozen}));if(pins.actionX!==undefined)assert.equal(Math.abs(pins.actionX-frozen.actionX)<1,true,'Actions stay fixed '+JSON.stringify({tab,config,edge,pins,frozen}));}else frozen=pins;
    }
-   const scrolled=await p.evaluate(id=>{const w=document.getElementById(id).closest('.table-wrap'),r=w.getBoundingClientRect(),h=w.querySelector('th').getBoundingClientRect(),table=w.querySelector('table');return {scrollTop:w.scrollTop,scrollLeft:w.scrollLeft,headerTop:h.top,top:r.top,windowY:scrollY,columnDelta:Math.abs(table.tHead.rows[0].cells[1].getBoundingClientRect().left-table.tBodies[0].rows[0].cells[1].getBoundingClientRect().left)};},body);
-   assert.equal(scrolled.scrollTop>500,true);assert.equal(Math.abs(scrolled.headerTop-scrolled.top-1)<2,true,JSON.stringify({tab,scrolled}));assert.equal(scrolled.windowY,0);
+   const scrolled=await p.evaluate(id=>{const w=document.getElementById(id).closest('.table-wrap'),r=w.getBoundingClientRect(),h=w.querySelector('th').getBoundingClientRect(),table=w.querySelector('table');return {scrollTop:w.scrollTop,maxScroll:w.scrollHeight-w.clientHeight,scrollLeft:w.scrollLeft,headerTop:h.top,top:r.top,windowY:scrollY,columnDelta:Math.abs(table.tHead.rows[0].cells[1].getBoundingClientRect().left-table.tBodies[0].rows[0].cells[1].getBoundingClientRect().left)};},body);
+   assert.equal(scrolled.scrollTop>100&&Math.abs(scrolled.scrollTop-scrolled.maxScroll)<2,true,JSON.stringify({tab,scrolled}));assert.equal(Math.abs(scrolled.headerTop-scrolled.top-1)<2,true,JSON.stringify({tab,scrolled}));assert.equal(scrolled.windowY,0);
    assert.equal(scrolled.columnDelta<1,true,'Header and body columns stay aligned '+JSON.stringify({tab,config,scrolled}));
-   const afterFilter=await p.locator(filter).boundingBox();assert.equal(Math.abs(afterFilter.y-filterBox.y)<1,true);assert.equal(afterFilter.y>=0&&afterFilter.y+afterFilter.height<=config.height,true);
+   const afterFilter=await p.locator(filter).boundingBox();assert.equal(Math.abs(afterFilter.y-filterBox.y)<1,true,JSON.stringify({tab,config,filterBox,afterFilter}));assert.equal(afterFilter.y>=0&&afterFilter.y+afterFilter.height<=config.height,true);
    if(config.width===375||config.width===1440)await p.screenshot({path:path.join(output,`table-scroll-${tab}-${config.width}.png`)});
    checks.push({...config,tab,tableHeight:Math.round(initial.height),bottomGap:Math.round(config.height-initial.bottom),filtersFixed:true,columnHeadersSticky:true,horizontalScrollAligned:true,identityAndActionsFixed:true,actionsReachable:true,pageScroll:0});
   }

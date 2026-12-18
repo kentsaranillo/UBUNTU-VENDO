@@ -66,6 +66,7 @@
    if(row.cells.length!==heads.length||[...row.cells].some(cell=>cell.colSpan!==1))continue;
    for(const [index,cell]of [...row.cells].entries()){
     mark(cell,'table-pin-select',index===selection);mark(cell,'table-pin-name',index===identity);mark(cell,'table-pin-actions',index===action);
+    if(index===identity&&row.parentElement!==table.tHead&&!cell.title)cell.title=cell.textContent.trim();
     if(index===action&&row.parentElement!==table.tHead&&(cell.classList.contains('table-actions')||[...cell.children].some(child=>child.matches('button,a')))){
      const group=document.createElement('div');group.className='table-actions';
      while(cell.firstChild)group.append(cell.firstChild);
@@ -76,18 +77,20 @@
   }
   mark(table,'table-pinned',true);
   const actionCells=[...table.querySelectorAll('tbody .table-pin-actions')];
-  const buttons=[...(actionCells[0]?.querySelectorAll('button,a')||[])].filter(shown);
+  const actionGroups=actionCells.map(cell=>window.vendoTableActions?.prepare(cell)||cell.querySelector('.table-actions'));
+  const buttons=[...(actionGroups.find(group=>group&&shown(group))?.querySelectorAll('button,a')||[])].filter(shown);
   const buttonWidth=Math.max(28,...buttons.map(button=>button.getBoundingClientRect().width));
   const touch=buttonWidth>=44,gap=touch?8:4,actionStyle=getComputedStyle(heads[action<0?0:action]);
   const padding=pixels(actionStyle.paddingLeft)+pixels(actionStyle.paddingRight);
   const selectWidth=selection<0?0:touch?44:32;
-  const count=buttons.length?Math.max(1,...actionCells.map(cell=>cell.querySelector('.table-actions')?.children.length||1)):1;
+  const count=buttons.length?Math.max(1,...actionGroups.map(group=>group?.children.length||1)):1;
   const minimumActions=action<0?0:Math.min(2,count)*buttonWidth+(count>1?gap:0)+padding;
   const nameWidth=Math.max(72,Math.min(200,Math.floor(wrap.clientWidth*.3),wrap.clientWidth-selectWidth-minimumActions-48));
   set(table,'--table-pin-name-width',nameWidth+'px');set(table,'--table-select-width',selectWidth+'px');
   const left=selection<0?0:heads[selection].getBoundingClientRect().width;
   const actualNameWidth=identity<0?0:heads[identity].getBoundingClientRect().width;
   const budget=Math.max(buttonWidth,wrap.clientWidth-actualNameWidth-left-48-padding);
+  if(window.matchMedia('(max-width:767px)').matches)for(const cell of actionCells)window.vendoTableActions?.fit(cell,budget>=buttonWidth*2+gap);
   const columns=Math.min(count,Math.max(1,Math.floor((budget+gap)/(buttonWidth+gap))));
   set(table,'--table-action-columns',String(columns));set(table,'--table-action-gap',gap+'px');
   set(table,'--table-name-left',left+'px');
@@ -97,6 +100,7 @@
  }
  function layout(){
   if(document.hidden)return;
+  window.vendoTableActions?.sync();
   prepare();
   const visual=window.visualViewport,bottom=(visual?.offsetTop||0)+(visual?.height||innerHeight),offset=stickyOffset();
   const mainBottom=pixels(getComputedStyle(main).paddingBottom);
@@ -134,7 +138,7 @@
   }
  }
  function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;layout();});}
- new MutationObserver(schedule).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','open']});
+ new MutationObserver(schedule).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','open','disabled','aria-disabled']});
  watch(main);window.addEventListener('resize',schedule,{passive:true});window.addEventListener('scroll',schedule,{passive:true});
  window.visualViewport?.addEventListener('resize',schedule,{passive:true});window.visualViewport?.addEventListener('scroll',schedule,{passive:true});
  document.addEventListener('visibilitychange',schedule);document.fonts?.ready.then(schedule);schedule();
