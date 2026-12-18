@@ -101,13 +101,17 @@ jobs:
       - name: Install isolated packet-test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends iproute2 nftables python3 procps
+          sudo apt-get install -y --no-install-recommends iproute2 nftables python3 procps curl openssl iputils-ping
       - name: Check rendered subscriber and streaming rules together
         # The explicit fixture creates and removes only its two unique namespaces.
         # All packet listeners, interfaces, routes and nft rules stay inside them.
         run: sudo env "PATH=$PATH" RUN_SUBSCRIBER_DNS_NETNS=1 python3 test/subscriber-dns-netns.py
       - name: Verify restricted payment access and automatic restoration packets
         run: sudo env "PATH=$PATH" RUN_SUBSCRIBER_PAYMENT_NETNS=1 python3 test/subscriber-payment-netns.py
+      - name: Verify automatic dual-WAN outage and recovery with isolated packets
+        # The router and all three peers are unnamed private network namespaces.
+        # The fixture rejects the host namespace before creating any interface.
+        run: sudo env "PATH=$PATH" RUN_WAN_FAILOVER_NETNS=1 timeout 240s unshare -n node test/wan-failover-linux.cjs
 
   installer-fixture:
     name: Root installer rehearsal (fixture only)
