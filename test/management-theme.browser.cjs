@@ -20,7 +20,8 @@ const audit=()=>{
  }
  const overflow=document.documentElement.scrollWidth>innerWidth;
  const overflowElements=overflow?[...document.querySelectorAll('#adminMain *')].filter(e=>shown(e)&&!e.closest('.table-wrap,#portalEditorPreview')&&e.getBoundingClientRect().right>innerWidth+1).map(e=>({element:describe(e),right:e.getBoundingClientRect().right,width:e.getBoundingClientRect().width})).slice(0,15):[];
- return {overflow,overflowElements,dark,tiny,fonts,lowContrast,controlCount:controls.length};
+ const tableColumns=[...document.querySelectorAll('#adminMain .table-wrap>table')].filter(shown).map(table=>({identity:!!table.tHead?.querySelector('.table-pin-name'),columns:[...table.querySelectorAll('thead .table-pin-name,thead .table-pin-actions,tbody .table-pin-name,tbody .table-pin-actions')].every(e=>getComputedStyle(e).position==='sticky')}));
+ return {overflow,overflowElements,dark,tiny,fonts,lowContrast,controlCount:controls.length,tableColumns};
 };
 async function populate(p){
  await p.route('http://vendo.test/api/admin/**',async r=>{const u=new URL(r.request().url());let body=[];
@@ -74,6 +75,6 @@ async function populate(p){
   results.push({width,errors});await p.close();
  }
  fs.writeFileSync(path.join(output,'modules-review.json'),JSON.stringify(results,null,2));
- for(const r of results){assert.equal(r.overflow||false,false,JSON.stringify({width:r.width,tab:r.tab,section:r.section,overflow:r.overflowElements}));assert.deepEqual(r.dark||[],[],JSON.stringify(r));assert.deepEqual(r.lowContrast||[],[],JSON.stringify(r));if(r.width<768)assert.deepEqual(r.tiny||[],[],JSON.stringify(r));assert.deepEqual(r.errors||[],[],JSON.stringify(r));}
+ for(const r of results){assert.equal(r.overflow||false,false,JSON.stringify({width:r.width,tab:r.tab,section:r.section,overflow:r.overflowElements}));assert.deepEqual(r.dark||[],[],JSON.stringify(r));assert.deepEqual(r.lowContrast||[],[],JSON.stringify(r));if(r.width<768)assert.deepEqual(r.tiny||[],[],JSON.stringify(r));assert.deepEqual(r.errors||[],[],JSON.stringify(r));assert.equal((r.tableColumns||[]).every(t=>t.identity&&t.columns),true,JSON.stringify({width:r.width,tab:r.tab,section:r.section,tableColumns:r.tableColumns}));}
  console.log(JSON.stringify({pass:true,widths:[...new Set(results.map(r=>r.width))],views:results.filter(r=>r.tab).length,noOverflow:true,lightComponents:true,textContrast:true,touchTargets:true,noPageErrors:true}));
  }finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1});
