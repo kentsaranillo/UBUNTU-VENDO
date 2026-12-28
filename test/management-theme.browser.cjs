@@ -25,7 +25,8 @@ const audit=()=>{
 };
 async function populate(p){
  await p.route('http://vendo.test/api/admin/**',async r=>{const u=new URL(r.request().url());let body=[];
-  if(u.pathname.endsWith('/insights'))body={sampled_at:new Date().toISOString(),wans:[],connections:{rows:[]},ipv6:{}};
+  if(u.pathname.endsWith('/rates/profiles'))body={profiles:[],rates:[],machines:[],assignments:[]};
+  else if(u.pathname.endsWith('/insights'))body={sampled_at:new Date().toISOString(),wans:[],connections:{rows:[]},ipv6:{}};
   else if(u.pathname.endsWith('/changes'))body={changes:[],workers:[]};else if(u.pathname.endsWith('/bypass'))body={rules:[],applied:true};else if(u.pathname.endsWith('/leases'))body={leases:[]};
   else if(u.pathname.endsWith('/loyalty/rewards'))body={rewards:[{id:'hour',name:'One hour',points:50,duration_seconds:3600,enabled:true}]};
   else if(u.pathname.endsWith('/subscribers'))body={config:{enabled:true,pppoe:true,ipoe:true,parent_interface:'trunk0',vlan_id:4090,subnet:'10.50.0.0/20',gateway:'10.50.0.1',pool_start:'10.50.0.10',pool_end:'10.50.15.250'},accounts:[{id:1,kind:'pppoe',username:'test-customer',label:'Test customer',enabled:true,ip_address:'10.50.0.10',password_set:true}],runtime:{state:'applied',sessions:[]},engine_installed:true};

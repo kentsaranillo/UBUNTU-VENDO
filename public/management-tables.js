@@ -85,12 +85,13 @@
   const selectWidth=selection<0?0:touch?44:32;
   const count=buttons.length?Math.max(1,...actionGroups.map(group=>group?.children.length||1)):1;
   const minimumActions=action<0?0:Math.min(2,count)*buttonWidth+(count>1?gap:0)+padding;
-  const nameWidth=Math.max(72,Math.min(200,Math.floor(wrap.clientWidth*.3),wrap.clientWidth-selectWidth-minimumActions-48));
+  const approved=document.body.classList.contains('ks-approved');
+  const nameWidth=Math.max(72,Math.min(approved?(touch?145:190)-selectWidth:200,approved?200:Math.floor(wrap.clientWidth*.3),wrap.clientWidth-selectWidth-minimumActions-48));
   set(table,'--table-pin-name-width',nameWidth+'px');set(table,'--table-select-width',selectWidth+'px');
   const left=selection<0?0:heads[selection].getBoundingClientRect().width;
   const actualNameWidth=identity<0?0:heads[identity].getBoundingClientRect().width;
   const budget=Math.max(buttonWidth,wrap.clientWidth-actualNameWidth-left-48-padding);
-  if(window.matchMedia('(max-width:767px)').matches)for(const cell of actionCells)window.vendoTableActions?.fit(cell,budget>=buttonWidth*2+gap);
+  if(approved||window.matchMedia('(max-width:767px)').matches)for(const cell of actionCells)window.vendoTableActions?.fit(cell,budget>=buttonWidth*2+gap);
   const columns=Math.min(count,Math.max(1,Math.floor((budget+gap)/(buttonWidth+gap))));
   set(table,'--table-action-columns',String(columns));set(table,'--table-action-gap',gap+'px');
   set(table,'--table-name-left',left+'px');

@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.48.0" defer>
+<script src="/assets/admin.js?v=481.48.0" defer>
 </script>
 <script src="/assets/remote-access.js?v=2" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
@@ -30,17 +30,19 @@
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=6">
 <script src="/assets/admin-workspace.js?v=12" defer></script>
 <link rel="stylesheet" href="/assets/network-ops.css?v=4"><script src="/assets/network-ops.js?v=7" defer></script><script src="/assets/network-customers.js?v=1" defer></script>
-<link rel="stylesheet" href="/assets/network-control-center.css?v=3"><script src="/assets/network-control-center.js?v=3" defer></script>
+<link rel="stylesheet" href="/assets/network-control-center.css?v=3"><script src="/assets/network-control-center.js?v=481" defer></script>
 <script src="/assets/admin-loyalty.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/admin-operations.css?v=3">
 <link rel="stylesheet" href="/assets/subscribers.css?v=1"><script src="/assets/subscribers.js?v=4" defer></script>
 <link rel="stylesheet" href="/assets/admin-reference.css?v=1">
 <link rel="stylesheet" href="/assets/management-ui.css?v=8">
 <script src="/assets/admin-reference.js?v=2" defer></script>
-<script src="/assets/table-row-actions.js?v=1" defer></script>
-<script src="/assets/management-tables.js?v=5" defer></script>
+<script src="/assets/table-row-actions.js?v=481" defer></script>
+<script src="/assets/management-tables.js?v=481" defer></script>
 <link rel="stylesheet" href="/assets/kingsos-console.css?v=1">
 <script src="/assets/station-tools.js?v=1" defer></script>
+<link rel="stylesheet" href="/assets/kingsos-layout.css?v=1">
+<script src="/assets/kingsos-layout.js?v=1" defer></script>
 </head>
 <body class="admin-page">
 <section id="loginView" class="login-view"><div class="login-intro"><div class="brand-mark" aria-hidden="true">K</div><p class="eyebrow">KINGSLINK OPERATIONS</p><h2>Your network.<br>One clear view.</h2><p>Manage stations, track your network and keep daily operations moving from one place.</p><div class="login-features"><span>Live network</span><span>Vendo stations</span><span>Sales &amp; vouchers</span></div></div>
@@ -198,9 +200,9 @@
 <thead>
 <tr>
 <th class="selection-column"><span class="workspace-sr-only">Select customer</span></th>
-<th>Customer</th>
-<th>Station</th>
+<th>Client</th>
 <th>Status</th>
+<th>Station</th>
 <th>Remaining</th>
 <th title="Accepted pulse records for the latest purchase">Coin pulses</th>
 <th title="Credited duration and date of the latest coin or voucher purchase">Purchased time</th>
@@ -898,6 +900,7 @@
 </article>
 </section>
 <section id="systemTab" class="tab-panel">
+<div id="generalSettingsPanel" class="ks2-settings-grid"><section class="ks2-panel"><header><h2>Gateway</h2></header><div id="ks2GatewaySettings" class="ks2-settings-body"></div><footer class="ks2-settings-footer"><button type="submit" form="settingsForm" class="button primary" id="ks2SaveGeneral">Save changes</button></footer></section><section class="ks2-panel"><header><h2>Customer access</h2></header><div id="ks2AccessSettings" class="ks2-settings-body"></div></section><section class="ks2-panel"><header><h2>System information</h2></header><div id="ks2SystemInfo" class="ks2-settings-body"></div></section></div>
   <article id="accessControlPanel" class="panel section-gap">
     <div class="panel-head">
       <div>
