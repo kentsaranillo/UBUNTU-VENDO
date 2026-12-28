@@ -302,4 +302,6 @@ body.ks-approved #adminApp #adminMain .ks2-record-panel td.session-usage>span{di
 
 body.ks-approved :is(.table-actions-compact,.table-row-menu) svg{fill:none!important;stroke:currentColor!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important}
 
+body.ks-approved #adminApp #adminMain .ks2-record-panel td[colspan]{text-align:left!important;padding-left:14px!important;color:var(--muted)!important}
+
 }
