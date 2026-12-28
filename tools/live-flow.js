@@ -1,6 +1,6 @@
 'use strict';
 // Connection metadata and counter deltas only. No packet payloads or access-rule changes.
-const {isIPv4}=require('node:net'),{markFor}=require('./sticky-wan'),{range}=require('./network-insights');
+const {isIPv4}=require('node:net'),{markFor}=require('./sticky-wan'),{range}=require('./network-insights'),{fresh}=require('./network-freshness');
 const LIMIT=5000,STALE_MS=20000;
 const integer=v=>/^\d+$/.test(String(v))&&Number.isSafeInteger(Number(v))?Number(v):null;
 const number=v=>String(v).split('.').reduce((n,x)=>n*256+Number(x),0);
@@ -46,7 +46,8 @@ function createSampler(){
   });
   const wanRows=wans.map(w=>{
    const current=interfaces.find(i=>i.interface===w.interface),old=previousWans.get(w.interface),valid=Boolean(validTime&&current&&old&&current.ifindex===old.ifindex&&['rx_bytes','tx_bytes'].every(k=>Number.isSafeInteger(current[k])&&Number.isSafeInteger(old[k])&&current[k]>=old[k]));
-   return {interface:w.interface,online:typeof w.online==='boolean'?w.online:null,draining:w.draining===true,flow_count:rows.filter(r=>r.wan===w.interface).length,rx_bps:valid?Math.round((current.rx_bytes-old.rx_bytes)*8/elapsed):null,tx_bps:valid?Math.round((current.tx_bytes-old.tx_bytes)*8/elapsed):null};
+   const healthFresh=fresh(w.last_checked,30000,at);
+   return {interface:w.interface,online:healthFresh&&typeof w.online==='boolean'?w.online:null,stale:!healthFresh,draining:w.draining===true,flow_count:rows.filter(r=>r.wan===w.interface).length,rx_bps:valid?Math.round((current.rx_bytes-old.rx_bytes)*8/elapsed):null,tx_bps:valid?Math.round((current.tx_bytes-old.tx_bytes)*8/elapsed):null};
   });
   const point={at:new Date(at).toISOString(),download_bps:wanRows.every(w=>w.rx_bps!==null)&&wanRows.length?wanRows.reduce((n,w)=>n+w.rx_bps,0):null,upload_bps:wanRows.every(w=>w.tx_bps!==null)&&wanRows.length?wanRows.reduce((n,w)=>n+w.tx_bps,0):null};
   history=[...history.filter(h=>at-Date.parse(h.at)<300000),point].slice(-60);previous=next;previousWans=new Map(interfaces.map(i=>[i.interface,i]));lastAt=at;
