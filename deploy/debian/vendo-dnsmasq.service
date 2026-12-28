@@ -2,7 +2,8 @@
 StartLimitIntervalSec=0
 Description=VendoOS DHCP and captive DNS
 After=vendo-network.service vendo-vlan-sync.service
-Requires=vendo-network.service vendo-vlan-sync.service
+Requires=vendo-network.service
+Wants=vendo-vlan-sync.service
 
 [Service]
 Type=simple
