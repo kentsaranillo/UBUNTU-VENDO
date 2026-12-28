@@ -1,0 +1,90 @@
+[
+  {
+    "width": 375,
+    "route": [
+      "overview"
+    ],
+    "violations": []
+  },
+  {
+    "width": 375,
+    "route": [
+      "users"
+    ],
+    "violations": []
+  },
+  {
+    "width": 375,
+    "route": [
+      "rates",
+      "Station profiles"
+    ],
+    "violations": []
+  },
+  {
+    "width": 375,
+    "route": [
+      "network",
+      "Health"
+    ],
+    "violations": []
+  },
+  {
+    "width": 375,
+    "route": [
+      "system"
+    ],
+    "violations": []
+  },
+  {
+    "width": 375,
+    "route": [
+      "portal"
+    ],
+    "violations": []
+  },
+  {
+    "width": 1440,
+    "route": [
+      "overview"
+    ],
+    "violations": []
+  },
+  {
+    "width": 1440,
+    "route": [
+      "users"
+    ],
+    "violations": []
+  },
+  {
+    "width": 1440,
+    "route": [
+      "rates",
+      "Station profiles"
+    ],
+    "violations": []
+  },
+  {
+    "width": 1440,
+    "route": [
+      "network",
+      "Health"
+    ],
+    "violations": []
+  },
+  {
+    "width": 1440,
+    "route": [
+      "system"
+    ],
+    "violations": []
+  },
+  {
+    "width": 1440,
+    "route": [
+      "portal"
+    ],
+    "violations": []
+  }
+]

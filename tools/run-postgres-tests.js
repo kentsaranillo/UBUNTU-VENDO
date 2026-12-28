@@ -38,6 +38,7 @@ const files=[
   "staff-portals.test.js",
   "station-clients.test.js",
   "station-ping.test.js",
+  "station-tools.test.js",
   "sticky-wan.test.js",
   "streaming-routing.test.js",
   "subscriber-accounting.test.js",

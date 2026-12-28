@@ -1,0 +1,1878 @@
+{
+  "pass": true,
+  "screens": 41,
+  "viewports": [
+    375,
+    414,
+    768,
+    1024,
+    1440
+  ],
+  "checks": 205,
+  "flows": [
+    "table search",
+    "selection",
+    "coin trace",
+    "rate profile preview and apply",
+    "voucher generation",
+    "subscriber suspension",
+    "coin simulation",
+    "diagnostic",
+    "sticky headers and columns",
+    "mobile menu"
+  ],
+  "sticky": {
+    "identity": true,
+    "actions": true,
+    "header": true
+  },
+  "externalRequests": [],
+  "pageErrors": [],
+  "results": [
+    {
+      "width": 375,
+      "route": "overview",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "users",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "stations",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "stations/Coin trace",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "rates",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "rates/Points rewards",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "rates/Station profiles",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "vouchers",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "vouchers/Print templates",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "sellers",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "sellers/Collectors",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "sales",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "sales/Daily report",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "collections",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "collections/Station balances",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "network",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "network/WAN/Uplinks",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "network/WAN/Interfaces",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "network/WAN/Routing",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "network/WAN/QoS",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "network/Customers/DHCP leases",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "network/Customers/VLANs",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "network/Customers/Internet bypass",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "network/Customers/IPoE / PPPoE",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "network/Diagnostics",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "network/Changes",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "system",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "system/Portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "system/Team",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "system/Backups",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "system/Firmware",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "system/API access",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "system/Remote access",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "system/Updates",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "activity",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "portal/Neon",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "portal/Ad showcase",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "portal/Seller portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "portal/Collector portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 375,
+      "route": "portal/Login",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "overview",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "users",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "stations",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "stations/Coin trace",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "rates",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "rates/Points rewards",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "rates/Station profiles",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "vouchers",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "vouchers/Print templates",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "sellers",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "sellers/Collectors",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "sales",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "sales/Daily report",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "collections",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "collections/Station balances",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "network",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "network/WAN/Uplinks",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "network/WAN/Interfaces",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "network/WAN/Routing",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "network/WAN/QoS",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "network/Customers/DHCP leases",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "network/Customers/VLANs",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "network/Customers/Internet bypass",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "network/Customers/IPoE / PPPoE",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "network/Diagnostics",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "network/Changes",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "system",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "system/Portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "system/Team",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "system/Backups",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "system/Firmware",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "system/API access",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "system/Remote access",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "system/Updates",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "activity",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "portal/Neon",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "portal/Ad showcase",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "portal/Seller portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "portal/Collector portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 414,
+      "route": "portal/Login",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "overview",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "users",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "stations",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "stations/Coin trace",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "rates",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "rates/Points rewards",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "rates/Station profiles",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "vouchers",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "vouchers/Print templates",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "sellers",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "sellers/Collectors",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "sales",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "sales/Daily report",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "collections",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "collections/Station balances",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "network",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "network/WAN/Uplinks",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "network/WAN/Interfaces",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "network/WAN/Routing",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "network/WAN/QoS",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "network/Customers/DHCP leases",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "network/Customers/VLANs",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "network/Customers/Internet bypass",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "network/Customers/IPoE / PPPoE",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "network/Diagnostics",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "network/Changes",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "system",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "system/Portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "system/Team",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "system/Backups",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "system/Firmware",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "system/API access",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "system/Remote access",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "system/Updates",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "activity",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "portal/Neon",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "portal/Ad showcase",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "portal/Seller portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "portal/Collector portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 768,
+      "route": "portal/Login",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "overview",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "users",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "stations",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "stations/Coin trace",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "rates",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "rates/Points rewards",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "rates/Station profiles",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "vouchers",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "vouchers/Print templates",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "sellers",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "sellers/Collectors",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "sales",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "sales/Daily report",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "collections",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "collections/Station balances",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "network",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "network/WAN/Uplinks",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "network/WAN/Interfaces",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "network/WAN/Routing",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "network/WAN/QoS",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "network/Customers/DHCP leases",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "network/Customers/VLANs",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "network/Customers/Internet bypass",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "network/Customers/IPoE / PPPoE",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "network/Diagnostics",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "network/Changes",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "system",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "system/Portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "system/Team",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "system/Backups",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "system/Firmware",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "system/API access",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "system/Remote access",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "system/Updates",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "activity",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "portal/Neon",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "portal/Ad showcase",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "portal/Seller portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "portal/Collector portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1024,
+      "route": "portal/Login",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "overview",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "users",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "stations",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "stations/Coin trace",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "rates",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "rates/Points rewards",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "rates/Station profiles",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "vouchers",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "vouchers/Print templates",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "sellers",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "sellers/Collectors",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "sales",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "sales/Daily report",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "collections",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "collections/Station balances",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "network",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "network/WAN/Uplinks",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "network/WAN/Interfaces",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "network/WAN/Routing",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "network/WAN/QoS",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "network/Customers/DHCP leases",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "network/Customers/VLANs",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "network/Customers/Internet bypass",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "network/Customers/IPoE / PPPoE",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "network/Diagnostics",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "network/Changes",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "system",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "system/Portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "system/Team",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "system/Backups",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "system/Firmware",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "system/API access",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "system/Remote access",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "system/Updates",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "activity",
+      "overflow": false,
+      "content": true,
+      "table": true,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "portal/Neon",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "portal/Ad showcase",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "portal/Seller portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "portal/Collector portal",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    },
+    {
+      "width": 1440,
+      "route": "portal/Login",
+      "overflow": false,
+      "content": true,
+      "table": false,
+      "blank": false,
+      "broken": []
+    }
+  ]
+}

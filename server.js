@@ -432,6 +432,16 @@ CREATE INDEX IF NOT EXISTS sales_machine_created ON sales(machine_id,created_at)
 CREATE INDEX IF NOT EXISTS sales_client_latest_purchase ON sales(zone_id,client_mac,id DESC) WHERE method IN ('coin','voucher') AND credited_seconds>0;
 CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at);
 `);
+  await require('./tools/station-rate-profiles').initialize(db);
+  const stationRateProfiles=require('./tools/station-rate-profiles').create({db,json,readBody,event});
+  const coinTrace=require('./tools/coin-trace');await coinTrace.initialize(db);
+  const coinTraceWriter=coinTrace.createWriter(db,{log:message=>console.error(message)});
+  const coinTraceApi=coinTrace.createApi({db,json});
+  const coinTraceObserver=coinTrace.createGatewayObserver({db,writer:coinTraceWriter,readAllowed:async()=>{
+    const {promisify}=require('node:util');const {stdout}=await promisify(require('node:child_process').execFile)('/usr/sbin/nft',['-j','list','set','inet','vendo','allowed_macs'],{timeout:1500,maxBuffer:2e6});
+    const set=JSON.parse(stdout).nftables.map(item=>item.set).find(Boolean);return new Set((set?.elem||[]).map(e=>typeof e==='string'?e:e?.elem?.val||e?.val).filter(v=>typeof v==='string').map(v=>v.toLowerCase()));
+  }});
+  if(process.platform==='linux'&&process.env.COIN_TRACE_GATEWAY_OBSERVER!=='0')coinTraceObserver.start();
   await db.prepare(`UPDATE access_entitlements SET identity_id=(SELECT d.id FROM device_identities d WHERE d.zone_id=access_entitlements.zone_id AND d.last_mac=access_entitlements.client_mac ORDER BY d.updated_at DESC LIMIT 1) WHERE identity_id IS NULL`).run();
   await db.prepare(`INSERT OR IGNORE INTO device_mac_history(identity_id,zone_id,mac,first_seen_at,last_seen_at) SELECT id,zone_id,last_mac,created_at,updated_at FROM device_identities`).run();
   const seedSetting = db.prepare(`INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING`);
@@ -1296,6 +1306,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   }
   async function machineRows() {
     const stationPing=require('./tools/station-ping'),pingCache=stationPing.readCache(fs);
+    const profiles=await require('./tools/station-rate-profiles').assignmentStates(db),profileMap=new Map(profiles.map(p=>[p.machine_id,p]));
     return (await db.query(MACHINE_ROWS_SQL,[onlineCutoff(),nowIso()]).then(result=>result.rows)).map(row => {
       try {
         row.telemetry = JSON.parse(row.last_status_json || '{}');
@@ -1303,6 +1314,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         row.telemetry = {};
       }
       row.ping=stationPing.forStation(pingCache,row);
+      row.rate_profile=profileMap.get(Number(row.id))||null;
       return row;
     });
   }
@@ -1668,7 +1680,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   }
   const deviceSlotState=new Map();
   const coinUpdates=require('./coin-updates').createCoinUpdates({streams:coinSessionStreams,read:id=>db.prepare('SELECT * FROM coin_sessions WHERE id=?').get(id),view:sessionView});
-  async function publishCoinSession(id){return coinUpdates.publish(id);}
+  async function publishCoinSession(id){const result=await coinUpdates.publish(id);if(result?.status==='completed')coinTraceWriter.mark(Number(id),'credited');return result;}
   async function openCoinSessionStream(req,res,row){return coinUpdates.subscribe(req,res,row.id);}
   let cleaning = false,
     lastCleanupAt = 0,
@@ -2642,6 +2654,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         return json(res, 200, await accessState((await requestZone(req)).id, mac));
       }
       if (method === 'POST' && pathname === '/api/public/sessions') {
+        const traceRequestedAt=nowIso();
         const mac = await requireMac(req, res);
         if (!mac) return;
         if ((await accessState((await requestZone(req)).id, mac)).status === 'blocked') return json(res, 403, {
@@ -2671,6 +2684,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
             token,
             ...(await sessionView(await db.prepare('SELECT * FROM coin_sessions WHERE id=?').get(result.lastInsertRowid)))
           };});
+          coinTraceWriter.mark(created.id,'opened',{},traceRequestedAt);
           return json(res,201,created);
         } catch (error) {
           if (String(error.message).includes('UNIQUE')) return json(res, 409, {
@@ -2797,6 +2811,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         }));
         if (commands.length) await db.prepare(`UPDATE hardware_commands SET status='delivered',delivered_at=? WHERE status='pending' AND id IN (${commands.map(() => '?').join(',')})`).run(now, ...commands.map(command => command.id));
         const active = await db.prepare(`SELECT id,client_mac,lease_expires_at FROM coin_sessions WHERE machine_id=? AND status='open' AND lease_expires_at>?`).get(machine.id, nowIso());
+        if(active){coinTraceWriter.mark(active.id,'enable_requested');if(hasSlotReport&&slotReport.enabled&&slotReport.session_id===Number(active.id))coinTraceWriter.mark(active.id,'slot_enabled');}
         if(hasSlotReport)slotReport.requested_session_id=Number(active?.id)||0;
         if(hasSlotReport&&active&&(!previousSlot||previousSlot.enabled!==slotReport.enabled||previousSlot.session_id!==slotReport.session_id))publishCoinSession(active.id).catch(()=>{});
         return json(res, 200, {
@@ -2838,6 +2853,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           pulseId,
           valueCentavos: value
         });
+        if(!result.duplicate)coinTraceWriter.mark(result.session.id,'pulse_received',{report:'device_pulse_report'});
         const snapshot=await publishCoinSession(result.session.id);
         return json(res,200,snapshot);
       }
@@ -2912,6 +2928,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       }
       if(currentAdmin&&await subscriberApi(req,res,method,pathname,currentAdmin))return;
       if(currentAdmin&&await integrationApi.admin(req,res,method,pathname,currentAdmin))return;
+      if(currentAdmin&&await stationRateProfiles.handle(req,res,method,pathname,currentAdmin))return;
+      if(currentAdmin&&await coinTraceApi(req,res,method,pathname,url))return;
       if(currentAdmin&&await networkOps.handle(req,res,method,pathname,url,currentAdmin))return;
       if(currentAdmin&&await tr069NetworkApi(req,res,method,pathname,currentAdmin))return;
       if(pathname==='/api/admin/loyalty/rewards'){const loyalty=require('./tools/loyalty');if(method==='GET')return json(res,200,{rewards:await loyalty.rewards(db)});if(method==='PUT'){const body=await readBody(req),rows=loyalty.validate(body.rewards);await db.transaction(async()=>{await db.prepare('INSERT INTO settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at').run('loyalty_rewards',JSON.stringify(rows),nowIso());await event('info','loyalty.rewards_updated','Points rewards updated',{actor:currentAdmin.username,count:rows.length});});return json(res,200,{rewards:rows});}}
@@ -4636,9 +4654,11 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   const usageSampler = setInterval(()=>sampleSystemUsage().catch(()=>console.error('Usage sampling failed')), 2000);
   server.listen(PORT, HOST, () => console.log(`Debian KingsOS listening on http://${HOST}:${PORT}`));
   function shutdown() {
+    coinTraceObserver.stop();
     clearInterval(maintenance);
     clearInterval(usageSampler);
     server.close(async () => {
+      await coinTraceWriter.close();
       await db.close();
       process.exit(0);
     });

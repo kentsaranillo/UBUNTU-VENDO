@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102033">
+<meta name="description" content="KingsOS interactive GUI mockup. All figures and interactions use sample data only.">
+<title>KingsOS · Design preview</title>
+<!-- STYLE -->
+</head>
+<body>
+<a class="skip" href="#content">Skip to workspace</a>
+<button class="nav-backdrop" id="navBackdrop" aria-label="Close menu" hidden></button>
+<aside class="sidebar" id="sidebar" aria-label="Main navigation">
+  <a class="brand" href="#overview"><span class="brand-symbol" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="m4 10 12-7 12 7-12 7Z" fill="currentColor"/><path d="m4 16 12 7 12-7M4 22l12 7 12-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg></span><strong>KingsOS</strong></a>
+  <nav id="navigation"></nav>
+  <div class="sidebar-bottom">
+    <button class="portal-link" data-route="portal"><span data-icon="wifi"></span> Customer portal <span data-icon="arrow-up-right"></span></button>
+    <div class="server-status"><span class="dot"></span><span>Gateway online<small>172.16.20.11 · Sample network</small></span><span data-icon="shield"></span></div>
+    <div class="account"><span class="avatar">AD</span><span><strong>Admin</strong><small>Owner</small></span><button class="dark-icon" data-action="refresh" aria-label="Refresh dashboard" title="Refresh dashboard"><span data-icon="refresh"></span></button><button class="dark-icon" data-action="signout" aria-label="Preview login" title="Preview login"><span data-icon="logout"></span></button></div>
+  </div>
+</aside>
+<main class="main">
+  <header class="topbar">
+    <div class="breadcrumbs"><button id="menuToggle" class="icon-btn menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar"><span data-icon="panel"></span></button><span class="crumb-parent">Workspace</span><span class="crumb-chevron" data-icon="chevron-right"></span><strong id="crumb">Overview</strong></div>
+    <div class="topbar-right"><div class="global-search"><span data-icon="search"></span><input id="moduleSearch" aria-label="Find module" placeholder="Find a module…" autocomplete="off"><kbd>⌘ K</kbd><div id="searchResults" class="search-results" hidden></div></div><span class="preview-tag">Design preview</span><button class="icon-btn" data-route="activity" aria-label="View activity" title="Activity"><span data-icon="bell"></span><i class="notification-dot"></i></button></div>
+  </header>
+  <div class="workspace" id="content" tabindex="-1"></div>
+</main>
+<dialog id="dialog" aria-labelledby="dialogTitle"><form id="dialogForm"><header class="dialog-head"><div><span class="eyebrow" id="dialogEyebrow">SAMPLE DATA</span><h2 id="dialogTitle"></h2></div><button type="button" class="icon-btn" data-close aria-label="Close dialog"><span data-icon="x"></span></button></header><div class="dialog-body" id="dialogBody"></div><footer class="dialog-footer" id="dialogFooter"></footer></form></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<noscript>This interactive mockup requires JavaScript. It contains sample data and never connects to your server.</noscript>
+<!-- SCRIPT -->
+</body>
+</html>

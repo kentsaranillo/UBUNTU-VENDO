@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=kingsos-1" defer>
+<script src="/assets/admin.js?v=0.48.0" defer>
 </script>
 <script src="/assets/remote-access.js?v=2" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
@@ -38,7 +38,9 @@
 <link rel="stylesheet" href="/assets/management-ui.css?v=8">
 <script src="/assets/admin-reference.js?v=2" defer></script>
 <script src="/assets/table-row-actions.js?v=1" defer></script>
-<script src="/assets/management-tables.js?v=4" defer></script>
+<script src="/assets/management-tables.js?v=5" defer></script>
+<link rel="stylesheet" href="/assets/kingsos-console.css?v=1">
+<script src="/assets/station-tools.js?v=1" defer></script>
 </head>
 <body class="admin-page">
 <section id="loginView" class="login-view"><div class="login-intro"><div class="brand-mark" aria-hidden="true">K</div><p class="eyebrow">KINGSLINK OPERATIONS</p><h2>Your network.<br>One clear view.</h2><p>Manage stations, track your network and keep daily operations moving from one place.</p><div class="login-features"><span>Live network</span><span>Vendo stations</span><span>Sales &amp; vouchers</span></div></div>
@@ -242,7 +244,7 @@
 </section>
 <section id="stationsTab" class="tab-panel operations-view">
 
-<article class="panel section-gap">
+<article id="stationListPanel" class="panel section-gap">
 <div class="panel-head">
 <span id="stationCount" class="workspace-sr-only"></span><span id="stationClientsUpdated" class="workspace-sr-only" role="status"></span>
 <label class="operations-search"><span class="workspace-sr-only">Find a station</span><input id="stationSearch" class="search-input" type="search" placeholder="Name, IP or location" aria-label="Search vendo stations"></label>
@@ -270,6 +272,13 @@
 </div>
 </article>
 
+<article id="coinTracePanel" class="panel ks-record-panel">
+<div class="panel-head"><h2>Coin trace</h2><button id="coinTraceRefresh" class="mini-button" type="button">Refresh</button></div>
+<div class="filter-bar ks-filter"><label><span class="workspace-sr-only">Find coin session</span><input id="coinTraceSearch" type="search" placeholder="Session, MAC, IP or station"></label><label><span class="workspace-sr-only">Coin session status</span><select id="coinTraceStatus"><option value="">All statuses</option><option value="open">Open</option><option value="completed">Credited</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option></select></label><label><span class="workspace-sr-only">Coin station</span><select id="coinTraceStation"><option value="">All stations</option></select></label></div>
+<p id="coinTraceMessage" role="status" class="muted"></p>
+<div class="table-wrap"><table><thead><tr><th>Client</th><th>Session</th><th>Station</th><th>Amount</th><th>Time credited</th><th>Opened</th><th>Status</th><th>Actions</th></tr></thead><tbody id="coinTraceBody"></tbody></table></div>
+<div class="ks-table-foot"><span id="coinTraceCount" class="muted"></span><div><button id="coinTraceFirst" type="button" class="mini-button">Newest</button><button id="coinTraceNext" type="button" class="mini-button">Older</button></div></div>
+</article>
 </section>
 <section id="ratesTab" class="tab-panel">
 <article class="panel rate-management"><div class="panel-head"><h2>WiFi rates &amp; points</h2></div>
@@ -322,6 +331,10 @@
 </div>
 <small id="rateCount" class="muted">
 </small>
+</article>
+<article id="stationProfilesPanel" class="panel">
+<div class="panel-head"><h2>Station rate profiles</h2><div class="table-actions"><button id="refreshRateProfiles" type="button" class="mini-button">Refresh</button><button id="addRateProfile" type="button" class="button primary">New profile</button></div></div>
+<p id="rateProfilesMessage" class="muted" role="status"></p><div id="rateProfilesList" class="ks-profile-grid"></div>
 </article>
 <details id="loyaltyRewardsPanel" class="panel section-gap"><summary><strong>Points redemption rewards</strong><span class="muted">Manage points → WiFi time</span></summary><div class="panel-head"><h3>Redeem points for WiFi time</h3><button id="reloadRewards" type="button" class="mini-button">Refresh</button></div><p class="muted">Cash rates above award points. These rewards define the points customers spend for time. Customers tap REWARDS in any portal.</p><form id="rewardForm" class="form-panel"><input name="id" type="hidden"><div class="form-row"><label>Reward name<input name="name" maxlength="80" required placeholder="30-minute reward"></label><label>Points required<input name="points" type="number" min="1" max="1000000" value="100" required></label></div><div class="form-row"><label>Days<input name="days" type="number" min="0" value="0" required></label><label>Hours<input name="hours" type="number" min="0" max="23" value="0" required></label><label>Minutes<input name="minutes" type="number" min="0" max="59" value="30" required></label><label>Seconds<input name="seconds" type="number" min="0" max="59" value="0" required></label></div><div class="form-row"><label>Speed<input name="rate_limit" value="5M/5M" required></label><label class="check-row"><input name="enabled" type="checkbox" checked>Enabled</label></div><div class="table-actions"><button type="submit" class="button primary">Save reward</button><button id="resetReward" type="button" class="mini-button">New reward</button></div></form><p id="rewardsAdminMessage" role="status"></p><div class="table-wrap"><table><thead><tr><th>Reward</th><th>Points</th><th>WiFi time</th><th>State</th><th>Actions</th></tr></thead><tbody id="rewardsAdminList"></tbody></table></div></details>
 <div id="rateModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="rateModalTitle">
@@ -490,7 +503,7 @@
 <h2>Seller performance</h2>
 </div>
 </div>
-<div id="sellerList" class="health-list">
+<div id="sellerList" class="table-wrap">
 </div>
 </article>
 </div>
@@ -1248,7 +1261,7 @@
 <h2>System activity</h2>
 </div>
 </div>
-<div id="eventList" class="activity-list">
+<div id="eventList" class="table-wrap">
 </div>
 </article>
 </section>
