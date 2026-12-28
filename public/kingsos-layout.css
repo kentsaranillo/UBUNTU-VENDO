@@ -304,4 +304,61 @@ body.ks-approved :is(.table-actions-compact,.table-row-menu) svg{fill:none!impor
 
 body.ks-approved #adminApp #adminMain .ks2-record-panel td[colspan]{text-align:left!important;padding-left:14px!important;color:var(--muted)!important}
 
+/* Critical station tools use their own query controls and one server-backed pager. */
+body.ks-approved #adminApp #stationsTab>.ks2-trace-toolbar{display:none!important}
+body.ks-approved #adminApp #stationsTab[data-subsection=trace]>.ks2-toolbar:not(.ks2-trace-toolbar){display:none!important}
+body.ks-approved #adminApp #stationsTab[data-subsection=trace]>.ks2-trace-toolbar{display:flex!important}
+body.ks-approved #adminApp #coinTraceRefresh,body.ks-approved #adminApp #refreshRateProfiles{display:none!important}
+body.ks-approved[data-ks-module=stations][data-ks-section=trace] #adminApp #coinTraceRefresh,body.ks-approved[data-ks-module=rates][data-ks-section=profiles] #adminApp #refreshRateProfiles{display:inline-flex!important}
+body.ks-approved:is([data-ks-module=stations][data-ks-section=trace],[data-ks-module=rates][data-ks-section=profiles]) #adminApp .ks2-head-actions>[data-ks2=refresh]{display:none!important}
+body.ks-approved #adminApp #coinTraceMessage:empty,body.ks-approved #adminApp #rateProfilesMessage:empty{display:none!important}
+body.ks-approved #adminApp #coinTraceMessage{margin:0 0 8px!important;font-size:11px!important}
+body.ks-approved #adminApp #coinTraceCount{white-space:nowrap!important}
+body.ks-approved #adminApp #coinTraceFirst:disabled{display:none!important}
+body.ks-approved #adminApp #coinTraceFirst{font-size:10px!important;min-height:25px!important;padding:3px 7px!important;width:auto!important}
+body.ks-approved #adminApp #coinTracePanel td.ks-trace-identity small{max-width:165px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+body.ks-approved #adminApp .ks-trace-reports{font-size:10px!important;color:var(--muted)!important}
+body.ks-approved #adminApp #coinTracePanel td .ks-icon{display:inline-flex!important;justify-content:center!important;align-items:center!important;width:29px!important;min-width:29px!important;min-height:29px!important;height:29px!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;color:#617a91!important}
+body.ks-approved #adminApp #coinTracePanel td .ks-icon svg{fill:none!important;stroke:currentColor!important;stroke-width:1.7!important;width:15px!important;height:15px!important}
+body.ks-approved #adminApp #rateProfilesList .ks-profile-card{padding:15px!important;gap:14px!important;align-self:start!important}
+body.ks-approved #adminApp #rateProfilesList .ks-profile-card.assigned{border-color:#78cdb8!important}
+body.ks-approved #adminApp #rateProfilesList .ks-profile-card.needs-reapply{border-color:#e0b970!important}
+body.ks-approved #adminApp #rateProfilesList .ks-profile-heading h3{font-size:13px!important;margin:0!important;line-height:1.45!important}
+body.ks-approved #adminApp #rateProfilesList .ks-profile-heading small{font-size:10px!important;line-height:1.4!important}
+body.ks-approved #adminApp #rateProfilesList .ks-profile-symbol{width:32px!important;height:32px!important;border-radius:7px!important}
+body.ks-approved #adminApp #rateProfilesList .ks-profile-rates>div{grid-template-columns:auto minmax(0,1fr)!important;min-height:32px!important;padding:7px 10px!important;gap:0 10px!important;align-items:center!important}
+body.ks-approved #adminApp #rateProfilesList .ks-profile-price{display:flex!important;gap:6px!important;align-items:baseline!important;text-align:left!important;white-space:nowrap!important}
+body.ks-approved #adminApp #rateProfilesList .ks-profile-price strong{font-size:11px!important;font-weight:550!important}
+body.ks-approved #adminApp #rateProfilesList .ks-profile-price small{display:inline!important;font-size:9px!important;white-space:nowrap!important}
+body.ks-approved #adminApp #rateProfilesList .ks-profile-rates>div>span:last-child{font-size:10px!important;white-space:nowrap!important}
+body.ks-approved #adminApp #rateProfilesList .ks-profile-footer{font-size:10px!important}
+body.ks-approved #adminApp #rateProfilesList .ks-profile-footer button{font-size:10px!important;min-height:33px!important}
+body.ks-approved #adminApp #rateProfilesList .ks-icon{width:34px!important;min-width:34px!important;height:34px!important;min-height:34px!important}
+@media(max-width:900px){
+ body.ks-approved #adminApp #rateProfilesList .ks-icon{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important}
+ body.ks-approved #adminApp #rateProfilesList .ks-profile-footer button{min-height:44px!important}
+ body.ks-approved #adminApp #coinTraceFirst{min-height:44px!important}
+}
+@media(max-width:767px){
+ body.ks-approved #adminApp #coinTracePanel td .ks-icon{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important}
+ body.ks-approved #adminApp #coinTracePanel td.ks-trace-identity small{max-width:125px!important}
+}
+@media(max-width:520px){
+ body.ks-approved #adminApp #stationsTab[data-subsection=trace]>.ks2-trace-toolbar{display:grid!important;grid-template-columns:minmax(0,1fr) 114px!important;gap:6px!important}
+ body.ks-approved #adminApp #ks2TraceToolbar>.ks2-search{grid-column:1!important;width:100%!important;min-width:0!important}
+ body.ks-approved #adminApp #ks2TraceToolbar>#coinTraceStatus{grid-column:2!important;grid-row:1!important;max-width:114px!important;width:114px!important}
+ body.ks-approved #adminApp #ks2TraceToolbar>#coinTraceStation{grid-column:1!important;grid-row:2!important;max-width:130px!important;width:130px!important}
+ body.ks-approved #adminApp #ks2TraceToolbar>.ks2-toolbar-actions{grid-column:2!important;grid-row:2!important;justify-self:end!important}
+}
+
+@media(max-width:767px){
+ body.ks-approved #adminApp .ks-trace-foot>div{gap:2px!important}
+ body.ks-approved #adminApp .ks-trace-foot label{display:flex!important;font-size:0!important;gap:0!important}
+ body.ks-approved #adminApp #coinTracePageSize{min-width:44px!important;width:44px!important;min-height:44px!important;height:44px!important;font-size:10px!important;padding:3px!important}
+ body.ks-approved #adminApp #coinTraceFirst{font-size:9px!important;padding:3px 4px!important}
+}
+
+body.ks-approved #ks2Primary svg{width:17px!important;height:17px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+@media(max-width:900px){body.ks-approved .ks-dialog .table-select-control{min-width:44px!important;min-height:44px!important}}
+
 }

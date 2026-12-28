@@ -57,6 +57,7 @@
    identity=labels.findIndex((label,index)=>index!==selection&&index!==action&&pattern.test(label));if(identity!==-1)break;
   }
   if(identity===-1)identity=heads.findIndex((_,index)=>index!==selection&&index!==action);
+  const requested=Number(table.dataset.identityColumn);if(table.hasAttribute('data-identity-column')&&Number.isInteger(requested)&&requested>=0&&requested<heads.length&&requested!==action&&requested!==selection)identity=requested;
   const signature=labels.join('|')+':'+selection+':'+identity+':'+action;
   let state=columnStates.get(table);
   if(!state||state.signature!==signature){state={signature,rows:new WeakSet()};columnStates.set(table,state);}

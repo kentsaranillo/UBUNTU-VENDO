@@ -25,6 +25,22 @@ function createWriter(db,{log=()=>{},interval=25}={}){
  },flush,async close(){closed=true;clearTimeout(timer);while(busy)await new Promise(r=>setTimeout(r,10));for(let i=0;i<4&&pending.size;i++)await flush();}};
 }
 const stamp=v=>{if(!v)return null;const s=String(v);const n=Date.parse(/Z$|[+-]\d\d:\d\d$/.test(s)?s:s.replace(' ','T')+'Z');return Number.isFinite(n)?n:null;};
+function measuredInterval(events,first,last){
+ const a=stamp(events.find(e=>e.stage===first)?.observed_at),b=stamp(events.find(e=>e.stage===last)?.observed_at);
+ return a!==null&&b!==null&&b>=a?b-a:null;
+}
+function listObservation(row,events,reportCount){
+ return {...row,report_count:Number(reportCount)||0,
+  acknowledgement_ms:measuredInterval(events,'enable_requested','slot_enabled'),
+  credit_delay_ms:measuredInterval(events,'pulse_received','credited'),
+  total_ms:measuredInterval(events,'opened','access_allowed')};
+}
+function pageSummary(rows){
+ const median=key=>{const values=rows.map(r=>r[key]).filter(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0).sort((a,b)=>a-b);const mid=Math.floor(values.length/2);return values.length?values.length%2?values[mid]:(values[mid-1]+values[mid])/2:null;};
+ return {scope:'loaded_page',loaded:rows.length,completed:rows.filter(r=>r.status==='completed').length,
+  open:rows.filter(r=>r.status==='open').length,uncredited:rows.filter(r=>['cancelled','expired'].includes(r.status)).length,
+  median_acknowledgement_ms:median('acknowledgement_ms'),median_credit_delay_ms:median('credit_delay_ms')};
+}
 function detail(row,events,pulses){
  const map=new Map(events.map(e=>[e.stage,e]));
  const fallback={opened:row.created_at,pulse_received:pulses[0]?.received_at,credited:row.completed_at};
@@ -50,7 +66,14 @@ function createApi({db,json}){
   const query=(url.searchParams.get('search')||'').trim().slice(0,80);if(query)add("(s.client_mac||' '||coalesce(s.client_ip,'')||' '||m.name||' '||s.id::text) ILIKE ?",'%'+query+'%');
   const limit=Math.floor(Math.max(1,Math.min(100,Number(url.searchParams.get('limit'))||50)));params.push(limit+1);
   const rows=await db.all(select+(conditions.length?' WHERE '+conditions.join(' AND '):'')+' ORDER BY s.id DESC LIMIT $'+params.length,params);
-  const hasMore=rows.length>limit;json(res,200,{sessions:rows.slice(0,limit),next_before:hasMore?Number(rows[limit-1].id):null});return true;
+  const hasMore=rows.length>limit,page=rows.slice(0,limit),ids=page.map(r=>Number(r.id));
+  // Bounded, set-based reads: no per-row queries and no coin/accounting writes.
+  const eventRows=ids.length?await db.all('SELECT session_id,stage,observed_at FROM coin_trace_events WHERE session_id=ANY($1::bigint[])',[ids]):[];
+  const reports=ids.length?await db.all('SELECT session_id,count(*) AS report_count FROM coin_pulses WHERE session_id=ANY($1::bigint[]) GROUP BY session_id',[ids]):[];
+  const counts=new Map(reports.map(r=>[Number(r.session_id),Number(r.report_count)])),events=new Map();
+  for(const event of eventRows){const key=Number(event.session_id);if(!events.has(key))events.set(key,[]);events.get(key).push(event);}
+  const sessions=page.map(r=>listObservation(r,events.get(Number(r.id))||[],counts.get(Number(r.id))));
+  json(res,200,{sessions,summary:pageSummary(sessions),next_before:hasMore?Number(rows[limit-1].id):null});return true;
  };
 }
 // Observation only: no nftables edits, paid-time updates or traffic disruption.
@@ -64,4 +87,4 @@ function createGatewayObserver({db,writer,readAllowed,interval=1000}){
  }catch{}finally{busy=false;}}
  return {tick,start(){if(!timer){timer=setInterval(tick,interval);timer.unref?.();}},stop(){stopped=true;clearInterval(timer);}};
 }
-module.exports={initialize,createWriter,createApi,createGatewayObserver,detail,stages};
+module.exports={initialize,createWriter,createApi,createGatewayObserver,detail,stages,listObservation,pageSummary};

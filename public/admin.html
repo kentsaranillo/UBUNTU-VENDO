@@ -38,11 +38,11 @@
 <link rel="stylesheet" href="/assets/management-ui.css?v=8">
 <script src="/assets/admin-reference.js?v=2" defer></script>
 <script src="/assets/table-row-actions.js?v=481" defer></script>
-<script src="/assets/management-tables.js?v=481" defer></script>
+<script src="/assets/management-tables.js?v=482" defer></script>
 <link rel="stylesheet" href="/assets/kingsos-console.css?v=1">
-<script src="/assets/station-tools.js?v=1" defer></script>
-<link rel="stylesheet" href="/assets/kingsos-layout.css?v=2">
-<script src="/assets/kingsos-layout.js?v=2" defer></script>
+<script src="/assets/station-tools.js?v=2" defer></script>
+<link rel="stylesheet" href="/assets/kingsos-layout.css?v=3">
+<script src="/assets/kingsos-layout.js?v=3" defer></script>
 </head>
 <body class="admin-page">
 <section id="loginView" class="login-view"><div class="login-intro"><div class="brand-mark" aria-hidden="true">K</div><p class="eyebrow">KINGSLINK OPERATIONS</p><h2>Your network.<br>One clear view.</h2><p>Manage stations, track your network and keep daily operations moving from one place.</p><div class="login-features"><span>Live network</span><span>Vendo stations</span><span>Sales &amp; vouchers</span></div></div>
@@ -278,8 +278,8 @@
 <div class="panel-head"><h2>Coin trace</h2><button id="coinTraceRefresh" class="mini-button" type="button">Refresh</button></div>
 <div class="filter-bar ks-filter"><label><span class="workspace-sr-only">Find coin session</span><input id="coinTraceSearch" type="search" placeholder="Session, MAC, IP or station"></label><label><span class="workspace-sr-only">Coin session status</span><select id="coinTraceStatus"><option value="">All statuses</option><option value="open">Open</option><option value="completed">Credited</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option></select></label><label><span class="workspace-sr-only">Coin station</span><select id="coinTraceStation"><option value="">All stations</option></select></label></div>
 <p id="coinTraceMessage" role="status" class="muted"></p>
-<div class="table-wrap"><table><thead><tr><th>Client</th><th>Session</th><th>Station</th><th>Amount</th><th>Time credited</th><th>Opened</th><th>Status</th><th>Actions</th></tr></thead><tbody id="coinTraceBody"></tbody></table></div>
-<div class="ks-table-foot"><span id="coinTraceCount" class="muted"></span><div><button id="coinTraceFirst" type="button" class="mini-button">Newest</button><button id="coinTraceNext" type="button" class="mini-button">Older</button></div></div>
+<div class="table-wrap"><table data-identity-column="0"><thead><tr><th>Coin session</th><th>Client</th><th>Station</th><th>Amount / reports</th><th>Credit delay</th><th>Total time</th><th>Result</th><th>Actions</th></tr></thead><tbody id="coinTraceBody"></tbody></table></div>
+<div class="ks2-table-foot ks-trace-foot"><span id="coinTraceCount" class="muted" aria-live="polite"></span><div><button id="coinTraceFirst" type="button" class="mini-button">Newest</button><label>Rows <select id="coinTracePageSize" aria-label="Coin sessions per page"><option>25</option><option>50</option></select></label><button id="coinTracePrevious" type="button" class="ks2-icon-button" aria-label="Previous coin sessions page" title="Previous page"><svg class="ks2-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><span id="coinTracePageNumber">1</span><button id="coinTraceNext" type="button" class="ks2-icon-button" aria-label="Older coin sessions" title="Older sessions"><svg class="ks2-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div></div>
 </article>
 </section>
 <section id="ratesTab" class="tab-panel">

@@ -6,6 +6,16 @@ test('trace distinguishes historical ledger timestamps from measured acknowledge
  const d=trace.detail(row,[],[{id:1,received_at:'2026-12-28 10:00:02',value_centavos:500}]);
  assert.equal(d.stages[0].source,'ledger');assert.equal(d.stages[2].source,'unavailable');assert.equal(d.total_ms,null);assert.equal(d.report_count,1);assert.equal(d.stages[3].duration_ms,2000);
 });
+test('trace list reports only measured, ordered timings and preserves missing observations',()=>{
+ const row={id:1,status:'completed',created_at:'2026-12-28T10:00:00Z',completed_at:'2026-12-28T10:00:02Z'};
+ const events=[['opened',0],['enable_requested',20],['slot_enabled',166],['pulse_received',2230],['credited',2258],['access_allowed',2500]].map(([stage,ms])=>({stage,observed_at:new Date(Date.parse(row.created_at)+ms).toISOString()}));
+ const observed=trace.listObservation(row,events,5);assert.equal(observed.acknowledgement_ms,146);assert.equal(observed.credit_delay_ms,28);assert.equal(observed.total_ms,2500);assert.equal(observed.report_count,5);
+ const historical=trace.listObservation(row,[],1);assert.equal(historical.acknowledgement_ms,null);assert.equal(historical.credit_delay_ms,null);assert.equal(historical.total_ms,null);assert.equal(historical.report_count,1);
+ const reversed=trace.listObservation(row,[{stage:'pulse_received',observed_at:'2026-12-28T10:00:03Z'},{stage:'credited',observed_at:'2026-12-28T10:00:02Z'}],0);assert.equal(reversed.credit_delay_ms,null);
+ const summary=trace.pageSummary([observed,historical,{status:'open',acknowledgement_ms:0,credit_delay_ms:null},{status:'cancelled',acknowledgement_ms:null,credit_delay_ms:null},{status:'expired',acknowledgement_ms:null,credit_delay_ms:null}]);
+ assert.deepEqual(summary,{scope:'loaded_page',loaded:5,completed:2,open:1,uncredited:2,median_acknowledgement_ms:73,median_credit_delay_ms:28});
+ assert.equal(trace.pageSummary([]).median_credit_delay_ms,null);
+});
 test('coin trace and rate profiles preserve money and enforce atomic previewed station changes',{skip:!process.env.TEST_DATABASE_URL},async()=>{
  process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;process.env.PG_SCHEMA='station_tools_'+crypto.randomBytes(5).toString('hex');
  const db=new PostgresDatabase(),dir=fs.mkdtempSync(path.join(os.tmpdir(),'kingsos-station-tools-')),root=path.resolve(__dirname,'..');
@@ -50,7 +60,11 @@ test('coin trace and rate profiles preserve money and enforce atomic previewed s
   for(let i=0;i<30;i++){const count=await db.get('SELECT count(*) n FROM coin_trace_events WHERE session_id=$1',[coin.id]);if(Number(count.n)>=5)break;await new Promise(r=>setTimeout(r,30));}
   const writer=trace.createWriter(db),observer=trace.createGatewayObserver({db,writer,readAllowed:async()=>new Set([mac.toLowerCase()])});await observer.tick();await writer.close();
   const result=await ok('/api/admin/stations/coin-trace/'+coin.id,'GET',undefined,token);assert.equal(result.pulses.length,1);assert.equal(result.stages.length,6);assert(result.stages.every(s=>s.source==='measured'),JSON.stringify(result));assert(result.total_ms>=0);assert.equal(JSON.stringify(result).includes('public_token_hash'),false);
-  const filtered=await ok('/api/admin/stations/coin-trace?search='+encodeURIComponent(mac),'GET',undefined,token);assert.equal(filtered.sessions.length,1);
+  const filtered=await ok('/api/admin/stations/coin-trace?search='+encodeURIComponent(mac),'GET',undefined,token);assert.equal(filtered.sessions.length,1);assert.equal(filtered.sessions[0].report_count,1);assert(Number.isFinite(filtered.sessions[0].acknowledgement_ms)&&filtered.sessions[0].acknowledgement_ms>=0);assert(Number.isFinite(filtered.sessions[0].credit_delay_ms)&&filtered.sessions[0].credit_delay_ms>=0);assert(Number.isFinite(filtered.sessions[0].total_ms)&&filtered.sessions[0].total_ms>=0);assert.equal(filtered.summary.scope,'loaded_page');assert.equal(filtered.summary.completed,1);
+  assert.equal((await ok('/api/admin/stations/coin-trace?status=expired','GET',undefined,token)).summary.loaded,0);
+  const accounting=async()=>({sales:await db.all('SELECT * FROM sales ORDER BY id'),vouchers:await db.all('SELECT * FROM vouchers ORDER BY id'),access:await db.all('SELECT * FROM access_entitlements ORDER BY id'),reports:await db.all('SELECT * FROM coin_pulses ORDER BY id'),rates:await db.all('SELECT * FROM machine_rates ORDER BY machine_id,rate_id')});
+  const beforeReadLoad=await accounting();const concurrentReports=await Promise.all(Array.from({length:25},()=>ok('/api/admin/stations/coin-trace?limit=25','GET',undefined,token)));
+  assert(concurrentReports.every(r=>r.sessions.some(s=>s.id===coin.id)));assert.deepEqual(await accounting(),beforeReadLoad,'Concurrent trace reports are strictly read-only');
   assert.equal((await req('/api/admin/stations/coin-trace/'+coin.id)).status,401);
   await ok('/api/admin/users','POST',{username:'qa-viewer',password:'QA-viewer-password-2026!',role:'viewer',enabled:true},token);
   const viewAuth=await ok('/api/admin/login','POST',{username:'qa-viewer',password:'QA-viewer-password-2026!'});
