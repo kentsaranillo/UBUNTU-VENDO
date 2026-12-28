@@ -1,7 +1,8 @@
 [Unit]
 Description=VendoOS subscriber configuration and accounting worker
 After=postgresql.service debian-vendoos.service vendo-firewall.service
-Requires=postgresql.service debian-vendoos.service
+Requires=postgresql.service
+Wants=debian-vendoos.service
 StartLimitIntervalSec=0
 [Service]
 Type=simple

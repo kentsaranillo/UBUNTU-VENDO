@@ -34,6 +34,7 @@ const files=[
   "postgres-reads.test.js",
   "postgres-recovery.test.js",
   "remote-access.test.js",
+  "service-lifecycle.test.js",
   "retired-isp.test.js",
   "staff-portals.test.js",
   "station-clients.test.js",
