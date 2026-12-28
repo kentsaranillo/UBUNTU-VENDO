@@ -38,6 +38,7 @@ jobs:
           node test/station-tools.browser.cjs
           node test/station-tools-layout.browser.cjs
           node test/network-uplink.browser.cjs
+          node test/live-flow.browser.cjs
           node test/management-theme.browser.cjs
 
   postgres-linux:
@@ -138,6 +139,8 @@ jobs:
         # The router and all three peers are unnamed private network namespaces.
         # The fixture rejects the host namespace before creating any interface.
         run: sudo env "PATH=$PATH" RUN_WAN_FAILOVER_NETNS=1 timeout 240s unshare -n node test/wan-failover-linux.cjs
+      - name: Verify new flow accounting preserves existing connections
+        run: sudo env "PATH=$PATH" RUN_LIVE_FLOW_NETNS=1 timeout 60s unshare -n node test/live-flow-linux.cjs
 
   installer-fixture:
     name: Root installer rehearsal (fixture only)

@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.48.4" defer>
+<script src="/assets/admin.js?v=0.49.0" defer>
 </script>
 <script src="/assets/remote-access.js?v=2" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
@@ -28,8 +28,8 @@
 <script src="/assets/modern-ui.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/overview-compact.css?v=1">
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=6">
-<script src="/assets/admin-workspace.js?v=12" defer></script>
-<link rel="stylesheet" href="/assets/network-ops.css?v=4"><script src="/assets/network-ops.js?v=9" defer></script><script src="/assets/network-customers.js?v=1" defer></script>
+<script src="/assets/admin-workspace.js?v=13" defer></script>
+<link rel="stylesheet" href="/assets/network-ops.css?v=4"><script src="/assets/network-ops.js?v=10" defer></script><script src="/assets/network-customers.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/network-control-center.css?v=3"><script src="/assets/network-control-center.js?v=481" defer></script>
 <script src="/assets/admin-loyalty.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/admin-operations.css?v=3">
@@ -43,6 +43,8 @@
 <script src="/assets/station-tools.js?v=2" defer></script>
 <link rel="stylesheet" href="/assets/kingsos-layout.css?v=4">
 <script src="/assets/kingsos-layout.js?v=5" defer></script>
+<link rel="stylesheet" href="/assets/live-flow.css?v=1"><script src="/assets/live-flow.js?v=1" defer></script>
+
 </head>
 <body class="admin-page">
 <section id="loginView" class="login-view"><div class="login-intro"><div class="brand-mark" aria-hidden="true">K</div><p class="eyebrow">KINGSLINK OPERATIONS</p><h2>Your network.<br>One clear view.</h2><p>Manage stations, track your network and keep daily operations moving from one place.</p><div class="login-features"><span>Live network</span><span>Vendo stations</span><span>Sales &amp; vouchers</span></div></div>
@@ -591,7 +593,26 @@
 <section id="networkPending" class="network-pending" aria-live="polite" hidden><div><strong id="networkPendingTitle">Network changes</strong><p id="networkPendingDetail"></p></div><div class="table-actions"><button type="button" id="networkConfirm" class="button primary">Confirm connection works</button><button type="button" id="networkRollback" class="button danger">Roll back now</button></div></section>
 <nav id="networkWanNav" class="network-subviews" aria-label="WAN tools"><button type="button" data-network-view="interfaces">Interfaces</button><button type="button" data-network-view="multiwan">Uplinks</button><button type="button" data-network-view="routing">Routing</button><button type="button" data-network-view="bandwidth">QoS</button><button type="button" data-network-view="setup">Advanced</button></nav>
 <nav id="networkCustomersNav" class="network-subviews" aria-label="Customer network tools"><button type="button" data-network-view="dhcp">DHCP leases</button><button type="button" data-network-view="bypass">Internet bypass</button><button type="button" data-network-view="vlans">VLANs</button><button type="button" data-network-view="speed">Speed</button><button type="button" data-network-view="servers">IPoE / PPPoE</button></nav>
-<article id="networkDiagnosticsPanel" class="panel"><div class="panel-head"><div><p class="eyebrow">DIAGNOSTICS</p><h2>Find a customer connection problem</h2></div></div><form id="networkDiagnosisForm" class="filter-bar"><label>Customer MAC address<input name="mac" id="networkDiagnosisMac" type="text" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off" spellcheck="false" required></label><button type="submit" class="button primary">Diagnose</button></form><div id="networkDiagnosisResult" class="network-diagnosis-result" aria-live="polite"></div><h3>Customer DNS resolvers</h3><p class="muted">Standard UDP/TCP port 53 probes to the resolvers advertised to customers. Probes originate on the server and bind to each WAN interface; they do not simulate a customer VLAN path.</p><div class="table-wrap"><table><thead><tr><th>WAN</th><th>Resolver</th><th>Transport</th><th>Result</th><th>Latency</th></tr></thead><tbody id="networkDnsResults"></tbody></table></div><details class="network-connections" open><summary>Connection tracking</summary><p id="networkConnectionCapacity" class="muted"></p><div class="filter-bar"><label>Source IP or WAN<input id="networkConnectionFilter" type="search" placeholder="Filter cached connections"></label></div><div class="table-wrap"><table><thead><tr><th>Customer IP</th><th>Destination</th><th>Protocol</th><th>State</th><th>WAN</th></tr></thead><tbody id="networkConnectionsBody"></tbody></table></div><p id="networkConnectionNote" class="muted"></p></details></article>
+<article id="networkLiveFlowPanel" class="panel lf-panel" aria-label="Live Flow">
+<div class="lf-head"><h2>Live Flow</h2><span id="liveFlowStatus" role="status">Loading</span><div class="lf-head-actions"><button id="liveFlowPause" type="button" aria-pressed="false">Pause</button><button id="liveFlowReset" type="button" title="Reset filters">Reset</button><button id="liveFlowRefresh" type="button" title="Refresh cached flows" aria-label="Refresh Live Flow">↻</button></div></div>
+<div class="lf-stats" aria-label="Traffic summary"><div><small>Sampled flows</small><strong id="liveFlowCount">—</strong></div><div><small>Clients in sample</small><strong id="liveFlowClients">—</strong></div><div title="All traffic received on the WAN interfaces, including system traffic"><small>WAN total · download</small><strong id="liveFlowDown">—</strong></div><div title="All traffic transmitted on the WAN interfaces, including system traffic"><small>WAN total · upload</small><strong id="liveFlowUp">—</strong></div></div>
+<div class="lf-overview"><div id="liveFlowWans" aria-label="WAN traffic"></div><div id="liveFlowChart"></div></div>
+<div class="lf-filters" aria-label="Live Flow filters">
+<label><span>Search connections</span><input id="liveFlowSearch" type="search" placeholder="Client, IP, port or service…" maxlength="128" autocomplete="off" aria-label="Search Live Flow"></label>
+<label><span>View</span><select id="liveFlowView" aria-label="Live Flow view"><option value="flows">Connections</option><option value="clients">Clients</option></select></label>
+<label><span>WAN</span><select id="liveFlowWan" aria-label="Filter WAN"><option value="">All WANs</option></select></label>
+<label><span>Protocol</span><select id="liveFlowProtocol" aria-label="Filter protocol"><option value="">All protocols</option></select></label>
+<label><span>Scope</span><select id="liveFlowScope" aria-label="Connection scope"><option value="customer">Customers</option><option value="all">All traffic</option></select></label>
+<label><span>State</span><select id="liveFlowState" aria-label="Filter state"><option value="">All states</option></select></label>
+<label><span>Sort</span><select id="liveFlowSort" aria-label="Sort connections"><option value="rate">Highest bandwidth</option><option value="bytes">Most bytes</option><option value="client">Client IP</option></select></label>
+<label><span>Rows</span><select id="liveFlowLimit" aria-label="Rows per page"><option>25</option><option selected>50</option><option>100</option></select></label>
+
+</div>
+<div class="lf-options"><label><input type="checkbox" id="liveFlowMore">More filters</label></div>
+<div class="table-wrap lf-table-wrap" tabindex="0" role="region" aria-label="Live connections"><table data-identity-column="0"><thead id="liveFlowHead"><tr><th scope="col">Client</th><th scope="col">Destination</th><th scope="col">Service</th><th scope="col">WAN</th><th scope="col">Download</th><th scope="col">Upload</th><th scope="col">Received</th><th scope="col">Sent</th><th scope="col">State</th><th scope="col">Seen</th><th scope="col">Details</th></tr></thead><tbody id="liveFlowBody"><tr><td colspan="11" class="lf-empty">Loading connection sample…</td></tr></tbody></table></div>
+<div class="lf-footer"><span id="liveFlowNote" role="status"></span><div class="lf-pagination"><button id="liveFlowPrevious" type="button" aria-label="Previous flow page" disabled>‹</button><span id="liveFlowPage">—</span><button id="liveFlowNext" type="button" aria-label="Next flow page" disabled>›</button></div></div>
+</article>
+<article id="networkDiagnosticsPanel" class="panel"><div class="panel-head"><div><p class="eyebrow">DIAGNOSTICS</p><h2>Find a customer connection problem</h2></div></div><form id="networkDiagnosisForm" class="filter-bar"><label>Customer MAC address<input name="mac" id="networkDiagnosisMac" type="text" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off" spellcheck="false" required></label><button type="submit" class="button primary">Diagnose</button></form><div id="networkDiagnosisResult" class="network-diagnosis-result" aria-live="polite"></div><h3>Customer DNS resolvers</h3><p class="muted">Standard UDP/TCP port 53 probes to the resolvers advertised to customers. Probes originate on the server and bind to each WAN interface; they do not simulate a customer VLAN path.</p><div class="table-wrap"><table><thead><tr><th>WAN</th><th>Resolver</th><th>Transport</th><th>Result</th><th>Latency</th></tr></thead><tbody id="networkDnsResults"></tbody></table></div><button type="button" class="button secondary" onclick="openNetworkView('liveflow')">Open Live Flow</button></article>
 <article id="networkChangesPanel" class="panel"><div class="panel-head"><div><p class="eyebrow">CONFIGURATION</p><h2>Change history</h2></div></div><p class="muted">WAN, balancing, routing, QoS and VLAN edits are serialized. Apply temporarily, wait for worker results, then confirm connectivity within 120 seconds. Unconfirmed changes restore the saved configuration. Restore actions also require confirmation.</p><div id="networkWorkerStatus" class="network-policy-strip"></div><div id="networkChangeHistory" class="network-change-history"></div></article>
 
 <section id="networkWanStatus" class="ncc-wan-grid" aria-label="WAN status overview"></section>
@@ -1365,5 +1386,6 @@
 
 </div>
 <dialog id="networkApplyDialog" class="network-apply-dialog" aria-labelledby="networkApplyTitle"><h2 id="networkApplyTitle">Review network change</h2><p>Apply this configuration temporarily. Confirm that management and customer connectivity work within 120 seconds; otherwise the saved configuration will be restored.</p><div id="networkApplyPreview"></div><div class="table-actions"><button type="button" id="networkApplyCancel" class="button secondary">Cancel</button><button type="button" id="networkApplyAccept" class="button primary">Apply temporarily</button></div></dialog>
+<dialog id="liveFlowDialog" aria-labelledby="liveFlowDialogTitle"><header><h2 id="liveFlowDialogTitle">Flow details</h2><button type="button" id="liveFlowClose">Close</button></header><div id="liveFlowDetails"></div></dialog>
 </body>
 </html>

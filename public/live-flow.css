@@ -1,0 +1,68 @@
+@layer kingsos-layout {
+body.ks-approved #adminApp #networkTab[data-subsection="liveflow"]{overflow:hidden!important}
+body.ks-approved #adminApp #networkTab #networkLiveFlowPanel{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;padding:10px!important;gap:8px;margin:0!important;overflow:hidden}
+body.ks-approved #adminApp #networkTab #networkLiveFlowPanel.module-section-hidden{display:none!important}
+#networkLiveFlowPanel .lf-head{display:flex;align-items:center;gap:8px;flex:none;min-height:32px}
+#networkLiveFlowPanel .lf-head h2{font-size:15px!important;margin:0!important;line-height:1.3!important}
+#networkLiveFlowPanel .lf-head-actions{display:flex;align-items:center;gap:5px;margin-left:auto}
+#networkLiveFlowPanel #liveFlowStatus{font-size:10px;padding:3px 7px;border-radius:5px;background:var(--surface-2);color:var(--muted)}
+#networkLiveFlowPanel #liveFlowStatus[data-state=live]{background:#e3f6ef;color:#00765d}
+#networkLiveFlowPanel #liveFlowStatus:is([data-state=delayed],[data-state=unavailable]){background:#fff1dc;color:#835718}
+body.ks-approved #adminApp #networkLiveFlowPanel :is(button,input,select){font:inherit!important;font-size:11px!important;min-height:34px!important;height:34px!important;border:1px solid var(--line)!important;border-radius:5px!important;box-shadow:none!important;color:var(--ink)!important;background:var(--surface)!important}
+#networkLiveFlowPanel button{cursor:pointer;padding:5px 9px!important}
+#networkLiveFlowPanel button:disabled{opacity:.45;cursor:default}
+#networkLiveFlowPanel button[aria-pressed=true]{background:var(--brand-soft)!important;color:var(--brand-dark)!important}
+#networkLiveFlowPanel .lf-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;flex:none}
+#networkLiveFlowPanel .lf-stats>div{background:var(--surface-2);border:1px solid var(--line);border-radius:5px;padding:5px 8px;min-width:0}
+#networkLiveFlowPanel .lf-stats small{font-size:9px;color:var(--muted);display:block;line-height:1.4}
+#networkLiveFlowPanel .lf-stats strong{font-size:17px;font-weight:650;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
+#networkLiveFlowPanel .lf-overview{display:flex;gap:8px;align-items:stretch;flex:none}
+#networkLiveFlowPanel #liveFlowWans{display:flex;flex-wrap:wrap;gap:4px;flex:1;min-width:0}
+#networkLiveFlowPanel .lf-wan{display:grid;grid-template-columns:7px minmax(0,1fr);column-gap:5px;flex:1;min-width:130px;border:1px solid var(--line);border-radius:5px;padding:4px 7px;line-height:1.4}
+#networkLiveFlowPanel .lf-wan i{height:6px;width:6px;border-radius:50%;background:#8798aa;margin-top:4px}
+#networkLiveFlowPanel .lf-wan i.online{background:#00a47e}#networkLiveFlowPanel .lf-wan i.offline{background:#db5c69}
+#networkLiveFlowPanel .lf-wan strong{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#networkLiveFlowPanel .lf-wan small{grid-column:2;font-size:9px;color:var(--muted)}
+#networkLiveFlowPanel .lf-wan b{grid-column:2;font-size:10px;font-weight:550;white-space:nowrap}#networkLiveFlowPanel .lf-wan b span{color:#457bdc;margin-left:4px}
+#networkLiveFlowPanel #liveFlowChart{display:none;max-width:260px;flex:1;align-items:center;justify-content:center;min-width:0;color:var(--muted);font-size:10px}
+#networkLiveFlowPanel #liveFlowChart svg{display:block;width:100%;height:42px;overflow:visible}
+#networkLiveFlowPanel #liveFlowChart path{stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#networkLiveFlowPanel .lf-download-line{stroke:#00a47e}#networkLiveFlowPanel .lf-upload-line{stroke:#4387ff}
+#networkLiveFlowPanel .lf-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;flex:none;margin:0!important;min-width:0}
+#networkLiveFlowPanel .lf-filters label{min-width:0;margin:0!important;padding:0!important;gap:0!important}
+#networkLiveFlowPanel .lf-filters label span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#networkLiveFlowPanel .lf-filters label:first-child{grid-column:1/-1}
+#networkLiveFlowPanel .lf-filters :is(input,select){width:100%;min-width:0;padding:4px 7px!important}
+#networkLiveFlowPanel .lf-filters label:nth-child(n+4){display:none}
+#networkLiveFlowPanel:has(#liveFlowMore:checked) .lf-filters label{display:block}
+#networkLiveFlowPanel .lf-options{display:flex;align-items:center;gap:7px;flex:none;font-size:10px;color:var(--muted)}
+#networkLiveFlowPanel .lf-options label{display:inline-flex;align-items:center;gap:5px;font-size:10px!important;margin:0!important;cursor:pointer}
+body.ks-approved #adminApp #networkLiveFlowPanel #liveFlowMore{width:14px!important;height:14px!important;min-height:14px!important;margin:0}
+#networkLiveFlowPanel .lf-table-wrap{min-height:90px!important;flex:1 1 0!important;overflow:auto!important;height:auto!important;max-height:none!important;position:relative;overscroll-behavior:contain;margin:0!important}
+body.ks-approved #adminApp #networkLiveFlowPanel table{width:100%!important;min-width:1000px!important;border-spacing:0!important;font-size:11px!important;--table-identity-width:145px;--table-action-width:42px}
+body.ks-approved #adminApp #networkLiveFlowPanel :is(td,th){padding:5px 8px!important;line-height:1.35!important;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+#networkLiveFlowPanel th{position:sticky;top:0;z-index:3;background:var(--surface-2);font-size:10px;font-weight:550;text-align:left}
+#networkLiveFlowPanel td{background:var(--surface)}
+#networkLiveFlowPanel :is(td,th):first-child{position:sticky!important;left:0!important;z-index:2!important;min-width:118px!important;max-width:145px!important;box-shadow:1px 0 var(--line)}
+#networkLiveFlowPanel th:first-child{z-index:5!important}
+#networkLiveFlowPanel :is(td,th):last-child{position:sticky!important;right:0!important;z-index:2!important;min-width:46px!important;max-width:46px!important;width:46px!important;text-align:center;box-shadow:-1px 0 var(--line)}
+#networkLiveFlowPanel th:last-child{z-index:5!important}
+#networkLiveFlowPanel :is(th,td)[colspan]{position:static!important;max-width:none!important}
+#networkLiveFlowPanel td strong{display:block;font-weight:550;font-size:11px;overflow:hidden;text-overflow:ellipsis;max-width:125px}
+#networkLiveFlowPanel td small{display:block;font-size:9px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;max-width:160px;margin-top:1px}
+body.ks-approved #adminApp #networkTab #networkLiveFlowPanel td :is(strong,small){white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+#networkLiveFlowPanel .lf-number{text-align:right;font-variant-numeric:tabular-nums}
+#networkLiveFlowPanel .lf-state{font-size:9px;color:var(--muted)}
+body.ks-approved #adminApp #networkLiveFlowPanel .lf-detail-button{height:30px!important;width:30px!important;min-height:30px!important;padding:5px!important;display:inline-flex;align-items:center;justify-content:center}
+.lf-detail-button svg{height:15px;width:15px;fill:none;stroke:currentColor;stroke-width:1.6}
+#networkLiveFlowPanel .lf-empty{height:100px;text-align:center;color:var(--muted);white-space:normal}
+#networkLiveFlowPanel .lf-footer{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:none;font-size:10px;color:var(--muted)}
+#networkLiveFlowPanel #liveFlowNote{flex:1;min-width:150px;overflow-wrap:anywhere}
+#networkLiveFlowPanel .lf-pagination{display:flex;align-items:center;gap:5px;margin-left:auto}
+body.ks-approved #liveFlowDialog{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;max-width:620px;width:calc(100% - 24px);max-height:calc(100dvh - 24px);padding:16px;overflow:auto;box-shadow:0 10px 40px #10203330}
+#liveFlowDialog::backdrop{background:#10203355}
+#liveFlowDialog header{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}#liveFlowDialog h2{font-size:16px;margin:0}#liveFlowClose{font-size:12px;padding:6px 10px;min-height:44px;min-width:44px;border:1px solid var(--line);background:#fff;border-radius:5px}
+#liveFlowDetails dl{display:grid;grid-template-columns:minmax(90px,.4fr) minmax(0,1fr);gap:8px;font-size:12px;margin:0}#liveFlowDetails dt{color:var(--muted)}#liveFlowDetails dd{margin:0;overflow-wrap:anywhere}#liveFlowDetails p{font-size:11px;color:var(--muted);margin:14px 0 0}
+@media(min-width:768px){#networkLiveFlowPanel .lf-stats{grid-template-columns:repeat(4,minmax(0,1fr))}#networkLiveFlowPanel .lf-filters{display:flex;flex-wrap:wrap}#networkLiveFlowPanel .lf-filters label:first-child{flex:1;min-width:160px}#networkLiveFlowPanel .lf-filters label{flex:0 1 125px}#networkLiveFlowPanel .lf-filters label:nth-child(n+4){display:block}#networkLiveFlowPanel .lf-options label{display:none}#networkLiveFlowPanel #liveFlowChart{display:flex}#networkLiveFlowPanel .lf-options{display:none}}
+@media(max-width:767px){body.ks-approved #adminApp #networkTab #networkLiveFlowPanel{padding:7px!important;gap:6px}body.ks-approved #adminApp #networkLiveFlowPanel :is(button,input,select){height:38px!important;min-height:38px!important}#networkLiveFlowPanel .lf-head-actions button{min-width:38px}body.ks-approved #adminApp #networkLiveFlowPanel .lf-detail-button{min-height:38px!important;height:38px!important;width:38px!important}body.ks-approved #adminApp #networkLiveFlowPanel :is(td,th){padding:2px 6px!important}body.ks-approved #adminApp #networkLiveFlowPanel table{--table-identity-width:118px}#networkLiveFlowPanel .lf-footer{font-size:9px}#networkLiveFlowPanel .lf-stats strong{font-size:16px}}
+}
