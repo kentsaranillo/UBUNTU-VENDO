@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const base=process.env.NETWORK_FLOW_WEB||'http://127.0.0.1:3905',control=process.env.NETWORK_FLOW_CONTROL||'http://127.0.0.1:3907',out=process.env.REVIEW_OUTPUT||path.resolve(__dirname,'../output/playwright/network-flow');
 assert.equal(process.env.RUN_NETWORK_FLOW_ISOLATED,'1');for(const url of [base,control])assert.equal(new URL(url).hostname,'127.0.0.1');fs.mkdirSync(out,{recursive:true});
 const results=[],errors=[];let context,token,browser,p,busyRetries=0;
-async function fixture(route,body){const r=await context.request[body===undefined?'get':'post'](control+route,body===undefined?{}:{data:body});const data=await r.json();assert(r.ok(),JSON.stringify(data));return data;}
+async function fixture(route,body){let r;for(let attempt=0;attempt<3;attempt++){try{r=await context.request[body===undefined?'get':'post'](control+route,body===undefined?{}:{data:body});break;}catch(error){if(body!==undefined||attempt===2)throw error;await delay(150);}}const data=await r.json();assert(r.ok(),JSON.stringify(data));return data;}
 async function api(route,body){const r=await context.request[body===undefined?'get':'post'](base+route,{headers:{authorization:'Bearer '+token},...(body===undefined?{}:{data:body})});return {status:r.status(),data:await r.json()};}
 async function until(fn,label,limit=45000){const start=Date.now();while(Date.now()-start<limit){if(await fn())return;await delay(250);}throw Error(label+' timed out');}
 async function state(expected,limit=45000){await until(async()=>((await fixture('/state')).pending?.state||'none')===expected,'Backend '+expected,limit);}
