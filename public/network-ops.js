@@ -7,7 +7,7 @@
  const canEdit=()=>typeof canWrite==='function'&&canWrite('network');
  const format=value=>value===null||value===undefined?'—':typeof value==='object'?JSON.stringify(value):String(value);
  const age=value=>value?new Date(value).toLocaleString():'Not sampled';
- const stateLabel=row=>row.error?'Failed':row.state==='confirmed'&&row.confirmation_required===false?'Saved · confirmation disabled':({saving:'Saved · preparing',applying:'Applying',awaiting_confirmation:'Applied · confirmation required',confirmed:'Applied',rolling_back:'Restoring saved configuration',rolled_back:'Rollback applied',rejected:'Rejected',unchanged:'No configuration difference',rollback_failed:'Rollback needs attention'}[row.state]||row.state);
+ const stateLabel=row=>row.state==='rollback_failed'?'Rollback needs attention':row.error?'Failed':row.state==='confirmed'&&row.confirmation_required===false?'Saved · confirmation disabled':({saving:'Saved · preparing',applying:'Applying',awaiting_confirmation:'Applied · confirmation required',confirmed:'Applied',rolling_back:'Restoring saved configuration',rolled_back:'Rollback applied',rejected:'Rejected',unchanged:'No configuration difference'}[row.state]||row.state);
  function subviews(){for(const [group,items]of Object.entries(views)){for(const [key,nodes]of Object.entries(items))nodes.filter(Boolean).forEach(node=>node.classList.toggle('network-view-hidden',selected[group]!==key));const nav=$(group==='wan'?'networkWanNav':'networkCustomersNav');nav.querySelectorAll('[data-network-view]').forEach(button=>{const active=button.dataset.networkView===selected[group];button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});const frame=nav.getBoundingClientRect(),choice=nav.querySelector('.active')?.getBoundingClientRect();if(frame.width&&choice){if(choice.left<frame.left)nav.scrollLeft-=frame.left-choice.left+4;else if(choice.right>frame.right)nav.scrollLeft+=choice.right-frame.right+4;}}}
  window.openNetworkView=(group,view)=>{if(views[group]?.[view])selected[group]=view;switchTab('network');panel.querySelector(':scope>.module-subnav [data-section-key="'+group+'"]')?.click();subviews();};
  for(const nav of [$('networkWanNav'),$('networkCustomersNav')])nav.addEventListener('click',e=>{const button=e.target.closest('[data-network-view]');if(!button)return;selected[nav.id==='networkWanNav'?'wan':'customers']=button.dataset.networkView;subviews();});
@@ -32,15 +32,17 @@
   window.dispatchEvent(new CustomEvent('vendo:network-insights',{detail:data}));
   pending=history.find(r=>['saving','applying','awaiting_confirmation','rolling_back','rollback_failed'].includes(r.state));renderPending();renderConnections();
  }
- function renderPending(){if(!pending){$('networkPending').hidden=true;return;}$('networkPending').hidden=false;$('networkPendingTitle').textContent=stateLabel(pending);const remaining=Math.max(0,Math.ceil((Date.parse(pending.deadline)-Date.now())/1000)),restoring=['rolling_back','rollback_failed'].includes(pending.state),waiting=(pending.workers||[]).filter(w=>w.state==='waiting').map(w=>w.worker),failed=(pending.workers||[]).filter(w=>w.state==='failed').map(w=>w.worker+': '+w.error);let detail;
-  if(restoring)detail='Restoring the previous settings.';
+ function renderPending(){if(!pending){$('networkPending').hidden=true;return;}$('networkPending').hidden=false;const unavailable=Boolean(data.stale);$('networkPendingTitle').textContent=unavailable?'Network status unavailable':stateLabel(pending);const remaining=Math.max(0,Math.ceil((Date.parse(pending.deadline)-Date.now())/1000)),restoring=['rolling_back','rollback_failed'].includes(pending.state),waiting=(pending.workers||[]).filter(w=>w.state==='waiting').map(w=>w.worker),failed=(pending.workers||[]).filter(w=>w.state==='failed').map(w=>w.worker+': '+w.error);let detail;
+  if(unavailable)detail='The server cannot verify this change yet. Reconnecting to the recovery monitor.';
+  else if(pending.state==='rollback_failed')detail='The saved configuration is not yet verified. Recovery retries automatically.';
+  else if(restoring)detail='Restoring the previous settings.';
   else if(pending.state==='awaiting_confirmation')detail=`${remaining}s remaining. Verify management and customer internet, then confirm.`;
   else detail='Applying the configuration.';
   if(waiting.length)detail+=' Waiting for: '+waiting.join(', ')+'.';
   if(failed.length)detail+=' Failed: '+failed.join('; ')+'.';
   if(pending.error&&!failed.length)detail+=' '+pending.error;
   $('networkPendingDetail').textContent=detail;
-  $('networkConfirm').hidden=pending.state!=='awaiting_confirmation';$('networkConfirm').disabled=!canEdit()||pending.state!=='awaiting_confirmation'||Boolean(pending.error)||remaining===0;
+  $('networkConfirm').hidden=pending.state!=='awaiting_confirmation';$('networkConfirm').disabled=unavailable||!canEdit()||pending.state!=='awaiting_confirmation'||Boolean(pending.error)||remaining===0;
   $('networkRollback').hidden=restoring;$('networkRollback').disabled=!canEdit()||!['applying','awaiting_confirmation','saving'].includes(pending.state);
  }
  async function refresh(){if(!visible()||busy)return;busy=true;try{const [insights,changes]=await Promise.all([originalApi('/api/admin/network/insights'),originalApi('/api/admin/network/changes')]);data=insights;history=changes.changes||[];data.workers=changes.workers||data.workers;render();}catch(error){data={...data,stale:true};render();$('networkInsightsAge').textContent='Health connection interrupted · '+error.message;}finally{busy=false;clearTimeout(timer);if(visible())timer=setTimeout(refresh,pending?2000:5000);}}

@@ -121,4 +121,5 @@ async function main(){
  }
  result.cleanup_verified=true;if(process.env.VENDO_FAILOVER_REPORT)fs.writeFileSync(process.env.VENDO_FAILOVER_REPORT,JSON.stringify(result,null,2));console.log(JSON.stringify({...result,observations:undefined,cycles:cycles.map(c=>({failed:c.failed,kind:c.kind,detection_ms:c.detection_ms,recovery_ms:c.recovery_ms,traffic_after_failure:c.traffic_after_failure,recovered_udp:c.recovered_udp,recovered_tcp:c.recovered_tcp,existing_flows_pinned:c.existing_flows_pinned}))}));
 }
-main().catch(e=>{console.error(e.stack);process.exitCode=1;});
+if(require.main===module)main().catch(e=>{console.error(e.stack);process.exitCode=1;});
+module.exports={providerCode};
