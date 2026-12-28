@@ -28,6 +28,7 @@ const metrics=({reference})=>{
     for(const [key,fields]of [['top',['height']],['title',['x','y']],['stats',['x','y','width','height']]])for(const field of fields)assert(Math.abs(a[key][field]-b[key][field])<=6,JSON.stringify({width,actual,key,field,actualValue:a[key][field],approvedValue:b[key][field]}));
     if(width>=1280)assert.equal(a.sidebar.width,b.sidebar.width);
     assert.match(a.font,/Geist/);assert(!await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth));
+    if(actual==='sessions'){await p.locator('#sessionsBody .table-action-more').first().waitFor({state:'visible'});assert.equal(await p.locator('#sessionsBody .table-action-more svg').first().evaluate(e=>getComputedStyle(e).stroke==='none'),false,'Action icons must be painted on desktop and mobile');}
     if([375,1440].includes(width)){await p.screenshot({path:path.join(out,`actual-${actual}-${width}.png`)});await reference.screenshot({path:path.join(out,`approved-${actual}-${width}.png`)});}
    }
    assert.equal(await p.locator('#overviewTab>.module-subnav').count(),0);
@@ -37,7 +38,7 @@ const metrics=({reference})=>{
    await p.locator('#sessionSearch').fill('Client 34');assert.equal(await p.locator('#sessionsBody tr:visible').count(),1);await p.locator('#sessionSearch').fill('');
    await p.evaluate(()=>switchTab('rates'));
    for(const section of ['profiles','cash','profiles','cash']){await p.locator('#ratesTab [data-section-key='+section+']').click();await p.waitForTimeout(40);assert.equal(await p.locator('#addRate').count(),1);assert.equal(await p.locator('#addRateProfile').count(),1);assert.equal(await p.locator('#ks2Primary #'+(section==='profiles'?'addRateProfile':'addRate')).count(),1);}
-   await p.locator('#ratesTab [data-section-key=rewards]').click();await p.waitForFunction(()=>$('rewardsAdminList').querySelector('[data-reward-edit]'));
+   await p.locator('#ratesTab [data-section-key=rewards]').click();await p.waitForFunction(()=>$('rewardsAdminList').querySelector('[data-reward-edit]'));assert(await p.locator('#ks2RewardSearch').isVisible());assert((await p.locator('#loyaltyRewardsPanel .table-wrap').boundingBox()).height>300);
    await p.locator('#ks2Primary [data-ks2=quick]').click();assert(await p.locator('#ks2QuickDialog #rewardForm').isVisible());await p.keyboard.press('Escape');await p.waitForTimeout(40);
    await p.locator('#rewardsAdminList .table-action-primary').click();await p.locator('#ks2QuickDialog[open]').waitFor();await p.locator('#rewardForm [name=points]').fill('25');await p.locator('#rewardForm button[type=submit]').click();await p.waitForFunction(()=>!$('ks2QuickDialog').open);assert.equal(rewardWrites.length,1);assert.equal(rewardWrites[0].rewards[0].points,25);
    for(const [tab,form]of [['stations','stationEnrollForm'],['vouchers','voucherGenerateForm'],['sellers','sellerForm'],['collections','collectionForm']]){

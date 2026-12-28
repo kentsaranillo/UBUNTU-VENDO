@@ -296,4 +296,10 @@ body.ks-approved #loyaltyRewardsPanel .table-wrap{flex:1!important}
 
 @media print{body.ks-approved .ks2-not-matching{display:none!important}}
 
+body.ks-approved #adminApp #ratesTab[data-subsection=rewards]>.ks2-toolbar{display:flex!important}
+body.ks-approved #loyaltyRewardsPanel>.ks2-reward-heading{display:none!important}
+body.ks-approved #adminApp #adminMain .ks2-record-panel td.session-usage>span{display:block!important;font-size:10px!important;line-height:1.25!important}
+
+body.ks-approved :is(.table-actions-compact,.table-row-menu) svg{fill:none!important;stroke:currentColor!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+
 }
