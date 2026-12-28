@@ -75,3 +75,9 @@ body.admin-page #adminApp .ks-filter{display:flex;flex-wrap:wrap;gap:.5rem}
 @media(min-width:1024px){body.admin-page #adminApp{grid-template-columns:14rem minmax(0,1fr)}body.admin-page #adminApp .admin-main{margin-left:0;width:100%}}
 body.admin-page #adminApp #adminMain #pageTitle{font-size:1.5rem;letter-spacing:-.045em}
 @media(max-width:767px){body.admin-page #adminApp #adminMain #pageTitle{font-size:1.375rem}}
+@media(max-width:767px){
+ body.admin-page #adminApp #sessionsBody .session-identity>br{display:none}
+ body.admin-page #adminApp #sessionsBody .session-identity>small{display:block!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;max-height:1.3em;-webkit-line-clamp:1}
+ body.admin-page #adminApp #adminMain tbody td.table-pin-actions{padding-top:0!important;padding-bottom:0!important}
+ body.admin-page #adminApp .operations-table-hint{display:none}
+}
