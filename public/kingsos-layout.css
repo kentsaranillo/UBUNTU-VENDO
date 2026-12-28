@@ -275,4 +275,12 @@ body.ks-approved #ks2Primary>.ks2-primary-button{width:auto!important;min-width:
 body.ks-approved #ks2Primary>.workspace-icon-only:after{content:attr(aria-label)!important;font-size:12px!important}
 @media(max-width:360px){body.ks-approved #ks2Primary .ks2-primary-label,body.ks-approved #ks2Primary>.workspace-icon-only:after{display:none!important}body.ks-approved #ks2Primary>.ks2-primary-button{min-width:44px!important;padding:0!important}}
 
+.ks2-wan-card{position:relative!important}
+.ks2-wan-meter{position:absolute!important;left:15px!important;bottom:2px!important;width:calc(100% - 30px)!important;height:3px!important;border:0!important;background:transparent!important;opacity:.5!important;pointer-events:none!important}
+.ks2-wan-meter::-webkit-meter-bar{background:#edf2f8!important;border:0!important}.ks2-wan-meter::-webkit-meter-optimum-value{background:#0ab391!important}
+
+body.ks-approved #networkOverviewPanel{flex:none!important;height:auto!important;overflow:visible!important}
+body.ks-approved #networkOverviewPanel>*{flex:none!important;min-height:min-content!important}
+body.ks-approved #networkOverviewPanel #nccAlerts{max-height:none!important;overflow:visible!important;gap:0!important}
+
 }
