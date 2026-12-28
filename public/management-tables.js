@@ -53,7 +53,7 @@
   const selection=heads.findIndex((cell,index)=>index===0&&(cell.querySelector('input[type=checkbox]')||/^(select\b|use\s*\/\s*no\.?$|enabled$|on$)/.test(labels[index])));
   const action=labels.findIndex(label=>/^(actions?|manage|sale)$/.test(label));
   let identity=-1;
-  for(const pattern of [/^(customer|client|subscriber|seller|collector)$/, /^(customer ip|device\b|name\b|user\b)/, /^(station|code|reward|vlan|interface|network|wan|receipt|amount|setting)\b/]){
+  for(const pattern of [/^(customer|client|subscriber)$/, /^(customer ip|device\b|name\b|user\b)/, /^(station|code|reward|vlan|interface|network|wan|receipt|amount|setting)\b/]){
    identity=labels.findIndex((label,index)=>index!==selection&&index!==action&&pattern.test(label));if(identity!==-1)break;
   }
   if(identity===-1)identity=heads.findIndex((_,index)=>index!==selection&&index!==action);
