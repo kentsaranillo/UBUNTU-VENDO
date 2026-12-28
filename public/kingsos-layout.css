@@ -283,4 +283,17 @@ body.ks-approved #networkOverviewPanel{flex:none!important;height:auto!important
 body.ks-approved #networkOverviewPanel>*{flex:none!important;min-height:min-content!important}
 body.ks-approved #networkOverviewPanel #nccAlerts{max-height:none!important;overflow:visible!important;gap:0!important}
 
+.ks2-profile-tools{display:none!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;flex:none!important}
+.ks2-profile-tools small{font-size:10px!important;color:var(--muted)!important}
+body.ks-approved #ratesTab[data-subsection=profiles]>.ks2-profile-tools{display:flex!important}
+body.ks-approved #ratesTab:is([data-subsection=profiles],[data-subsection=rewards])>.ks2-stats{display:none!important}
+body.ks-approved #ratesTab .ks2-rewards-search{display:none!important}
+body.ks-approved #ratesTab[data-subsection=rewards]>.ks2-toolbar{display:flex!important}
+body.ks-approved #ratesTab[data-subsection=rewards] .ks2-toolbar>.ks2-search:not(.ks2-rewards-search),body.ks-approved #ratesTab[data-subsection=rewards] .ks2-toolbar>#rateMachineSelect{display:none!important}
+body.ks-approved #ratesTab[data-subsection=rewards] .ks2-toolbar>.ks2-rewards-search{display:block!important}
+body.ks-approved #loyaltyRewardsPanel>summary,body.ks-approved #loyaltyRewardsPanel>#rewardForm,body.ks-approved #loyaltyRewardsPanel>p.muted{display:none!important}
+body.ks-approved #loyaltyRewardsPanel .table-wrap{flex:1!important}
+
+@media print{body.ks-approved .ks2-not-matching{display:none!important}}
+
 }
