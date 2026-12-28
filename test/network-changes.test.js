@@ -2,6 +2,35 @@
 process.env.PG_SCHEMA='test_network_'+require('node:crypto').randomBytes(6).toString('hex');
 const test=require('node:test'),assert=require('node:assert/strict'),{PostgresDatabase}=require('../postgres-db'),n=require('../tools/network-changes');
 
+test('routing dependencies retain subscriber checks for topology changes and malformed state',()=>{
+ const base={settings:{network_subscriber_server:JSON.stringify({enabled:true,parent_interface:'lan0',vlan_id:4090}),multi_wan_mode:'sticky',multi_wan_config:JSON.stringify([{interface:'wan0',weight:1},{interface:'wan1',weight:1}])},zones:[]};
+ const row=after=>({route:'/api/admin/network/multiwan',revision:'new',before_state:JSON.stringify(base),after_state:JSON.stringify(after)}),copy=()=>JSON.parse(JSON.stringify(base));
+ let after=copy();after.settings.multi_wan_mode='pcc';assert.deepEqual(n.requiredWorkers(row(after)),['wan','vlan','access']);
+ after=copy();after.settings.multi_wan_config=JSON.stringify([{interface:'wan1',weight:3},{interface:'wan0',weight:2,health_target:'8.8.8.8'}]);assert.deepEqual(n.requiredWorkers(row(after)),['wan','vlan','access']);
+ after=copy();after.settings.pbr_policies='[]';assert.deepEqual(n.requiredWorkers(row(after)),['wan','vlan','access']);
+ after=copy();after.settings.multi_wan_config=JSON.stringify([{interface:'wan2',weight:1}]);assert(n.requiredWorkers(row(after)).includes('subscriber'));
+ after=copy();after.settings.multi_wan_config='not-json';assert(n.requiredWorkers(row(after)).includes('subscriber'));
+ after=copy();after.settings.multi_wan_config='{}';assert(n.requiredWorkers(row(after)).includes('subscriber'));
+ after=copy();after.settings.network_subscriber_server=JSON.stringify({enabled:false});assert(n.requiredWorkers(row(after)).includes('subscriber'));
+ after=copy();after.zones=[{id:1,enabled:1,subnet:'10.20.0.0/24'}];assert(n.requiredWorkers(row(after)).includes('subscriber'));
+ after=copy();after.settings.network_tr069_management=JSON.stringify({automatic_acs:true});assert(n.requiredWorkers(row(after)).includes('acs'));
+ after=copy();after.settings.multi_wan_mode='pcc';after.subscriber_addresses={};assert(n.requiredWorkers(row(after)).includes('subscriber'));
+ const progress=n.workerProgress(row(after),[{worker:'wan',revision:'old',error:'old error'},{worker:'access',revision:'new',error:'Cannot apply'},{worker:'vlan',revision:'new',error:null}]);assert.equal(progress.find(w=>w.worker==='wan').state,'waiting');assert.equal(progress.find(w=>w.worker==='wan').error,null);assert.equal(progress.find(w=>w.worker==='access').state,'failed');assert.equal(progress.find(w=>w.worker==='vlan').state,'applied');
+});
+
+test('WAN mode apply and timeout rollback complete without an unrelated subscriber acknowledgement',async()=>{
+ const db=new PostgresDatabase();try{
+  await db.initialize();await db.query('CREATE TABLE settings(key text PRIMARY KEY,value text,updated_at text);CREATE TABLE zones(id integer PRIMARY KEY,code text,name text,subnet text,gateway text,enabled integer,updated_at text);');await n.initialize(db,{create:true});
+  await db.query("INSERT INTO settings VALUES('multi_wan_mode','sticky',''),('network_subscriber_server','{\"enabled\":true,\"parent_interface\":\"lan0\"}','');INSERT INTO network_telemetry VALUES(1,now(),'{}')");
+  const c=n.createChanges(db),first=await c.begin('admin','/api/admin/network/multiwan');await db.query("UPDATE settings SET value='pcc' WHERE key='multi_wan_mode'");await c.finish(first,true);
+  await n.report(db,'subscriber','old-revision');for(const worker of ['wan','vlan','access'])await n.report(db,worker,first.id);await c.reconcile();assert.equal((await n.current(db)).state,'awaiting_confirmation');assert.deepEqual((await c.history())[0].workers.map(w=>w.worker),['wan','vlan','access']);await c.control(first.id,'confirm');
+  const second=await c.begin('admin','/api/admin/network/multiwan');await db.query("UPDATE settings SET value='failover' WHERE key='multi_wan_mode'");await c.finish(second,true);await db.query("UPDATE network_changes SET deadline=now()-interval '1 second' WHERE id=$1",[second.id]);await c.reconcile();const pending=await n.current(db);assert.equal(pending.state,'rolling_back');
+  await assert.rejects(n.withCoinStart(db,async()=>true),/Network configuration/);
+  for(const worker of ['wan','vlan','access'])await n.report(db,worker,pending.revision);await c.reconcile();assert.equal(await n.current(db),undefined);assert.equal((await c.history())[0].state,'rolled_back');assert.equal((await db.query("SELECT value FROM settings WHERE key='multi_wan_mode'")).rows[0].value,'pcc');assert.equal(await n.withCoinStart(db,async()=>true),true);
+  const third=await c.begin('admin','/api/admin/network/subscriber-server');await db.query("UPDATE settings SET value='{\"enabled\":false}' WHERE key='network_subscriber_server'");await c.finish(third,true);for(const worker of ['wan','vlan','access'])await n.report(db,worker,third.id);await c.reconcile();assert.equal((await n.current(db)).state,'applying');await assert.rejects(c.control(third.id,'confirm'),/every worker/);await n.report(db,'subscriber',third.id);await c.reconcile();await c.control(third.id,'confirm');
+ }finally{await db.query('DROP SCHEMA "'+process.env.PG_SCHEMA+'" CASCADE');await db.close();}
+});
+
 test('worker recovery clears a confirmation error and future monitor timestamps block changes',async()=>{
  const db=new PostgresDatabase();try{
   await db.initialize();await db.query('CREATE TABLE settings(key text PRIMARY KEY,value text,updated_at text);CREATE TABLE zones(id integer PRIMARY KEY,code text,name text,subnet text,gateway text,enabled integer,updated_at text);');await n.initialize(db,{create:true});

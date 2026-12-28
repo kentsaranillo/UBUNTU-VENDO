@@ -210,6 +210,11 @@ body.ks-approved #adminApp .ks2-toolbar button{width:auto!important}
 
 body.ks-approved #adminApp #adminMain .ks2-record-panel td.table-pin-name>br{display:none!important}
 body.ks-approved #adminApp #adminMain .ks2-record-panel td.table-pin-select{padding:0!important}
+/* An uplink toggle is not a record title; reserve a usable header width. */
+body.ks-approved #adminApp #adminMain #multiWanForm th.table-pin-select{min-width:2.75rem!important;white-space:nowrap!important;overflow-wrap:normal!important;padding-inline:.25rem!important}
+body.ks-approved #adminApp #networkPending .table-actions:has(>button:not([hidden])){display:flex}
+body.ks-approved #adminApp #networkPending .table-actions:not(:has(>button:not([hidden]))){display:none}
+body.ks-approved #adminApp #networkPending button[hidden]{display:none!important}
 body.ks-approved #adminApp #adminMain .ks2-record-panel td.table-pin-actions{height:40px!important;padding:0 6px!important}
 @media(max-width:767px){body.ks-approved #adminApp #adminMain .ks2-record-panel td.table-pin-actions{height:44px!important;padding:0!important}}
 

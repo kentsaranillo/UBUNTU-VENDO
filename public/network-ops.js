@@ -32,7 +32,17 @@
   window.dispatchEvent(new CustomEvent('vendo:network-insights',{detail:data}));
   pending=history.find(r=>['saving','applying','awaiting_confirmation','rolling_back','rollback_failed'].includes(r.state));renderPending();renderConnections();
  }
- function renderPending(){if(!pending){$('networkPending').hidden=true;return;}$('networkPending').hidden=false;$('networkPendingTitle').textContent=stateLabel(pending);const remaining=Math.max(0,Math.ceil((Date.parse(pending.deadline)-Date.now())/1000));$('networkPendingDetail').textContent=(pending.error?pending.error+' · ':'')+(pending.state==='rolling_back'?'Waiting for workers to restore the saved configuration.':`${remaining}s remaining. Verify management and customer internet, then confirm.`);$('networkConfirm').disabled=!canEdit()||pending.state!=='awaiting_confirmation'||Boolean(pending.error)||remaining===0;$('networkRollback').disabled=!canEdit()||!['applying','awaiting_confirmation','saving'].includes(pending.state);}
+ function renderPending(){if(!pending){$('networkPending').hidden=true;return;}$('networkPending').hidden=false;$('networkPendingTitle').textContent=stateLabel(pending);const remaining=Math.max(0,Math.ceil((Date.parse(pending.deadline)-Date.now())/1000)),restoring=['rolling_back','rollback_failed'].includes(pending.state),waiting=(pending.workers||[]).filter(w=>w.state==='waiting').map(w=>w.worker),failed=(pending.workers||[]).filter(w=>w.state==='failed').map(w=>w.worker+': '+w.error);let detail;
+  if(restoring)detail='Restoring the previous settings.';
+  else if(pending.state==='awaiting_confirmation')detail=`${remaining}s remaining. Verify management and customer internet, then confirm.`;
+  else detail='Applying the configuration.';
+  if(waiting.length)detail+=' Waiting for: '+waiting.join(', ')+'.';
+  if(failed.length)detail+=' Failed: '+failed.join('; ')+'.';
+  if(pending.error&&!failed.length)detail+=' '+pending.error;
+  $('networkPendingDetail').textContent=detail;
+  $('networkConfirm').hidden=pending.state!=='awaiting_confirmation';$('networkConfirm').disabled=!canEdit()||pending.state!=='awaiting_confirmation'||Boolean(pending.error)||remaining===0;
+  $('networkRollback').hidden=restoring;$('networkRollback').disabled=!canEdit()||!['applying','awaiting_confirmation','saving'].includes(pending.state);
+ }
  async function refresh(){if(!visible()||busy)return;busy=true;try{const [insights,changes]=await Promise.all([originalApi('/api/admin/network/insights'),originalApi('/api/admin/network/changes')]);data=insights;history=changes.changes||[];data.workers=changes.workers||data.workers;render();}catch(error){data={...data,stale:true};render();$('networkInsightsAge').textContent='Health connection interrupted · '+error.message;}finally{busy=false;clearTimeout(timer);if(visible())timer=setTimeout(refresh,pending?2000:5000);}}
  async function changeAction(id,action){try{if(action==='restore'&&!await showPreview(await originalApi('/api/admin/network/changes/'+id+'/preview')))return;await originalApi('/api/admin/network/changes/'+id+'/actions',{method:'POST',body:JSON.stringify({action})});await refresh();}catch(error){notice(error.message,true);}}
  $('networkConfirm').onclick=()=>pending&&changeAction(pending.id,'confirm');$('networkRollback').onclick=()=>pending&&changeAction(pending.id,'rollback');$('networkChangeHistory').onclick=e=>{const button=e.target.closest('[data-network-restore]');if(button)changeAction(button.dataset.networkRestore,'restore');};

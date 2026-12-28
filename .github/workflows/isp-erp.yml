@@ -37,6 +37,7 @@ jobs:
           node test/kingsos-layout.browser.cjs
           node test/station-tools.browser.cjs
           node test/station-tools-layout.browser.cjs
+          node test/network-uplink.browser.cjs
           node test/management-theme.browser.cjs
 
   postgres-linux:

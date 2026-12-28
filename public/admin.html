@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.48.1" defer>
+<script src="/assets/admin.js?v=0.48.3" defer>
 </script>
 <script src="/assets/remote-access.js?v=2" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
@@ -29,7 +29,7 @@
 <link rel="stylesheet" href="/assets/overview-compact.css?v=1">
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=6">
 <script src="/assets/admin-workspace.js?v=12" defer></script>
-<link rel="stylesheet" href="/assets/network-ops.css?v=4"><script src="/assets/network-ops.js?v=7" defer></script><script src="/assets/network-customers.js?v=1" defer></script>
+<link rel="stylesheet" href="/assets/network-ops.css?v=4"><script src="/assets/network-ops.js?v=8" defer></script><script src="/assets/network-customers.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/network-control-center.css?v=3"><script src="/assets/network-control-center.js?v=481" defer></script>
 <script src="/assets/admin-loyalty.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/admin-operations.css?v=3">
@@ -41,8 +41,8 @@
 <script src="/assets/management-tables.js?v=482" defer></script>
 <link rel="stylesheet" href="/assets/kingsos-console.css?v=1">
 <script src="/assets/station-tools.js?v=2" defer></script>
-<link rel="stylesheet" href="/assets/kingsos-layout.css?v=3">
-<script src="/assets/kingsos-layout.js?v=3" defer></script>
+<link rel="stylesheet" href="/assets/kingsos-layout.css?v=4">
+<script src="/assets/kingsos-layout.js?v=4" defer></script>
 </head>
 <body class="admin-page">
 <section id="loginView" class="login-view"><div class="login-intro"><div class="brand-mark" aria-hidden="true">K</div><p class="eyebrow">KINGSLINK OPERATIONS</p><h2>Your network.<br>One clear view.</h2><p>Manage stations, track your network and keep daily operations moving from one place.</p><div class="login-features"><span>Live network</span><span>Vendo stations</span><span>Sales &amp; vouchers</span></div></div>
@@ -643,7 +643,7 @@
 <p id="multiWanModeHelp" class="muted" aria-live="polite"></p><p class="muted">Weights are relative shares, not Mbps bonding. Failed WANs are removed after two failed health checks. Connections using a failed WAN may need to reconnect. These modes apply to customer IPv4 internet traffic; explicit routing policies take priority.</p>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Enabled</th><th>Interface</th><th>Gateway</th><th>Weight</th><th>Health target</th><th>Status</th><th>Action</th></tr></thead>
+        <thead><tr><th scope="col" aria-label="Enabled">On</th><th scope="col">Interface</th><th scope="col">Gateway</th><th scope="col">Weight</th><th scope="col">Health target</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
         <tbody id="multiWanBody"></tbody>
       </table>
     </div>
