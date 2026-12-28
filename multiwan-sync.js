@@ -377,7 +377,7 @@ async function main() {
     if (syncing) return;
     syncing = true;let release,revision,syncError=null,applied=false,confirm=false;
     try {
-      release=await netChanges.lock(db);if(!release)return;revision=await netChanges.revision(db);
+      release=await netChanges.lock(db,{wait:true});if(!release)return;revision=await netChanges.revision(db);
       const values = await settings();
       let interfaceSyncError = '';
       try {
@@ -400,7 +400,7 @@ async function main() {
       const configured = resolveWans(configuredRows, values, run);
       await release();release=null;
       const wans = await Promise.all(configured.map(probe));
-      release=await netChanges.lock(db);if(!release)return;
+      release=await netChanges.lock(db,{wait:true});if(!release)return;
       if(revision!==await netChanges.revision(db)||settingsSignature(values)!==settingsSignature(await settings()))return;
       applied=true;syncError=interfaceSyncError||null;
       confirm=wans.some(w=>w.pending_failure);

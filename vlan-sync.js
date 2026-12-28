@@ -165,7 +165,7 @@ async function main() {
     if (syncBusy) return;
     syncBusy = true;let release,revision,syncError=null;
     try {
-      release=await netChanges.lock(db);if(!release)return;revision=await netChanges.revision(db);
+      release=await netChanges.lock(db,{wait:true});if(!release)return;revision=await netChanges.revision(db);
       try {
         const config = await settings();
         const all = await db.prepare('SELECT * FROM zones WHERE managed=1 ORDER BY id').all();

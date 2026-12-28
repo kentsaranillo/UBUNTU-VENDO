@@ -14,6 +14,7 @@ async function coinAndTraffic(label){const coin=await fixture('/coin',{});assert
 async function blockedCoin(){const coin=await fixture('/coin',{probeOnly:true});assert.equal(coin.blocked,true);assert.match(coin.error,/Network configuration/);}
 async function openPage(width){if(p)await p.close();p=await context.newPage();await p.setViewportSize({width,height:width<521?844:960});p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());await p.goto(base+'/admin');await p.waitForFunction(()=>admin.currentUser&&admin.network);await p.evaluate(()=>openNetworkView('wan','multiwan'));}
 (async()=>{browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_EXECUTABLE});context=await browser.newContext();try{
+ await until(async()=>{try{return(await context.request.get(base+'/health')).ok();}catch{return false;}},'Isolated HTTP readiness',60000);
  const login=await context.request.post(base+'/api/admin/login',{data:{username:'admin',password:'Isolated-network-flow-2026!'}});assert(login.ok());token=(await login.json()).token;await context.addInitScript(t=>localStorage.setItem('vendo_admin_token',t),token);
  await context.route('**/*',r=>{const url=new URL(r.request().url());if(url.protocol==='http:'&&url.hostname!=='127.0.0.1')return r.abort();return r.continue();});
  await openPage(1440);await clear();await fixture('/traffic');
