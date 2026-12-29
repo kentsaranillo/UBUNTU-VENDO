@@ -24,12 +24,12 @@ sudo bash install-vendo.sh --check \
 `--check` performs only local validation; it does not fetch GitHub, install packages, write files, or change services/routes. Remove it to install with those settings. `--yes` skips the final prompt and requires all three network settings. `--mode wifi` uses a WiFi adapter with AP support instead of an external access point. `SSID`, `WIFI_COUNTRY`, `WIFI_CHANNEL` and the existing hotspot environment options are supported by the underlying installer.
 
 ```sh
-sudo bash install-vendo.sh --ref v0.5.8 \
+sudo bash install-vendo.sh --ref v0.49.6 \
   --wan-if enp2s0f0 --customer-if enp2s0f1 \
   --management-cidr 192.168.1.0/24
 ```
 
-A branch, tag or full Git commit may be selected with `--ref`. The default is `main`. Git fetches and checks out one exact commit; its hash and source repository are saved in `/opt/debian-vendoos/INSTALL-SOURCE`. For a fully pinned entry script, download `https://raw.githubusercontent.com/kentsaranillo/UBUNTU-VENDO/v0.5.8/install.sh` and run it with `--ref v0.5.8`. `--repo OWNER/REPO` supports a reviewed GitHub fork. Only GitHub HTTPS repository URLs are constructed; no personal credentials are embedded.
+A branch, tag or full Git commit may be selected with `--ref`. The default is `main`. Git fetches and checks out one exact commit; its hash and source repository are saved in `/opt/debian-vendoos/INSTALL-SOURCE`. For a fully pinned entry script, download `https://raw.githubusercontent.com/kentsaranillo/UBUNTU-VENDO/v0.49.6/install.sh` and run it with `--ref v0.49.6`. `--repo OWNER/REPO` supports a reviewed GitHub fork. Only GitHub HTTPS repository URLs are constructed; no personal credentials are embedded.
 
 ## Installation behavior
 
@@ -40,6 +40,7 @@ A branch, tag or full Git commit may be selected with `--ref`. The default is `m
 - Downloads source over HTTPS after acquiring the existing deployment/restore lock.
 - Installs Git, certificates, curl, rsync, PostgreSQL server/client, nftables, dnsmasq, iproute2, kmod, sudo, PPP/PPPoE, OpenSSL, xz, Python and utility tools. WiFi mode adds hostapd and iw. Node.js is installed if below version 22.5, with a SHA-256 check against the official Node download manifest.
 - Initializes the unprivileged `vendo` service account and PostgreSQL database, configures the customer gateway/firewall, and enables controller, access synchronization, VLAN, multi-WAN, backup and recovery services. Internet-interface addressing is not replaced with a fixed WAN IP.
+- Creates shared PostgreSQL helpers as `vendo` and waits for controller schema initialization before starting root network workers.
 - Loads connection tracking before its sysctl and persists that module load across reboot. Customer IPv6 sysctl paths support dotted VLAN interface names.
 - Requires native service health and recent successful WAN, VLAN and access-worker acknowledgements before printing success. Diagnostics are saved in `/run/kingsos-install-readiness.log`. Secrets are stored root-only in `/etc/debian-vendoos/vendo.env`.
 
@@ -57,6 +58,8 @@ Remove `--check` only when ready to install. The selected subnet must also be un
 
 ## Validation and limits
 
-`node test/installer.test.js` on Linux covers read-only preflight, invalid settings, active-SSH-path rejection, existing-install refusal, successful mocked GitHub installation and cleanup on child failure. Run as root to include the last two isolated fixture tests. Package, Git and network commands in the fixture are mocked and do not affect the host. The real scripts also receive Bash syntax checks and are checked against the existing live installation's refusal guard. These checks are not a fresh-VM installation test, a WiFi chipset certification or an ISP connectivity guarantee. No fresh install was executed on the production server.
+`node test/installer.test.js` covers worker readiness, read-only preflight, invalid/overlapping settings, active-SSH-path rejection, existing-install refusal, native preflight, successful mocked GitHub installation and cleanup on child failure. Run on Linux as root to include every fixture. Package, Git and network commands in the fixtures are mocked and do not affect the host.
+
+KingsOS 0.49.6 also passed a [real fresh Ubuntu 24.04.5 VM installation and reboot test](testing/fresh-ubuntu-0.49.6.md), including DHCP/DNS, simulated coin credit to actual kernel authorization, public HTTPS, vouchers, pause/resume and backup restoration. No fresh install was executed on the production server. Physical coin acceptors, WiFi chipsets and other OS releases require their own testing.
 
 If first installation fails after system changes begin, keep its error output and inspect `journalctl -u debian-vendoos -n 100`. The fresh installer deliberately refuses a partially created installation too; it does not delete data or guess whether a reinstall is safe.
