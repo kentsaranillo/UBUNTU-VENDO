@@ -123,7 +123,7 @@ jobs:
       - name: Install isolated packet-test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends iproute2 nftables python3 procps curl openssl iputils-ping
+          sudo apt-get install -y --no-install-recommends iproute2 nftables conntrack python3 procps curl openssl iputils-ping
       - name: Check rendered subscriber and streaming rules together
         # The explicit fixture creates and removes only its two unique namespaces.
         # All packet listeners, interfaces, routes and nft rules stay inside them.
