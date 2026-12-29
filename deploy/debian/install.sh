@@ -106,6 +106,9 @@ runuser -u postgres -- psql -v ON_ERROR_STOP=1 -tc "SELECT 1 FROM pg_roles WHERE
 # Root network daemons authenticate locally as a non-superuser role with only app privileges.
 runuser -u postgres -- psql -v ON_ERROR_STOP=1 -tc "SELECT 1 FROM pg_roles WHERE rolname='root'" | grep -q 1 || runuser -u postgres -- createuser --no-superuser --no-createdb --no-createrole --role=vendo root
 runuser -u postgres -- psql -v ON_ERROR_STOP=1 -tc "SELECT 1 FROM pg_database WHERE datname='vendoos'" | grep -q 1 || runuser -u postgres -- createdb --owner=vendo vendoos
+# Create shared SQL helpers as the application owner before any root worker can
+# initialize them. Root inherits vendo privileges; vendo must not depend on root ownership.
+(cd "$APP_DIR" && runuser -u vendo -- env DATABASE_URL='postgresql:///vendoos?host=/var/run/postgresql' /usr/local/bin/node -e 'const db=new(require("./postgres-db").PostgresDatabase)();db.initialize().finally(()=>db.close()).catch(error=>{console.error("Database bootstrap:",error.message);process.exitCode=1;});')
 chmod 0755 "$APP_DIR"/deploy/debian/*.sh
 install -m 0644 "$APP_DIR/deploy/debian/vendoos-restore-tmpfiles.conf" /etc/tmpfiles.d/debian-vendoos-restore.conf
 systemd-tmpfiles --create /etc/tmpfiles.d/debian-vendoos-restore.conf
@@ -213,6 +216,17 @@ systemctl enable vendo-subscriber-worker.service vendo-network-monitor.service v
 # Initialize the database before the read-only VLAN synchronizer starts.
 systemctl restart vendo-network.service vendo-firewall.service
 systemctl restart debian-vendoos.service
+# Type=simple reports a started process before its database schema is ready.
+# Root workers must wait for the controller to finish creating application-owned tables.
+controller_ready=0
+for attempt in $(seq 1 60); do
+  if curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then controller_ready=1; break; fi
+  sleep 1
+done
+if [ "$controller_ready" -ne 1 ]; then
+  echo 'Controller database initialization failed. Inspect journalctl -u debian-vendoos -n 100; network workers were not started.' >&2
+  exit 1
+fi
 systemctl restart vendo-vlan-sync.service
 systemctl restart vendo-multiwan.service vendo-dnsmasq.service vendo-hostapd.service vendo-access-sync.service
 systemctl start vendo-subscriber-worker.service vendo-network-monitor.service vendo-backup.timer vendo-recovery.timer vendo-restore.path vendo-update.path vendo-remote.path vendo-remote.timer
