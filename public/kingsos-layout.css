@@ -369,6 +369,6 @@ body.ks-approved #adminApp #rateProfilesList .ks-icon{width:34px!important;min-w
 
 body.ks-approved #ks2Primary svg{width:17px!important;height:17px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important}
 @media(max-width:900px){body.ks-approved .ks-dialog .table-select-control{min-width:44px!important;min-height:44px!important}}
-@media(pointer:coarse){body.ks-approved #adminApp .table-actions-compact :is(button,a){width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important}}
+@media(pointer:coarse){body.ks-approved #adminApp .table-actions-compact :is(button,a),body.ks-approved #adminApp #adminMain .ks2-record-panel td :is(button,a.workspace-action){width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important}}
 
 }
