@@ -19,8 +19,9 @@
   if(!compactMode()||!state.cell.isConnected)return;
   const menu=document.createElement('div');menu.id='vendoTableActionMenu';menu.className='table-row-menu';menu.setAttribute('role','menu');menu.setAttribute('aria-labelledby','vendoTableActionTitle');menu.tabIndex=-1;
   const heading=document.createElement('div');heading.id='vendoTableActionTitle';heading.className='table-row-menu-title';heading.textContent=state.details||state.name;menu.append(heading);
+  const primaryRect=state.primary.getBoundingClientRect(),primaryStyle=getComputedStyle(state.primary),primaryVisible=!state.primary.hidden&&primaryRect.width>0&&primaryRect.height>0&&primaryStyle.display!=='none'&&primaryStyle.visibility!=='hidden';
   for(const source of available(state.source)){
-   if(source===state.primarySource&&!state.primary.hidden)continue;
+   if(source===state.primarySource&&primaryVisible)continue;
    const item=document.createElement('button');item.type='button';item.className='table-row-menu-item';item.setAttribute('role','menuitem');item.tabIndex=-1;item.disabled=disabled(source);mark(item,'danger',source.classList.contains('danger'));
    const icon=source.querySelector('svg')?.cloneNode(true);if(icon)menu.appendChild(item).append(icon);else menu.append(item);
    const text=document.createElement('span');text.textContent=label(source);item.append(text);item.onclick=()=>{if(available(state.source).includes(source))invoke(source);};

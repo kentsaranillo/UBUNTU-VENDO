@@ -6,6 +6,8 @@ module.exports=async page=>{
   if(name.startsWith('api/')){
    let data=[];
    if(name.endsWith('/insights'))data={sampled_at:new Date().toISOString(),wans:[],connections:{rows:[]},ipv6:{}};
+   else if(name.endsWith('/system/incidents'))data={incidents:[],credits:{checked:0,issues:[],sampled_at:new Date().toISOString()}};
+   else if(name.endsWith('/system/operations'))data={worker_ready:true,jobs:[],busy:false,summary:{settings:{daily_bundle:true,weekly_drill:true,include_zerotier:false}}};
    else if(name.endsWith('/changes'))data={changes:[],workers:[]};else if(name.endsWith('/bypass'))data={rules:[],applied:true};else if(name.endsWith('/leases'))data={leases:[]};
    return route.fulfill({contentType:'application/json',body:JSON.stringify(data)});
   }

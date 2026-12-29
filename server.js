@@ -80,7 +80,9 @@ async function main() {
     activeNetwork:async()=>Boolean(await networkChanges.current(db)),
     activeCoins: async () => Number((await db.prepare("SELECT count(*) total FROM coin_sessions WHERE status='open' AND lease_expires_at>?").get(nowIso())).total) > 0
   });
+  const creditReceipts=require('./tools/credit-reconciliation').createReceipts(db);
   const finance = require('./postgres-finance').createPostgresFinance(db, {
+    receipts:creditReceipts,
     leaseSeconds: COIN_LEASE_SECONDS
   });
   const rawPrepare = db.prepare.bind(db);
@@ -435,11 +437,15 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   await require('./tools/station-rate-profiles').initialize(db);
   const stationRateProfiles=require('./tools/station-rate-profiles').create({db,json,readBody,event});
   const coinTrace=require('./tools/coin-trace');await coinTrace.initialize(db);
+  await creditReceipts.initialize();
+  const incidents=require('./tools/system-incidents').createIncidents(db,{event});await incidents.initialize();
+  const operations=require('./tools/system-operations').createOperations({event,
+    activeCoins:async()=>Boolean(await db.get("SELECT 1 FROM coin_sessions WHERE status='open' AND lease_expires_at>$1 LIMIT 1",[nowIso()])),
+    activeNetwork:async()=>Boolean(await networkChanges.current(db))});
   const coinTraceWriter=coinTrace.createWriter(db,{log:message=>console.error(message)});
   const coinTraceApi=coinTrace.createApi({db,json});
   const coinTraceObserver=coinTrace.createGatewayObserver({db,writer:coinTraceWriter,readAllowed:async()=>{
-    const {promisify}=require('node:util');const {stdout}=await promisify(require('node:child_process').execFile)('/usr/sbin/nft',['-j','list','set','inet','vendo','allowed_macs'],{timeout:1500,maxBuffer:2e6});
-    const set=JSON.parse(stdout).nftables.map(item=>item.set).find(Boolean);return new Set((set?.elem||[]).map(e=>typeof e==='string'?e:e?.elem?.val||e?.val).filter(v=>typeof v==='string').map(v=>v.toLowerCase()));
+    const observation=require('./tools/paid-access-observation').read(fs,process.env.ACCESS_OBSERVATION_FILE);return observation.available?observation.allowed:null;
   }});
   if(process.platform==='linux'&&process.env.COIN_TRACE_GATEWAY_OBSERVER!=='0')coinTraceObserver.start();
   await db.prepare(`UPDATE access_entitlements SET identity_id=(SELECT d.id FROM device_identities d WHERE d.zone_id=access_entitlements.zone_id AND d.last_mac=access_entitlements.client_mac ORDER BY d.updated_at DESC LIMIT 1) WHERE identity_id IS NULL`).run();
@@ -486,7 +492,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   await seedSetting.run('global_user_upload_mbps', '5');
   const defaultZone = await db.prepare(`INSERT INTO zones(code,name,subnet,gateway,dhcp_start,dhcp_end,netmask)
   VALUES('zone-main','Main Hotspot',?,?,?,?,?)
-  ON CONFLICT(code) DO UPDATE SET name=excluded.name RETURNING id`).get(HOTSPOT_SUBNET, HOTSPOT_ADDRESS, DHCP_START, DHCP_END, HOTSPOT_NETMASK);
+  ON CONFLICT(code) DO NOTHING RETURNING id`).get(HOTSPOT_SUBNET, HOTSPOT_ADDRESS, DHCP_START, DHCP_END, HOTSPOT_NETMASK)
+    ||await db.prepare("SELECT id FROM zones WHERE code='zone-main'").get();
   const zoneId = Number(defaultZone.id);
   if (!(await db.prepare('SELECT 1 FROM rates LIMIT 1').get())) {
     const seed = db.prepare(`INSERT INTO rates(zone_id,name,price_centavos,duration_seconds,rate_limit,sort_order)
@@ -1672,6 +1679,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     lastEventPruneAt = 0;
   const coinRecoveryRetryAt=new Map();
   async function cleanup(force = false) {
+    if(fs.existsSync(path.join(DATA_DIR,'postgres-cutover.pause')))return;
     const startedAt = Date.now();
     if (cleaning || !force && startedAt - lastCleanupAt < 750) return;
     cleaning = true;
@@ -1908,6 +1916,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     return ADMIN_ROLES.has(String(role)) ? String(role) : 'viewer';
   }
   function adminEndpointGroup(pathname) {
+    if(pathname==='/api/admin/system/incidents')return 'overview';
     if (pathname.startsWith('/api/admin/users') || pathname === '/api/admin/me') return 'users';
     if (pathname === '/api/admin/summary' || pathname === '/api/admin/capacity') return 'overview';
     if (pathname === '/api/admin/usage') return 'usage';
@@ -1942,6 +1951,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   function adminCan(row, method, pathname) {
     const role = normalizedAdminRole(row.role);
     const group = adminEndpointGroup(pathname);
+    if(pathname.startsWith('/api/admin/system/operations'))return FULL_ACCESS_ROLES.has(role);
     if(pathname.startsWith('/api/admin/integrations/'))return FULL_ACCESS_ROLES.has(role);
     if(pathname==='/api/admin/system/remote-access'||group==='backups')return FULL_ACCESS_ROLES.has(role);
     if(/^\/api\/admin\/firmware\/\d+\/download$/.test(pathname))return FULL_ACCESS_ROLES.has(role)||role==='technician';
@@ -2148,13 +2158,15 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   async function route(req, res) {
     if(retiredIsp.handle(req,res))return;
     return db.context(async () => {
-      await cleanup();
       const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
       const pathname = decodeURIComponent(url.pathname);
       const method = req.method || 'GET';
-      if (!['GET', 'HEAD'].includes(method) && fs.existsSync(path.join(DATA_DIR, 'postgres-cutover.pause'))) return json(res, 503, {
+      const maintenancePause=fs.existsSync(path.join(DATA_DIR,'postgres-cutover.pause'));
+      const maintenanceRead=['GET','HEAD'].includes(method)&&['/health','/api/admin/system/updates','/api/admin/system/operations','/api/captive','/api/public/branding'].includes(pathname);
+      if(maintenancePause&&(!['GET','HEAD'].includes(method)||pathname.startsWith('/api/')&&!maintenanceRead)){res.setHeader('Retry-After','3');return json(res, 503, {
         error: 'Portal is restarting. Please retry shortly.'
-      });
+      });}
+      if(!maintenancePause)await cleanup();
       if(pathname.startsWith('/api/integration/')) {
         if(await integrationApi.handle(req,res,method,pathname,url))return;
         return json(res,404,{error:'Unsupported integration API version'});
@@ -2894,6 +2906,13 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         });
       }
       if (pathname.startsWith('/api/staff/')) return await staffRoute(req, res, method, pathname);
+      const systemExport=pathname.match(/^\/api\/system-export\/([a-f0-9-]{36})$/);
+      if(systemExport&&method==='GET'){
+        const file=operations.consumeExport(systemExport[1],url.searchParams.get('ticket'));
+        const session=await db.get("SELECT 1 FROM admin_sessions s JOIN admin_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>$2 AND u.enabled=1 AND u.role IN ('owner','admin')",[file.sessionHash,nowIso()]);
+        if(!session)return json(res,403,{error:'Download session expired.'});
+        res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':file.size,'Content-Disposition':`attachment; filename="${file.name}"`,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});fs.createReadStream(file.path).on('error',()=>res.destroy()).pipe(res);return;
+      }
       let currentAdmin = null;
       if (pathname.startsWith('/api/admin/')) {
         currentAdmin = await adminAuth(req, res);
@@ -2926,6 +2945,14 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         if(method==='POST'){const body=await readBody(req);try{const job=await remoteAccess.request(body.action,body.member_id,body.network_id);await event('warning','system.remote_access_requested','Remote administration configuration requested',{action:body.action,member_id:body.member_id||'',network_id:body.network_id||'',username:currentAdmin.username}).catch(()=>{});return json(res,202,job);}catch(error){return json(res,error.status||503,{error:error.status?error.message:'Remote setup service is not ready.'});}}
       }
       if (method === 'GET' && pathname === '/api/admin/capacity') return json(res, 200, await capacitySnapshot());
+      if(pathname==='/api/admin/system/incidents'&&method==='GET')return json(res,200,{incidents:await incidents.list(),credits:creditHealth});
+      if(pathname==='/api/admin/system/incidents/acknowledge'&&method==='POST'){const body=await readBody(req);return json(res,200,await incidents.acknowledge(body.key,currentAdmin.username,Number(body.mute_minutes||0)));}
+      if(pathname==='/api/admin/system/operations'&&method==='GET')return json(res,200,operations.status());
+      if(pathname==='/api/admin/system/operations'&&method==='POST'){const body=await readBody(req);return json(res,202,await operations.request(body.task,body.options||{},currentAdmin.username));}
+      const operationExport=pathname.match(/^\/api\/admin\/system\/operations\/export\/([a-f0-9-]{36})$/);
+      const exportTicket=pathname.match(/^\/api\/admin\/system\/operations\/export\/([a-f0-9-]{36})\/ticket$/);
+      if(exportTicket&&method==='POST')return json(res,200,operations.issueExport(exportTicket[1],sha(bearer(req))));
+      if(operationExport&&method==='GET'){const file=operations.exported(operationExport[1]);res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':file.size,'Content-Disposition':`attachment; filename="${file.name}"`,'Cache-Control':'no-store'});fs.createReadStream(file.path).on('error',()=>res.destroy()).pipe(res);return;}
       if (pathname === '/api/admin/system/updates' && method === 'GET') return json(res, 200, await systemUpdates.status());
       if (pathname === '/api/admin/system/updates/check' && method === 'POST') {
         try { await systemUpdates.check(); return json(res, 200, await systemUpdates.status()); }
@@ -4624,6 +4651,19 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   server.maxConnections = 5000;
   hardwareSampler.sample().catch(()=>console.error('Hardware sampling failed'));
   await sampleSystemUsage();
+  let creditHealth={sampled_at:null,checked:0,issues:[]},operationsSampling=false;
+  async function sampleOperations(){if(operationsSampling)return;operationsSampling=true;try{
+    const pendingIncidents=await db.all("SELECT incident_key FROM system_incidents WHERE state='open' AND incident_key LIKE 'credit:%' LIMIT 100");
+    creditHealth=await creditReceipts.scan(pendingIncidents.map(r=>Number(r.incident_key.slice(7))));let network=null;
+    try{network=JSON.parse(await fs.promises.readFile(process.env.NETWORK_TELEMETRY_FILE||'/run/debian-vendoos/network-insights.json','utf8'));}catch{}
+    const stations=await db.all('SELECT id,name,last_seen_at FROM machines WHERE enabled=1 ORDER BY id LIMIT 5000');
+    const paid=await db.all("SELECT client_mac,updated_at FROM access_entitlements WHERE status='active' AND expires_at>$1 ORDER BY id LIMIT 5000",[nowIso()]),access=require('./tools/paid-access-observation').read(fs,process.env.ACCESS_OBSERVATION_FILE);
+    const samples=require('./tools/system-incidents').observations({network,stations,hardware:hardwareSampler.read(),credits:creditHealth,pool:db.pool});
+    const missing=access.available?paid.filter(p=>!access.allowed.has(p.client_mac.toLowerCase())):[];
+    samples.push({key:'paid-access',bad:paid.length>0&&(!access.available||missing.length>0),severity:access.available?'critical':'warning',cause:access.available?`${missing.length} paid clients missing gateway access`:'Paid access observation unavailable',action:'Check the access worker. It retries current authorization automatically; never replay settled payments.'});
+    await incidents.sample(samples,{stationInventoryComplete:stations.length<5000,wanInventoryComplete:require('./tools/network-freshness').fresh(network?.sampled_at),creditCheckedIds:creditHealth.checked_ids});
+  }catch(error){console.error('System operations sample failed:',error.code||'unavailable');}finally{operationsSampling=false;}}
+  const operationSampler=setInterval(sampleOperations,30000);operationSampler.unref?.();sampleOperations();
   // Finalize unattended coin sessions promptly when the customer-facing countdown reaches zero.
   const maintenance = setInterval(async () => cleanup(true).catch(() => console.error('Database maintenance failed')), 1000);
   const hardwareUsageSampler=setInterval(()=>hardwareSampler.sample().catch(()=>console.error('Hardware sampling failed')),2000);
@@ -4634,6 +4674,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     if(shuttingDown)return;shuttingDown=true;
     coinTraceObserver.stop();
     clearInterval(maintenance);
+    clearInterval(operationSampler);
     clearInterval(usageSampler);
     clearInterval(hardwareUsageSampler);
     const coinStreamsClosed=coinUpdates.close();

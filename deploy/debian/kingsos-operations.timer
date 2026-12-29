@@ -1,0 +1,9 @@
+[Unit]
+Description=KingsOS recovery schedule
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+Unit=kingsos-operations.service
+Persistent=true
+[Install]
+WantedBy=timers.target

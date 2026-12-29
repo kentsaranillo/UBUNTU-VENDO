@@ -1,0 +1,7 @@
+[Unit]
+Description=Watch authorized KingsOS system operations
+[Path]
+PathExistsGlob=/run/debian-vendoos/operations-requests/*.request
+Unit=kingsos-operations.service
+[Install]
+WantedBy=multi-user.target

@@ -15,10 +15,12 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=3">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.49.5" defer>
+<script src="/assets/admin.js?v=0.50.0" defer>
 </script>
 <script src="/assets/remote-access.js?v=2" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
+<link rel="stylesheet" href="/assets/system-operations.css?v=1">
+<script src="/assets/system-operations.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/integrations.css?v=1">
 <script src="/assets/integrations.js?v=kingsos-1" defer></script>
 <script src="/assets/admin-campaigns.js?v=4" defer></script>
@@ -37,12 +39,12 @@
 <link rel="stylesheet" href="/assets/admin-reference.css?v=1">
 <link rel="stylesheet" href="/assets/management-ui.css?v=8">
 <script src="/assets/admin-reference.js?v=2" defer></script>
-<script src="/assets/table-row-actions.js?v=481" defer></script>
+<script src="/assets/table-row-actions.js?v=0.50.0" defer></script>
 <script src="/assets/management-tables.js?v=482" defer></script>
 <link rel="stylesheet" href="/assets/kingsos-console.css?v=1">
 <script src="/assets/station-tools.js?v=2" defer></script>
 <link rel="stylesheet" href="/assets/kingsos-layout.css?v=5">
-<script src="/assets/kingsos-layout.js?v=6" defer></script>
+<script src="/assets/kingsos-layout.js?v=0500-6" defer></script>
 <link rel="stylesheet" href="/assets/live-flow.css?v=1"><script src="/assets/live-flow.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/live-topology.css?v=2"><script src="/assets/live-topology.js?v=4" defer></script>
 <link rel="stylesheet" href="/assets/hardware-info.css?v=2"><script src="/assets/hardware-info.js?v=2" defer></script>
@@ -923,6 +925,16 @@
 </article>
 </section>
 <section id="systemTab" class="tab-panel">
+<article id="operationsPanel" class="panel section-gap">
+<div class="panel-head"><h2>System tools</h2><span id="operationsWorker" class="badge">Checking…</span></div>
+<div class="table-actions"><button type="button" class="button primary" data-operation="test">Test system</button><button type="button" class="button secondary" data-operation="capacity">Capacity test</button></div>
+<p class="muted">Tests use private clients and a private database. Capacity results describe the tested API load; physical coin hardware and Wi-Fi radio capacity need an on-site test.</p>
+<p id="operationsMessage" role="status" aria-live="polite"></p><p id="operationsError" role="alert"></p>
+<div id="operationsResults" class="ops-results"></div>
+<h3>Credit checks</h3><p id="creditCheckSummary" class="muted"></p>
+<div class="table-wrap"><table><thead><tr><th>Client</th><th>Session</th><th>Issue</th><th>Next step</th></tr></thead><tbody id="creditIssues"></tbody></table></div>
+<p class="muted">Unsettled payments retry automatically using stored rates. Settled sales are never replayed. Blocked devices remain blocked.</p>
+</article>
 <div id="generalSettingsPanel" class="ks2-settings-grid"><section class="ks2-panel"><header><h2>Gateway</h2></header><div id="ks2GatewaySettings" class="ks2-settings-body"></div><footer class="ks2-settings-footer"><button type="submit" form="settingsForm" class="button primary" id="ks2SaveGeneral">Save changes</button></footer></section><section class="ks2-panel"><header><h2>Customer access</h2></header><div id="ks2AccessSettings" class="ks2-settings-body"></div></section><section class="ks2-panel"><header><h2>System information</h2></header><div id="ks2SystemInfo" class="ks2-settings-body"></div></section></div>
   <article id="accessControlPanel" class="panel section-gap">
     <div class="panel-head">
@@ -1208,7 +1220,7 @@
 <div class="update-versions"><div><small>INSTALLED</small><strong id="updateCurrent">Loading…</strong></div><div><small>GITHUB</small><strong id="updateLatest">Not checked</strong></div></div>
 <p id="updateAvailability" role="status">Open Updates to check the installed version.</p>
 <div class="table-actions"><button id="updateCheck" class="button secondary" type="button">Check for updates</button><button id="updateInstall" class="button primary" type="button" disabled>Update from GitHub</button><a id="updateReview" target="_blank" rel="noopener" hidden>Review commit</a></div>
-<p class="muted">Updating saves an application copy and PostgreSQL backup, then briefly restarts services. Active coin insertion blocks the update. Settings, uploaded images and station firmware are preserved.</p>
+<p class="muted">The updater saves a source copy and PostgreSQL backup, reloads affected services, and verifies records, paid access and existing backups. Finish active coin insertion before updating.</p>
 <progress id="updateProgress" max="100" value="0" aria-label="Application update progress" hidden></progress>
 <p id="updateJob" role="status" aria-live="polite"></p><p id="updateError" role="alert"></p>
 <p class="muted">Failed startup restores the previous application automatically. Database backups remain available under Backups; database restoration is a separate administrator action.</p>
@@ -1233,6 +1245,15 @@
     <p id="powerActionStatus" class="power-action-status" role="status" aria-live="polite"></p>
   </article>
   <article id="backupPanel" class="panel section-gap">
+<section id="fullRecoveryPanel" class="ops-recovery">
+<div class="panel-head"><h2>Full gateway recovery</h2><div class="table-actions"><button type="button" class="button secondary compact" data-operation="bundle">Create full bundle</button><button type="button" class="button secondary compact" data-operation="drill">Test restore</button></div></div>
+<form id="operationsSchedule" class="filter-bar"><label class="check-label"><input type="checkbox" name="daily_bundle" checked> Daily bundle</label><label class="check-label"><input type="checkbox" name="weekly_drill" checked> Weekly restore test</label><label class="check-label"><input type="checkbox" name="include_zerotier"> Include ZeroTier identity</label><button class="button secondary compact" type="submit">Save schedule</button></form>
+<p id="recoveryStatus" role="status"></p>
+<form id="encryptedBundleForm" class="filter-bar"><label><span>Encrypted download password</span><input type="password" name="password" minlength="16" maxlength="256" autocomplete="new-password" required></label><button type="submit" class="button secondary compact">Create encrypted export</button></form>
+<div class="table-actions"><button type="button" class="mini-button" data-operation="pitr-plan">Check WAL recovery</button><button type="button" class="mini-button" data-operation="pitr-stage">Prepare WAL recovery</button></div>
+<p class="muted">Bundles include database, settings, keys and uploaded assets. Local bundles stay root-only. WAL recovery preparation creates a maintenance plan; PostgreSQL is not restarted automatically.</p>
+<div id="recoveryResults" class="ops-results"></div>
+</section>
 <div class="panel-head">
 <div>
 <p class="eyebrow">RECOVERY</p>

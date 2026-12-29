@@ -2,6 +2,10 @@
 
 KingsOS provides coin-operated Wi-Fi, vouchers, captive portals, station management and gateway networking.
 
+## System operations (0.50.0)
+
+**Overview → Test system** runs private coin, voucher and network checks. **System → Tools** adds bounded capacity tests and credit reconciliation. **System → Backups** adds full recovery bundles, encrypted exports, scheduled restore drills and a staged PostgreSQL WAL recovery plan. Updates reload affected services and verify record, access and backup preservation before completing. See [system operations](docs/SYSTEM-OPERATIONS.md), [recovery](docs/SYSTEM-RECOVERY.md) and [update bootstrap requirements](docs/GITHUB-UPDATES.md).
+
 ## ISP/ERP retirement (0.46.0)
 
 The separate ERPNext project and embedded ISP/ERP modules have been retired. KingsOS no longer runs recurring ISP billing, payroll/accounting, monthly subscriber activation, central RADIUS or ISP customer payment portals. Old routes return HTTP 410.

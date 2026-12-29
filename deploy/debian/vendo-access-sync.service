@@ -19,7 +19,10 @@ RestartSec=2
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/debian-vendoos
+RuntimeDirectory=debian-vendoos/access-observations
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+ReadWritePaths=/var/lib/debian-vendoos /run/debian-vendoos/access-observations
 CapabilityBoundingSet=CAP_NET_ADMIN
 AmbientCapabilities=CAP_NET_ADMIN
 

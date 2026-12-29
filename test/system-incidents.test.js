@@ -1,0 +1,18 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {observations,createIncidents}=require('../tools/system-incidents');
+const {PGlite}=require('@electric-sql/pglite');
+test('stale WAN telemetry is unknown; redundant all-WAN incidents collapse',()=>{
+ const at=Date.now(),wans=[{interface:'wan1',online:false},{interface:'wan2',online:false}];
+ let r=observations({now:at,network:{sampled_at:new Date(at-60000).toISOString(),wans}});
+ assert.equal(r.find(r=>r.key==='telemetry').bad,true);assert.equal(r.find(r=>r.key==='internet').unknown,true);assert(r.filter(r=>r.key.startsWith('wan:')).every(r=>r.unknown));
+ r=observations({now:at,network:{sampled_at:new Date(at).toISOString(),wans}});assert.equal(r.find(r=>r.key==='internet').bad,true);assert(r.filter(r=>r.key.startsWith('wan:')).every(r=>r.unknown));
+});
+test('incidents require repeated failures and recoveries, notify once and audit acknowledgement',async()=>{
+ const pg=new PGlite(),db={query:(sql,args)=>pg.query(sql,args),all:async(sql,args)=>(await pg.query(sql,args)).rows,get:async(sql,args)=>(await pg.query(sql,args)).rows[0],transaction:async fn=>fn()};
+ const events=[],i=createIncidents(db,{event:async(...args)=>events.push(args)});try{await i.initialize();const sample=bad=>[{key:'station:1',bad,severity:'warning',cause:'Station offline',action:'Check power'}];
+ await i.sample(sample(true));assert.equal((await i.list()).length,0);await i.sample(sample(true));await i.sample(sample(true));assert.equal(events.length,1);assert.equal((await i.list())[0].occurrences,1);
+ await i.acknowledge('station:1','owner',15);assert.equal((await i.list())[0].acknowledged_by,'owner');await i.sample(sample(false));await i.sample(sample(false));assert.equal((await i.list())[0].state,'open');await i.sample(sample(false));assert.equal((await i.list())[0].state,'resolved');assert.equal(events.length,2,'muted recovery remains in incident history without duplicate notification');
+ await i.sample(sample(true));await i.sample(sample(true));assert.equal((await i.list())[0].occurrences,2);assert.equal((await i.list())[0].acknowledged_by,null);
+ }finally{await pg.close();}
+});

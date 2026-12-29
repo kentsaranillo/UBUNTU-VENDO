@@ -16,7 +16,7 @@
     const job = state.job;
     element('updateProgress').hidden = !job;
     element('updateProgress').value = job?.progress || 0;
-    element('updateJob').textContent = job ? `${job.message}${job.backup ? ' Backup: ' + job.backup : ''}` : '';
+    element('updateJob').textContent = job ? `${job.phase==='finalization_pending'?'Finishing update. ':''}${job.message}${job.backup ? ' Backup: ' + job.backup : ''}${job.preservation_verified?' · Records and backups verified.':''}${job.restarted_services?.length?' · Reloaded: '+job.restarted_services.join(', '):''}` : '';
     element('updateJob').dataset.phase = job?.phase || '';
     element('updateCheck').hidden = !writable();
     element('updateInstall').hidden = !writable();

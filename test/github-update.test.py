@@ -1,6 +1,7 @@
 """Sandbox-only updater rehearsal: no network, database or systemctl mutations."""
 import importlib.util
 import io
+import copy
 import json
 import os
 from pathlib import Path
@@ -40,6 +41,15 @@ class UpdaterTest(unittest.TestCase):
         (u.APP / 'data').mkdir()
         (u.APP / 'data/coins.db').write_text('preserve records')
         (u.APP / '.env').write_text('preserve environment')
+        p = patch.object(u, 'CONFIG', self.root / 'vendo.env')
+        p.start(); self.addCleanup(p.stop)
+        u.CONFIG.write_text('preserve external credentials')
+        p = patch.object(u, 'OPERATIONS_TMPFILES', self.root / 'kingsos-operations.conf')
+        p.start(); self.addCleanup(p.stop)
+        for key in ('OPERATIONS_STATE', 'OPERATIONS_REQUESTS'):
+            p = patch.object(u, key, self.root / key)
+            p.start(); self.addCleanup(p.stop)
+            getattr(u, key).mkdir()
         (u.APP / 'erp').mkdir()
         (u.APP / 'erp/app.js').write_text('old retired app')
         (u.APP / 'erp/local-note.txt').write_text('preserve local note')
@@ -53,6 +63,7 @@ class UpdaterTest(unittest.TestCase):
         self.job = dict(id='b' * 32, commit=self.sha)
         self.pause = self.root / 'postgres-cutover.pause'
         self.verify_vendo = u.verify_vendo
+        self.verify_workers = u.verify_workers
         def atomic(file, value):
             file.write_text(json.dumps(value))
         def download(url, target=None, **kwargs):
@@ -84,8 +95,24 @@ class UpdaterTest(unittest.TestCase):
                 # rsync -a also copies the source directory's permissions.
                 shutil.copystat(source, target)
             return b''
+        class Guard:
+            def __init__(self, env): pass
+            def acquire(self): pass
+            def release_coordinator(self): pass
+            def reacquire_coordinator(self): pass
+            def close(self): pass
+        states = {name: {'LoadState': 'loaded', 'ActiveState': 'active', 'UnitFileState': 'enabled', 'MainPID': '101', 'NRestarts': '0'} for name in u.PROTECTED_SERVICES}
+        states['vendo-subscriber-worker.service'] = dict(states['vendo-subscriber-worker.service'], ActiveState='inactive', UnitFileState='disabled', MainPID='0')
+        for unit in ('vendo-backup.service', 'vendo-recovery.service'):
+            states[unit] = dict(states[unit], ActiveState='inactive', MainPID='0')
+        self.snapshot = {'records': {'fixture': {'columns': ['id'], 'count': 2, 'digest': 'abc'}}, 'credentials': 'unchanged',
+                         'backups': {}, 'network': {'rules': 'unchanged'}, 'services': states}
         mocks = {'atomic': atomic, 'download': download, 'run': run, 'active_coins': lambda env: False,
-                 'healthy': lambda port: None, 'verify_vendo': lambda port: None,
+                 'healthy': lambda port, services=None: None, 'verify_vendo': lambda port: None,
+                 'DatabaseGuard': Guard, 'verify_workers': lambda env, restart, since: None,
+                 'database_size': lambda env: 4096,
+                 'preservation_snapshot': lambda *args: copy.deepcopy(self.snapshot),
+                 'service_states': lambda: copy.deepcopy(self.snapshot['services']),
                  'radius_state': lambda: {name: {'enabled': True, 'active': True} for name in u.RETIRED_RADIUS_UNITS},
                  'configuration': lambda: ({'DATA_DIR': str(self.root), 'PORT': '3080'}, {}),
                  'subprocess.run': None}
@@ -101,12 +128,15 @@ class UpdaterTest(unittest.TestCase):
         p.start(); self.addCleanup(p.stop)
 
     def make_archive(self, extra=None):
-        files = {name: 'new code' for name in ['server.js', 'system-updates.js', 'package-lock.json', 'deploy/debian/github-update.py']}
+        files = {name: 'new code' for name in ['server.js', 'system-updates.js']}
+        files['deploy/debian/github-update.py'] = '# new updater code'
+        files['package-lock.json'] = '{"name":"fixture","version":"0.5.9","packages":{"":{"version":"0.5.9"}}}'
         files['package.json'] = '{"version":"0.5.9"}'
         files.update({name: 'new core asset' for name in u.CORE_FILES})
         files['deploy/debian/retired-isp-files.json'] = json.dumps(['erp/app.js', 'tools/isp-billing.js'])
         files['firmware/private.bin'] = 'must not overwrite'
         files.update({'deploy/debian/' + unit: 'new unit' for unit in u.UNIT_FILES})
+        files.update({name: '# new recovery worker fixture' if name.endswith('.py') else 'new recovery worker fixture' for name in u.OPERATIONS_FILES})
         if extra:
             files.update(extra)
         with tarfile.open(self.archive, 'w:gz') as archive:
@@ -118,6 +148,15 @@ class UpdaterTest(unittest.TestCase):
     def status(self):
         return json.loads((u.STATE / 'status/latest.json').read_text())
 
+    def install_matching_source(self):
+        stage = self.root / 'matching-source'
+        stage.mkdir()
+        for name in u.extract(self.archive, stage, self.sha):
+            target = u.APP / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(stage / name, target)
+        return stage
+
     def test_success_preserves_firmware_and_saves_database(self):
         previous = os.umask(0o027)
         try:
@@ -128,7 +167,6 @@ class UpdaterTest(unittest.TestCase):
         self.assertEqual((u.APP / 'server.js').read_text(), 'new code')
         if os.name != 'nt':
             self.assertEqual((u.APP / 'server.js').stat().st_mode & 0o777, 0o644)
-            self.assertEqual(u.APP.stat().st_mode & 0o777, 0o755)
         self.assertEqual((u.APP / 'firmware/private.bin').read_text(), 'keep firmware')
         self.assertTrue((u.BACKUPS / self.status()['backup']).exists())
         self.assertFalse(self.pause.exists())
@@ -138,11 +176,15 @@ class UpdaterTest(unittest.TestCase):
         self.assertEqual((u.APP / 'erp/local-note.txt').read_text(), 'preserve local note')
         self.assertEqual((u.APP / 'data/coins.db').read_text(), 'preserve records')
         self.assertEqual((u.APP / '.env').read_text(), 'preserve environment')
+        self.assertEqual(u.CONFIG.read_text(), 'preserve external credentials')
+        self.assertTrue(self.status()['preservation_verified'])
+        self.assertEqual(self.status()['backup_validated'], 'archive_read')
         archived = u.BACKUPS / ('github-' + self.job['id'])
         self.assertEqual((archived / 'source/erp/app.js').read_text(), 'old retired app')
         self.assertEqual(len(json.loads((archived / 'retired-files.json').read_text())['files']), 2)
         for unit in u.RETIRED_RADIUS_UNITS:
             self.assertIn(['systemctl', 'disable', '--now', unit], self.commands)
+        self.assertFalse(any(args[:2] == ['systemctl', 'enable'] and any('subscriber' in a or 'monitor' in a for a in args) for args in self.commands))
 
     def test_failed_health_restores_source_dependencies_units_and_clears_guard(self):
         with patch.object(u, 'healthy', side_effect=[RuntimeError('unhealthy'), None]):
@@ -165,12 +207,186 @@ class UpdaterTest(unittest.TestCase):
         self.assertIn('Coin insertion', self.status()['message'])
         self.assertEqual((u.APP / 'server.js').read_text(), 'old code')
         self.assertFalse((u.STATE / 'recovery.json').exists())
+        self.assertFalse(any(args[:2] == ['systemctl', 'stop'] for args in self.commands))
+
+    def test_web_only_release_keeps_wan_vlan_and_disabled_workers_untouched(self):
+        self.install_matching_source()
+        (u.APP / 'server.js').write_text('previous controller')
+        u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'complete')
+        self.assertEqual(self.status()['restarted_services'], ['debian-vendoos.service'])
+        self.assertFalse(any(args[:2] == ['npm', 'ci'] for args in self.commands))
+        for command in self.commands:
+            if command[:2] in (['systemctl', 'start'], ['systemctl', 'stop']):
+                self.assertFalse(any(name in command for name in ['vendo-vlan-sync.service', 'vendo-multiwan.service', 'vendo-access-sync.service', 'vendo-subscriber-worker.service']))
+
+    def test_access_only_release_restarts_access_without_wan_vlan_or_web(self):
+        self.make_archive({'access-sync.js': 'new access'})
+        self.install_matching_source()
+        (u.APP / 'access-sync.js').write_text('old access')
+        u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'complete')
+        self.assertEqual(self.status()['restarted_services'], ['vendo-access-sync.service'])
+
+    def test_version_only_change_does_not_reinstall_dependencies(self):
+        self.install_matching_source()
+        (u.APP / 'package.json').write_text('{"version":"0.5.8"}')
+        (u.APP / 'package-lock.json').write_text('{"name":"fixture","version":"0.5.8","packages":{"":{"version":"0.5.8"}}}')
+        u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'complete')
+        self.assertFalse(any(args[:2] == ['npm', 'ci'] for args in self.commands))
+        self.assertNotIn('vendo-subscriber-worker.service', self.status()['restarted_services'])
+
+    def test_coin_start_during_preparation_refuses_without_stopping_services(self):
+        with patch.object(u, 'active_coins', side_effect=[False, True]):
+            u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'failed')
+        self.assertFalse(any(args[:2] == ['systemctl', 'stop'] for args in self.commands))
+        self.assertEqual((u.APP / 'server.js').read_text(), 'old code')
+
+    def test_failed_verification_rolls_back_source_without_rewinding_new_runtime_files(self):
+        original = u.publish_source
+        def fail_after_publish(*args):
+            original(*args)
+            (u.APP / 'data/coins.db').write_text('new live record')
+            (u.APP / '.env').write_text('new live local config')
+            raise RuntimeError('verification failed')
+        with patch.object(u, 'publish_source', side_effect=fail_after_publish):
+            u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'failed')
+        self.assertEqual((u.APP / 'server.js').read_text(), 'old code')
+        self.assertEqual((u.APP / 'data/coins.db').read_text(), 'new live record')
+        self.assertEqual((u.APP / '.env').read_text(), 'new live local config')
+        self.assertFalse(any(args[0] == 'pg_restore' and any(a.startswith('--dbname') or a == '-d' for a in args) for args in self.commands))
+
+    def test_stale_worker_cannot_complete_update(self):
+        with patch.object(u, 'verify_workers', side_effect=[RuntimeError('stale acknowledgement'), None]):
+            u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'failed')
+        self.assertEqual((u.APP / 'server.js').read_text(), 'old code')
+
+    def test_fresh_worker_query_rejects_old_revision_or_timestamp(self):
+        queries = []
+        def stale(args, **kwargs):
+            queries.append(args[-1])
+            return b'0\n'
+        with patch.object(u, 'run', side_effect=stale), patch.object(u.time, 'sleep'):
+            with self.assertRaisesRegex(RuntimeError, 'fresh successful acknowledgement'):
+                self.verify_workers({}, ['vendo-access-sync.service'], 1234.5)
+        self.assertIn('applied_at>=to_timestamp(1234.5)', queries[0])
+        self.assertIn("revision=COALESCE((SELECT revision", queries[0])
+
+    def test_shared_dependencies_identify_only_actual_consumers(self):
+        stage = self.install_matching_source()
+        for root in (u.APP, stage):
+            (root / 'tools/shared.js').write_text('module.exports=1')
+            (root / 'server.js').write_text("require('./tools/shared')")
+            (root / 'access-sync.js').write_text("require('./tools/shared')")
+            (root / 'vlan-sync.js').write_text("require('./tools/vlan-only')")
+        self.assertEqual(u.affected_services(stage, ['tools/shared.js']), ['debian-vendoos.service', 'vendo-access-sync.service'])
+
+    def test_preservation_check_rejects_changed_records_and_unrelated_service(self):
+        before = copy.deepcopy(self.snapshot)
+        after = copy.deepcopy(before)
+        after['records']['fixture']['count'] = 1
+        with self.assertRaisesRegex(RuntimeError, 'records'):
+            u.verify_preservation(before, after, [])
+        after = copy.deepcopy(before)
+        after['services']['vendo-multiwan.service']['MainPID'] = '999'
+        with self.assertRaisesRegex(RuntimeError, 'unrelated service'):
+            u.verify_preservation(before, after, ['debian-vendoos.service'])
+
+    def test_pinned_commit_change_refuses_before_maintenance(self):
+        with patch.object(u, 'download', return_value=json.dumps({'object': {'sha': 'c' * 40}}).encode()):
+            u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'failed')
+        self.assertIn('GitHub main changed', self.status()['message'])
+        self.assertFalse(any(args[:2] == ['systemctl', 'stop'] for args in self.commands))
+
+    def test_operations_bootstrap_missing_refuses_before_any_service_stop(self):
+        u.OPERATIONS_REQUESTS.rmdir()
+        u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'failed')
+        self.assertIn('bootstrap', self.status()['message'])
+        self.assertFalse(any(args[:2] == ['systemctl', 'stop'] for args in self.commands))
+
+    def test_low_disk_space_refuses_without_deleting_recovery_files(self):
+        old = u.BACKUPS / 'existing.dump'
+        old.write_text('restorable backup')
+        usage = types.SimpleNamespace(total=16*1024**3, free=128*1024**2)
+        with patch.object(u.shutil, 'disk_usage', return_value=usage): u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'failed')
+        self.assertIn('staging space', self.status()['message'])
+        self.assertEqual(old.read_text(), 'restorable backup')
+        self.assertFalse(any(args[:2] == ['systemctl', 'stop'] for args in self.commands))
+
+    def test_preexisting_disabled_operations_triggers_stay_disabled(self):
+        u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'complete')
+        self.assertFalse(any(args[:3] == ['systemctl', 'enable', '--now'] and any(a.startswith('kingsos-operations.') for a in args) for args in self.commands))
+
+    def test_only_new_operations_triggers_are_enabled(self):
+        for unit in ('kingsos-operations.path', 'kingsos-operations.timer'):
+            (u.UNITS / unit).unlink()
+            self.snapshot['services'][unit] = {'LoadState': 'not-found'}
+        u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'complete')
+        for unit in ('kingsos-operations.path', 'kingsos-operations.timer'):
+            self.assertIn(['systemctl', 'enable', '--now', unit], self.commands)
+
+    def test_paid_access_and_kernel_counters_are_protected(self):
+        before = copy.deepcopy(self.snapshot)
+        before['paid'] = {'records': [{'id': 1, 'mac': 'aa:bb:cc:dd:ee:ff', 'ip': '10.88.0.2', 'bytes_in': 100, 'bytes_out': 100}],
+                          'sets': {'allowed_macs': {'aa:bb:cc:dd:ee:ff': 0}, 'accounting_upload': {'10.88.0.2': 50}, 'accounting_download': {'10.88.0.2': 50}}}
+        after = copy.deepcopy(before)
+        after['paid']['sets']['allowed_macs'] = {}
+        with self.assertRaisesRegex(RuntimeError, 'lost kernel internet access'):
+            u.verify_preservation(before, after, [])
+        after = copy.deepcopy(before)
+        after['paid']['sets']['accounting_upload']['10.88.0.2'] = 0
+        with self.assertRaisesRegex(RuntimeError, 'kernel traffic counter decreased'):
+            u.verify_preservation(before, after, [])
+        before['paid']['records'][0]['expires_at'] = '2099-01-01T00:00:00Z'
+        after = copy.deepcopy(before)
+        after['paid']['records'] = []
+        with self.assertRaisesRegex(RuntimeError, 'unexpired paid access record disappeared'):
+            u.verify_preservation(before, after, [])
+        before['paid']['records'][0]['expires_at'] = '2001-01-01T00:00:00Z'
+        u.verify_preservation(before, after, [])
+
+    def test_verified_commit_resumes_finalization_without_source_rollback(self):
+        with patch.object(u, 'finish_verified', side_effect=OSError('timer temporarily unavailable')):
+            with self.assertRaises(OSError): u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'finalization_pending')
+        journal = json.loads((u.STATE / 'recovery.json').read_text())
+        self.assertTrue(journal['verified'])
+        self.assertEqual((u.APP / 'server.js').read_text(), 'new code')
+        self.commands.clear()
+        u.finish_verified(journal, recovery=True)
+        self.assertEqual(self.status()['phase'], 'complete')
+        self.assertFalse(any(args[:2] == ['systemctl', 'stop'] for args in self.commands))
+        self.assertFalse((u.STATE / 'recovery.json').exists())
+
+    def test_preservation_failure_cannot_be_reported_as_a_successful_rollback(self):
+        changed = copy.deepcopy(self.snapshot)
+        changed['records']['fixture']['count'] = 1
+        with patch.object(u, 'preservation_snapshot', side_effect=[copy.deepcopy(self.snapshot), changed, changed]):
+            with self.assertRaisesRegex(RuntimeError, 'records'): u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'rollback_failed')
+        self.assertTrue(self.pause.exists())
+        self.assertTrue((u.STATE / 'recovery.json').exists())
 
     def test_download_failure_does_not_pause(self):
         with patch.object(u, 'download', side_effect=OSError('offline')):
             u.perform(self.job)
         self.assertEqual(self.status()['phase'], 'failed')
         self.assertFalse(self.pause.exists())
+
+    def test_invalid_python_worker_is_rejected_before_maintenance(self):
+        self.make_archive({'tools/recovery-system.py': 'def invalid(:'})
+        u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'failed')
+        self.assertFalse(any(args[:2] == ['systemctl', 'stop'] for args in self.commands))
 
     def test_radius_dependency_fails_before_any_install_or_service_stop(self):
         with patch.object(u, 'radius_dependencies', side_effect=ValueError('Active RADIUS dependency')):
@@ -228,13 +444,10 @@ class UpdaterTest(unittest.TestCase):
 
     def test_interrupted_install_can_recover_from_durable_journal(self):
         # Simulate power loss during source installation, then recover using persisted intent.
-        original = u.run
-        def interrupted(args, **kwargs):
-            if args[0] == 'rsync':
-                (u.APP / 'server.js').write_text('partial install')
-                raise KeyboardInterrupt()
-            return original(args, **kwargs)
-        with patch.object(u, 'run', side_effect=interrupted):
+        def interrupted(*args):
+            (u.APP / 'server.js').write_text('partial install')
+            raise KeyboardInterrupt()
+        with patch.object(u, 'publish_source', side_effect=interrupted):
             with self.assertRaises(KeyboardInterrupt):
                 u.perform(self.job)
         self.assertTrue(self.pause.exists())

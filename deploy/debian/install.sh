@@ -51,7 +51,7 @@ done
 # The native entry point must enforce the same read-only network checks too.
 HOTSPOT_CIDR="$HOTSPOT_CIDR" HOTSPOT_ADDRESS="$HOTSPOT_ADDRESS" HOTSPOT_SUBNET="$HOTSPOT_SUBNET" HOTSPOT_PREFIX="$HOTSPOT_PREFIX" HOTSPOT_NETMASK="$HOTSPOT_NETMASK" DHCP_START="$DHCP_START" DHCP_END="$DHCP_END" \
   bash "$SOURCE_DIR/install.sh" --check --wan-if "$WAN_IF" --customer-if "$CUSTOMER_IF" --management-cidr "$MANAGEMENT_CIDR" --mode "$HOTSPOT_MODE"
-packages='ca-certificates curl rsync openssl xz-utils dnsmasq nftables conntrack iproute2 iputils-ping kmod sudo ppp pppoe postgresql postgresql-client util-linux python3'
+packages='ca-certificates curl rsync openssl xz-utils dnsmasq nftables conntrack iproute2 iputils-ping kmod sudo ppp pppoe postgresql postgresql-client util-linux python3 python3-cryptography'
 [ "$HOTSPOT_MODE" != wifi ] || packages="$packages hostapd iw"
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
@@ -210,7 +210,13 @@ install -m 0644 "$APP_DIR/deploy/debian/vendoos-update-tmpfiles.conf" /etc/tmpfi
 systemd-tmpfiles --create /etc/tmpfiles.d/debian-vendoos-update.conf
 install -m 0644 "$APP_DIR/deploy/debian/vendoos-remote-tmpfiles.conf" /etc/tmpfiles.d/debian-vendoos-remote.conf
 systemd-tmpfiles --create /etc/tmpfiles.d/debian-vendoos-remote.conf
+for unit in kingsos-operations.service kingsos-operations.path kingsos-operations.timer; do
+  install -m 0644 "$APP_DIR/deploy/debian/$unit" "/etc/systemd/system/$unit"
+done
+install -m 0644 "$APP_DIR/deploy/debian/kingsos-operations-tmpfiles.conf" /etc/tmpfiles.d/kingsos-operations.conf
+systemd-tmpfiles --create /etc/tmpfiles.d/kingsos-operations.conf
 systemctl daemon-reload
+systemctl enable --now kingsos-operations.path kingsos-operations.timer
 systemctl enable vendo-subscriber-worker.service vendo-network-monitor.service vendo-network.service vendo-firewall.service vendo-vlan-sync.service vendo-multiwan.service vendo-dnsmasq.service vendo-hostapd.service debian-vendoos.service vendo-access-sync.service vendo-backup.timer vendo-recovery.timer vendo-restore.path vendo-update.path vendo-remote.path vendo-remote.timer
 
 # Initialize the database before the read-only VLAN synchronizer starts.
@@ -230,6 +236,7 @@ fi
 systemctl restart vendo-vlan-sync.service
 systemctl restart vendo-multiwan.service vendo-dnsmasq.service vendo-hostapd.service vendo-access-sync.service
 systemctl start vendo-subscriber-worker.service vendo-network-monitor.service vendo-backup.timer vendo-recovery.timer vendo-restore.path vendo-update.path vendo-remote.path vendo-remote.timer
+systemctl start kingsos-operations.service
 
 ready=0
 for attempt in $(seq 1 60); do

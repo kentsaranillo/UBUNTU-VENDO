@@ -31,6 +31,15 @@ async function main() {
   let previousLimits = '';
   let previousInterfaces = new Set();
   const accountingBaselines = new Map();
+  const paidObservation=require('./tools/paid-access-observation'),observationFile=process.env.ACCESS_OBSERVATION_FILE||paidObservation.FILE;
+  let observedAt=0,lastRepairEvent=0;
+  async function observePaidAccess(batch){if(DRY_RUN||observationFile==='-'||Date.now()-observedAt<5000)return;const sampled_at=new Date().toISOString();let result;
+    try{const observed=await paidObservation.reconcile(batch,{readKernel:()=>nft(['-j','list','set','inet','vendo','allowed_macs']),buildCurrent:nftBatch,apply:current=>nft(['-f','-'],current)});
+      if(observed.missing_before&&Date.now()-lastRepairEvent>=60000){await db.query("INSERT INTO events(level,type,message,details_json) VALUES('warning','access.reconciled','Paid access enforcement retried',$1)",[JSON.stringify({missing_before:observed.missing_before,missing_after:observed.missing_after})]);lastRepairEvent=Date.now();}
+      result={available:true,sampled_at,allowed:[...observed.allowed]};
+    }catch{result={available:false,sampled_at};}
+    const temporary=observationFile+'.tmp';fs.writeFileSync(temporary,JSON.stringify(result),{mode:0o640});fs.chmodSync(temporary,0o640);fs.renameSync(temporary,observationFile);observedAt=Date.now();
+  }
   async function nftBatch() {
     const now = Date.now();
     const rows = await db.prepare(ACTIVE_ACCESS_SQL).all();
@@ -174,6 +183,7 @@ async function main() {
           previousNft = batch;
         }
         await syncLimits();
+        await observePaidAccess(batch);
         try {
           await syncAccounting();
         } catch (error) {

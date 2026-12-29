@@ -1,0 +1,25 @@
+@layer kingsos-layout {
+body.ks-approved .ops-recovery{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}
+body.ks-approved .ops-results{display:grid;gap:6px;margin:8px 0;min-width:0}
+body.ks-approved .ops-job{border:1px solid var(--line);border-radius:6px;padding:8px;min-width:0;background:var(--surface)}
+body.ks-approved .ops-job summary{display:flex;gap:8px;align-items:center;flex-wrap:wrap;cursor:pointer;font-size:12px;min-height:30px}
+body.ks-approved .ops-job summary time{margin-left:auto;font-size:10px;color:var(--muted)}
+body.ks-approved .ops-job p{font-size:12px;margin:6px 0;overflow-wrap:anywhere}
+body.ks-approved .ops-job table{width:100%;font-size:11px}
+body.ks-approved .ops-job td{padding:4px 8px;overflow-wrap:anywhere;max-width:400px}
+body.ks-approved .ops-job .table-wrap{height:auto!important;min-height:0!important;max-height:260px!important;flex:none!important}
+body.ks-approved #operationsPanel .table-wrap:has(tbody>tr:only-child>td[colspan]){height:auto!important;min-height:60px!important;max-height:70px!important;flex:none!important}
+body.ks-approved .ops-incident>div{min-width:0;flex:1}
+body.ks-approved .ops-incident small{white-space:normal;overflow-wrap:anywhere}
+body.ks-approved .ops-incident select{width:82px;min-width:0;min-height:32px;font-size:11px}
+body.ks-approved #adminApp #ks2AttentionRows .ops-incident{display:grid!important;grid-template-columns:auto minmax(0,1fr) 44px 90px!important;gap:8px!important;align-items:center!important}
+body.ks-approved #adminApp #ks2AttentionRows .ops-incident>div{width:auto!important;min-width:0!important}
+body.ks-approved #adminApp #ks2AttentionRows .ops-incident>.badge{width:auto!important;min-width:0!important;white-space:nowrap!important}
+body.ks-approved #adminApp #ks2AttentionRows .ops-incident>button{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;padding:0!important}
+body.ks-approved #adminApp #ks2AttentionRows .ops-incident>select{width:90px!important;min-width:0!important;height:44px!important;min-height:44px!important;padding:4px!important}
+body.ks-approved #adminApp #ks2AttentionRows .ops-incident:not(:has(button)){grid-template-columns:auto minmax(0,1fr)!important}
+body.ks-approved #operationsError{color:#b42335;font-size:12px}
+body.ks-approved #fullRecoveryPanel .filter-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+@media(max-width:600px){body.ks-approved .ops-incident{flex-wrap:wrap;gap:6px}body.ks-approved .ops-incident>div{flex-basis:65%}body.ks-approved .ops-job summary time{margin-left:0}body.ks-approved #encryptedBundleForm label{flex:1;min-width:160px}body.ks-approved [data-operation],body.ks-approved #operationsSchedule button{min-height:36px}}
+@media(max-width:600px){body.ks-approved #adminApp #ks2AttentionRows .ops-incident{grid-template-columns:auto minmax(0,1fr) 44px!important}body.ks-approved #adminApp #ks2AttentionRows .ops-incident>select{grid-column:2/4;justify-self:end}}
+}

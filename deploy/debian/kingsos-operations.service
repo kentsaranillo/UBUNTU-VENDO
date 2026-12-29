@@ -1,0 +1,23 @@
+[Unit]
+Description=KingsOS isolated tests and recovery operations
+After=postgresql.service
+StartLimitIntervalSec=60
+StartLimitBurst=20
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/debian-vendoos/deploy/debian/kingsos-operations.py
+TimeoutStartSec=25min
+KillMode=control-group
+TimeoutStopSec=30s
+CPUQuota=25%
+MemoryMax=768M
+TasksMax=256
+Nice=15
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/kingsos-operations /var/backups/debian-vendoos /etc/debian-vendoos /run/debian-vendoos/operations-requests /run/vendoos-deployment.lock

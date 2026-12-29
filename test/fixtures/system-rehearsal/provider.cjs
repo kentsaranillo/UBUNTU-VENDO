@@ -1,0 +1,7 @@
+'use strict';
+const fs=require('fs'),https=require('https'),http=require('http'),dgram=require('dgram'),net=require('net');
+const handler=(req,res)=>{res.end('KINGSOS_ISOLATED_ACCESS_OK\n');};
+http.createServer(handler).listen(80,'198.18.50.2');https.createServer({key:fs.readFileSync('/tmp/qa.key'),cert:fs.readFileSync('/tmp/qa.crt')},handler).listen(443,'198.18.50.2');
+function answer(b){if(b.length<17||b.length>4096||b.readUInt16BE(4)!==1)throw Error('Invalid isolated DNS query');let p=12,labels=0;while(p<b.length&&b[p]){if(b[p]>63||++labels>127)throw Error('Invalid DNS label');p+=b[p]+1;}p++;if(p+4>b.length)throw Error('Truncated DNS query');const type=b.readUInt16BE(p),head=Buffer.from(b.subarray(0,p+4));head.writeUInt16BE(0x8180,2);head.writeUInt16BE(type===1?1:0,6);head.writeUInt16BE(0,8);head.writeUInt16BE(0,10);if(type!==1)return head;return Buffer.concat([head,Buffer.from([0xc0,0x0c,0,1,0,1,0,0,0,30,0,4,198,18,50,2])]);}
+const udp=dgram.createSocket('udp4');udp.on('message',(b,r)=>{try{udp.send(answer(b),r.port,r.address);}catch{}});udp.bind(53,'1.1.1.1');
+net.createServer(s=>{let b=Buffer.alloc(0);s.setTimeout(3000,()=>s.destroy());s.on('data',d=>{b=Buffer.concat([b,d]);if(b.length>4098){s.destroy();return;}if(b.length<2||b.length<2+b.readUInt16BE())return;try{const a=answer(b.subarray(2,2+b.readUInt16BE())),len=Buffer.alloc(2);len.writeUInt16BE(a.length);s.end(Buffer.concat([len,a]));}catch{s.destroy();}});}).listen(53,'1.1.1.1');

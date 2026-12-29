@@ -14,4 +14,4 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/opt/debian-vendoos /var/lib/debian-vendoos /var/backups/debian-vendoos /var/lib/vendoos-updater /run/debian-vendoos /run/vendoos-deployment.lock /etc/systemd/system
+ReadWritePaths=/opt/debian-vendoos /var/lib/debian-vendoos /var/backups/debian-vendoos /var/lib/vendoos-updater /run/debian-vendoos /run/vendoos-deployment.lock /etc/systemd/system /etc/tmpfiles.d -/var/lib/kingsos-operations

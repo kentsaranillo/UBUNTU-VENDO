@@ -9,7 +9,7 @@ const number = value => {
 
 // Migration target for the financial paths. Not enabled in server.js until
 // every consumer and backup/restore path is PostgreSQL-compatible.
-function createPostgresFinance(db,{leaseSeconds=20,clock=()=>Date.now()}={}) {
+function createPostgresFinance(db,{leaseSeconds=20,clock=()=>Date.now(),receipts=null}={}) {
   const iso = () => new Date(clock()).toISOString();
   const future = seconds => new Date(clock()+seconds*1000).toISOString();
   const integer = (value,min=1) => {
@@ -92,7 +92,8 @@ function createPostgresFinance(db,{leaseSeconds=20,clock=()=>Date.now()}={}) {
   }
   async function completeLocked(session){
     const sessionId=number(session.id);
-    const result=credit(number(session.amount_centavos),await rates(session.zone_id,session.machine_id));
+    const calculate=async()=>credit(number(session.amount_centavos),await rates(session.zone_id,session.machine_id));
+    const result=receipts?await receipts.forCompletion(session,calculate):await calculate();
     if(result.seconds<=0)fail('No valid coin credit was received');
     const access=await grant(session.zone_id,session.client_mac,result.seconds,result.rate_limit,session.client_ip,session.machine_id);
     await db.query(`INSERT INTO sales(machine_id,zone_id,client_mac,method,amount_centavos,credited_seconds,session_id,reference)
@@ -100,6 +101,7 @@ function createPostgresFinance(db,{leaseSeconds=20,clock=()=>Date.now()}={}) {
     await loyalty(session.zone_id,session.client_mac,session.amount_centavos,`COIN-${sessionId}`,'Coin session',result.points||0);
     await db.query("INSERT INTO events(level,type,message,details_json) VALUES('info','coin.completed',$1,$2)",[`Coin session ${sessionId} credited`,JSON.stringify({machine_id:session.machine_id,seconds:result.seconds})]);
     const updated=await db.get("UPDATE coin_sessions SET status='completed',recovery_pending=0,credited_seconds=$1,completed_at=$2 WHERE id=$3 RETURNING *",[result.seconds,iso(),sessionId]);
+    if(receipts)await receipts.applied(updated,result);
     return {session:updated,access,duplicate:false};
   }
   return {
@@ -134,6 +136,7 @@ function createPostgresFinance(db,{leaseSeconds=20,clock=()=>Date.now()}={}) {
         if(!session||session.status!=='open'||Date.parse(session.lease_expires_at)<=clock())fail('No active customer session');
         await db.query('INSERT INTO coin_pulses(machine_id,session_id,pulse_id,value_centavos) VALUES($1,$2,$3,$4)',[machineId,sessionId,pulseId,valueCentavos]);
         const updated=await db.get('UPDATE coin_sessions SET amount_centavos=amount_centavos+$1,lease_expires_at=$2 WHERE id=$3 RETURNING *',[valueCentavos,future(leaseSeconds),sessionId]);
+        if(receipts)await receipts.save(updated,credit(number(updated.amount_centavos),await rates(updated.zone_id,updated.machine_id)));
         await db.query('UPDATE machines SET cash_on_hand_centavos=cash_on_hand_centavos+$1,lifetime_coin_centavos=lifetime_coin_centavos+$1,last_coin_at=$2,updated_at=$2 WHERE id=$3',[valueCentavos,iso(),machineId]);
         return {duplicate:false,session:updated};
       });
