@@ -11,8 +11,14 @@
  const fresh=(at,limit)=>Boolean(at&&Number.isFinite(Date.parse(at))&&now()-Date.parse(at)>=-5000&&now()-Date.parse(at)<=limit);
  const speed=value=>finite(value)?bitrate(value):'—';
  const pill=(label,state)=>`<span class="ncc-state ${state}"><i aria-hidden="true"></i>${text(label)}</span>`;
+ function wanSnapshot(){
+  const overview=admin.data||{},stamp=overview.sampled_at||overview.server_time;
+  // Network polling stops outside its tab. A retained Network sample must not
+  // hide the newer Overview sample after returning to the dashboard.
+  return Array.isArray(traffic.wan_telemetry)&&fresh(traffic.sampled_at,12000)&&(!fresh(stamp,12000)||Date.parse(traffic.sampled_at)>=Date.parse(stamp))?traffic:overview;
+ }
  function wanRows(){
-  const network=admin.network||{},settings=network.settings||{},quality=insights.wans||[],measured=traffic.wan_telemetry||admin.data?.wan_telemetry||[];let configured=[];
+  const network=admin.network||{},settings=network.settings||{},quality=insights.wans||[],sample=wanSnapshot(),measured=sample.wan_telemetry||[];let configured=[];
   try{configured=JSON.parse(settings.multi_wan_config||'[]').filter(w=>w.enabled!==false);}catch{}
   if(settings.multi_wan_enabled!=='1')configured=settings.network_wan_if?[{interface:settings.network_wan_if}]:[];
   if(!configured.length)configured=(quality.length?quality:measured).map(w=>({interface:w.source_interface||w.interface}));
@@ -20,7 +26,7 @@
    const q=quality.find(w=>w.source_interface===item.interface||w.interface===item.interface),actual=q?.interface||item.interface,m=measured.find(w=>w.interface===actual||w.interface===item.interface),runtime=network.multi_wan?.wans?.find(w=>w.source_interface===item.interface||w.interface===actual);
    const qFresh=q&&!insights.stale&&fresh(insights.sampled_at,45000)&&!q.stale,mFresh=m&&!m.stale&&fresh(m.last_checked,30000),online=qFresh?q.online:mFresh?m.online:fresh(runtime?.last_checked,30000)?runtime.online:null;
    const state=online===false?'failed':online!==true?'unknown':qFresh&&(q.condition==='degraded'||finite(q.latency_ms)&&q.latency_ms>=100)?'warning':'good';
-   const sampled=traffic.sampled_at||admin.data?.sampled_at,rateFresh=fresh(sampled,12000)&&!trafficError,rx=rateFresh?m?.rx_bps:null,tx=rateFresh?m?.tx_bps:null,link=m?.link_speed_mbps,load=finite(link)&&link>0&&finite(rx)&&finite(tx)?Math.min(100,Math.max(rx,tx)/(link*1000000)*100):null;
+   const sampled=sample.sampled_at||sample.server_time,rateFresh=fresh(sampled,12000)&&!(sample===traffic&&trafficError),rx=rateFresh?m?.rx_bps:null,tx=rateFresh?m?.tx_bps:null,link=m?.link_speed_mbps,load=finite(link)&&link>0&&finite(rx)&&finite(tx)?Math.min(100,Math.max(rx,tx)/(link*1000000)*100):null;
    return {id:item.interface,actual,highLatency:qFresh&&finite(q.latency_ms)&&q.latency_ms>=100,name:network.interface_descriptions?.[item.interface]||'WAN '+(index+1),online,state,rx,tx,load,link,latency:qFresh?q.latency_ms:null,loss:qFresh?q.packet_loss_percent:null,checked:qFresh?insights.sampled_at:m?.last_checked,draining:q?.draining||false};
   });
  }
