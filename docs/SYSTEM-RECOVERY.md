@@ -8,6 +8,8 @@ The bundle contains a consistent PostgreSQL custom-format dump, application sour
 
 Every new bundle is root-owned mode `0600`; work directories are `0700`. Plain bundles contain secrets and remain local. Export uses Python `cryptography` AES-256-GCM with a fresh nonce/salt and Scrypt-derived key. The passphrase comes only from a root-owned `0600` file, never process arguments, logs or status APIs. Install `python3-cryptography`; missing encryption support fails closed. Keep an independent offline copy of the recovery passphrase: the bundle cannot recover a lost passphrase.
 
+Access-sync's temporary `DATA_DIR/nft-batch-XXXXXX` directories are excluded only at the data root with an exact six-character alphanumeric suffix. Matching names inside portal assets, matching regular files and other lookalike directories remain durable inputs.
+
 Archive verification hashes every regular member against the manifest. Imports reject absolute/traversing/unexpected paths, duplicate entries, symlinks, hardlinks, devices, sparse files and oversized content. Extraction creates regular files manually; it does not restore ownership, permissions or executable metadata from an untrusted archive. Systemd `/dev/null` masks are represented as JSON data rather than links. The job result exposes counts, timestamps, checksums and version, not environment values, manifest bodies or key material.
 
 No recovery operation prunes existing archives. Daily `backup.sh` now parses environment assignments as data and holds `/run/vendoos-deployment.lock`; it retains the existing `.dump` names, access permissions and optional encrypted SSH offsite format. Same-second collisions refuse to replace a backup. Incomplete offsite settings preserve the local backup and report failure.

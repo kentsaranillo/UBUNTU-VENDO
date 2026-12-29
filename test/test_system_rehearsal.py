@@ -105,7 +105,10 @@ try {
  if(oldUrl===undefined)delete process.env.DATABASE_URL;else process.env.DATABASE_URL=oldUrl;
 }
 """.replace("FIXTURE", json.dumps(fixture))
-        completed = subprocess.run([shutil.which("node"), "-e", script], capture_output=True, text=True, timeout=10)
+        # CI's disposable test URL is still an inherited DB configuration and
+        # must not leak into the positive private-namespace guard scenario.
+        child_env={k:v for k,v in os.environ.items() if k not in {"DATABASE_URL","TEST_DATABASE_URL","PRODUCTION_DATABASE_URL","PGHOST","PGPORT","PGUSER","PGPASSWORD","PGSERVICE","PGSERVICEFILE"}}
+        completed = subprocess.run([shutil.which("node"), "-e", script], env=child_env, capture_output=True, text=True, timeout=10)
         self.assertEqual(completed.returncode, 0, completed.stderr)
 
     @unittest.skipUnless(sys.platform == "linux", "Linux process group semantics")

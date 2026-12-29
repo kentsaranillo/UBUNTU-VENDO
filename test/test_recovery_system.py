@@ -427,6 +427,35 @@ class RecoveryTest(unittest.TestCase):
         self.assert_snapshot_change_rejected(lambda: upload.write_bytes(b"new customer banner"))
         self.assertEqual(upload.read_bytes(), b"new customer banner")
 
+    def test_only_exact_root_nft_batch_runtime_directories_are_excluded(self):
+        runtime = self.root / "data/nft-batch-Ab9xZ0"
+        runtime.mkdir()
+        (runtime / "rules.nft").write_bytes(b"temporary firewall batch")
+        nested = self.root / "data/portal-assets/nft-batch-Ab9xZ0"
+        nested.mkdir()
+        (nested / "banner.png").write_bytes(b"durable customer upload")
+        similar = self.root / "data/nft-batch-Ab9xZ00"
+        similar.mkdir()
+        (similar / "configuration").write_bytes(b"keep non-runtime directory")
+        (self.root / "data/nft-batch-Ab9xZ1").write_bytes(b"keep matching regular file")
+        # A normal rules update may remove its workspace during pg_dump.
+        def runner(args, **kwargs):
+            result = self.fake_run(args, **kwargs)
+            if "pg_dump" in args:
+                (runtime / "rules.nft").unlink()
+                runtime.rmdir()
+            return result
+        self.context["runner"] = runner
+        output = self.bundle()
+        files = self.members(output["path"])
+        self.assertFalse(any(name.startswith("data/nft-batch-Ab9xZ0/") for name in files))
+        self.assertEqual(files["data/portal-assets/nft-batch-Ab9xZ0/banner.png"], b"durable customer upload")
+        self.assertEqual(files["data/nft-batch-Ab9xZ00/configuration"], b"keep non-runtime directory")
+        self.assertEqual(files["data/nft-batch-Ab9xZ1"], b"keep matching regular file")
+        self.assertEqual(files["data/subscriber-encryption.key"], bytes(range(32)))
+        self.assertEqual(files["data/paymongo.key"], b"payment-secret")
+        self.assertEqual(files["data/portal-assets/logo.png"], b"customer-logo")
+
     def test_durable_file_removed_during_dump_fails_closed(self):
         upload = self.root / "data/portal-assets/logo.png"
         self.assert_snapshot_change_rejected(upload.unlink)

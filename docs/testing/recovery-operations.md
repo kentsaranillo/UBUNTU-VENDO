@@ -4,7 +4,7 @@ Verified locally on 2026-12-29. No production SSH, database, station or network 
 
 | Gate | Evidence | Result |
 | --- | --- | --- |
-| Recovery unit boundaries | `python3 -m unittest discover -s test -p test_recovery_system.py -v` in a Linux container (Debian 12/Python 3.11) | 39 tests passed |
+| Recovery unit boundaries | `python3 -m unittest discover -s test -p test_recovery_system.py -v` in a Linux container (Debian 12/Python 3.11) | 40 tests passed |
 | Full local plaintext bundle | `test/recovery-system-linux.py`, disconnected privileged Ubuntu 26.04 container, PostgreSQL 18.7, Node 22.22.1 | Verified source/config/data inventory; private restore passed |
 | Encrypted full bundle | Same fixture, Python `cryptography` 46.0.5 | Authentication and private restore passed |
 | Restored subscriber/payment keys | Seven restored tables, subscriber cipher plus PayMongo API/webhook ciphers | All three ciphers decrypted successfully |
@@ -15,6 +15,7 @@ Verified locally on 2026-12-29. No production SSH, database, station or network 
 | Credential/export defenses | Wrong passphrase, changed authentication tag, absent cryptography, short password, literal shell substitution in dotenv | Fail closed; no shell execution |
 | Storage guards | Insufficient preflight space and free-space loss during a mocked dump | No new artifact published; only owned temporary files removed; old dump contents/mtime preserved |
 | Durable snapshot inventory | First-use payment key/upload creation during dump, existing key rewrite, upload removal, and a new upload after encryption/before publication | Every inconsistent bundle failed closed; legitimate live files and old backups retained |
+| Firewall runtime exclusion | Root `nft-batch-XXXXXX` disappears during dump; nested asset directory and lookalikes remain | Bundle succeeds; only the exact known root runtime directory is excluded |
 | Private database storage | Generated payload placement, root-key directory permissions, measured database headroom, legacy metadata, invalid sizes and running-restore disk exhaustion | Disk-backed cluster selected; no host/key paths exposed; low-space process cancelled |
 | Durability/collision | Directory-fsync assertion and repeated random-token temporary collision | Parent directories synced; existing temporary retained |
 | Cancellation | Injected interrupt during tracked `unshare` subprocess | Whole child process group killed in `finally` |

@@ -338,6 +338,12 @@ def _walk(root, prefix):
     for current, dirs, files in os.walk(root, followlinks=False):
         current = Path(current)
         for name in list(dirs):
+            if prefix == "data" and current == root and re.fullmatch(r"nft-batch-[A-Za-z0-9]{6}", name):
+                # access-sync creates these short-lived mkdtemp workspaces on
+                # every rules apply. They are not durable configuration. Limit
+                # the exclusion to DATA_DIR's root so uploaded assets survive.
+                dirs.remove(name)
+                continue
             if prefix == "system/units" and current == root and not name.startswith(("vendo", "debian-vendoos", "kingsos")):
                 dirs.remove(name)
                 continue

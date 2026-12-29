@@ -102,7 +102,8 @@ jobs:
           python3 -m unittest discover -s test -p 'test_system_operations.py' -v
           python3 -m unittest discover -s test -p 'test_operations_claim_review.py' -v
           python3 -m unittest discover -s test -p 'test_system_rehearsal.py' -v
-          python3 -m unittest discover -s test -p 'test_recovery_system.py' -v
+          # Recovery passphrase ownership and durable publication are root-worker contracts.
+          sudo -n /usr/bin/python3 -m unittest discover -s test -p 'test_recovery_system.py' -v
           python3 test/tr069-acs-ingress.test.py
           python3 test/tr069-ingress-sync.test.py
       - name: Run syntax and sequential native PostgreSQL suite
