@@ -4,7 +4,7 @@
  let insights={},traffic={},trafficError='',userId,serverClock;
  // Server observations use the server clock. Monotonic elapsed time expires
  // samples even when the phone/PC clock is wrong or changes while viewing.
- const observeClock=value=>{const at=Date.parse(value);if(Number.isFinite(at))serverClock={at,received:performance.now()};};
+ const observeClock=value=>{const at=Date.parse(value);if(Number.isFinite(at)&&(!serverClock||at>serverClock.at))serverClock={at,received:performance.now()};};
  const now=()=>serverClock?serverClock.at+Math.max(0,performance.now()-serverClock.received):Date.now();
  const finite=value=>typeof value==='number'&&Number.isFinite(value),text=value=>esc(String(value??'—'));
  const time=value=>value?new Date(value).toLocaleTimeString():'Not sampled';
@@ -18,6 +18,9 @@
   return Array.isArray(traffic.wan_telemetry)&&fresh(traffic.sampled_at,12000)&&(!fresh(stamp,12000)||Date.parse(traffic.sampled_at)>=Date.parse(stamp))?traffic:overview;
  }
  function wanRows(){
+  // Overview receives usage directly; visiting Network is not required to
+  // establish the authoritative clock. Repainting an old sample never renews it.
+  observeClock(admin.data?.server_time);
   const network=admin.network||{},settings=network.settings||{},quality=insights.wans||[],sample=wanSnapshot(),measured=sample.wan_telemetry||[];let configured=[];
   try{configured=JSON.parse(settings.multi_wan_config||'[]').filter(w=>w.enabled!==false);}catch{}
   if(settings.multi_wan_enabled!=='1')configured=settings.network_wan_if?[{interface:settings.network_wan_if}]:[];

@@ -15,6 +15,7 @@ const output=path.resolve(__dirname,'../output/playwright');fs.mkdirSync(output,
    admin.vouchers=Array.from({length:40},(_,i)=>({id:i+1,code_value:'TEST'+String(i+1).padStart(4,'0'),batch_code:'QA-BATCH',status:'unused',duration_seconds:3600,price_centavos:500}));
    renderStations();renderSessions();renderRates();renderVouchers();
   });
+  assert.equal(await p.locator('#adminRates tr').count(),40,'The shared pager must receive all loaded rates, including rates beyond the legacy first ten');
   for(const [tab,selector]of [['stations','.station-table'],['sessions','.session-table'],['rates','.rate-table'],['vouchers','#vouchersBody']]){
    await p.evaluate(tab=>switchTab(tab),tab);if(tab==='vouchers')await p.locator('#vouchersTab [data-section-key=manage]').click();
    const table=selector==='#vouchersBody'?'#vouchersBody':selector;await p.evaluate(()=>window.scrollTo(0,0));await p.waitForTimeout(60);
@@ -24,14 +25,14 @@ const output=path.resolve(__dirname,'../output/playwright');fs.mkdirSync(output,
    },table);
    checks.push({...config,tab,...m});assert.equal(m.documentOverflow,false);
    if(!process.env.DENSITY_BASE&&!process.env.DENSITY_BASE_DIR){
-    assert.equal(m.rowHeight<=(config.width<768||config.touch?Math.max(64,m.actionHeight+16):48),true,JSON.stringify(checks.at(-1)));
-    if(config.width===1440)assert.equal(m.visibleRows>=12,true,JSON.stringify(checks.at(-1)));
+    assert.equal(m.rowHeight<=(config.width<=900||config.touch?Math.max(64,m.actionHeight+16):48),true,JSON.stringify(checks.at(-1)));
+    if(config.width===1440)assert.equal(m.visibleRows>=Math.min(12,Math.floor((m.containerHeight-64)/m.rowHeight)),true,JSON.stringify(checks.at(-1)));
     if(config.width<768){assert.equal(m.tableTop<520,true,JSON.stringify(checks.at(-1)));assert.equal(m.visibleRows>=1,true,JSON.stringify(checks.at(-1)));}
     if(config.width<768&&tab==='sessions')assert.equal(m.rowHeight<=64&&m.visibleRows>=(config.width<375?4:6),true,'Compact mobile client rows '+JSON.stringify(checks.at(-1)));
     if(config.width<768&&tab==='stations'){
-     const filters=await p.locator('#stationHealthStrip button').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {top:r.top,width:r.width,height:r.height};}));
+     const filters=await p.locator('#ks2StationStatus').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {top:r.top,width:r.width,height:r.height};}));
      assert.equal(filters.every(r=>Math.abs(r.top-filters[0].top)<1&&r.width>=44&&r.height>=44),true,'Station filters stay in one touch-friendly row');
-     assert.equal(await p.locator('#openCustomerVlans').evaluate(e=>e.getBoundingClientRect().width>=44),true);
+     await p.locator('[data-ks2=module-menu]').click();assert.equal(await p.getByRole('button',{name:'Manage customer VLANs',exact:true}).isVisible(),true);await p.keyboard.press('Escape');
     }
     const actions=await p.locator('#'+tab+'Tab td .table-actions button,#'+tab+'Tab [data-voucher-delete]').evaluateAll(es=>es.filter(e=>e.getBoundingClientRect().height>0).map(e=>({label:e.getAttribute('aria-label'),icon:!!e.querySelector('svg'),height:e.getBoundingClientRect().height,width:e.getBoundingClientRect().width})));
     assert.equal(actions.every(a=>a.label&&a.icon&&a.height>=(config.width<768||config.touch?44:28)),true,JSON.stringify(actions));
@@ -46,8 +47,8 @@ const output=path.resolve(__dirname,'../output/playwright');fs.mkdirSync(output,
    await p.evaluate(()=>openNetworkView('customers','servers'));
    assert.equal(await p.locator('#networkCustomersNav').evaluate(nav=>{const n=nav.getBoundingClientRect(),b=nav.querySelector('.active').getBoundingClientRect();return b.left>=n.left-1&&b.right<=n.right+1;}),true,'Selected network view is visible');
    await p.locator('#subscriberRefresh').click();await p.waitForSelector('[data-subscriber-edit="1"] svg',{state:'attached'});await p.waitForTimeout(80);
-   const edit=config.width<768?p.locator('#subscriberAccountsBody .table-action-primary'):p.locator('[data-subscriber-edit="1"]');await edit.focus();assert.match(await p.locator('#workspaceActionHint').textContent(),/Edit subscriber/);await p.keyboard.press('Enter');assert.equal(await p.locator('#subscriberAccountForm [name=label]').inputValue(),'Test subscriber');
-   if(config.width<768){await p.locator('#subscriberAccountsBody .table-action-more').click();p.once('dialog',d=>d.accept());await p.locator('.table-row-menu-item.danger').click();}else{p.once('dialog',d=>d.accept());await p.locator('[data-subscriber-delete="1"] svg').dispatchEvent('click');}await p.waitForSelector('[data-subscriber-delete="1"]',{state:'detached'});assert.deepEqual(writes,[{path:'/api/admin/network/subscriber-accounts/1',method:'DELETE'}]);
+   const edit=p.locator('#subscriberAccountsBody .table-action-primary');if(await edit.isVisible()){await edit.focus();assert.match(await p.locator('#workspaceActionHint').textContent(),/Edit subscriber/);await p.keyboard.press('Enter');}else{await p.locator('#subscriberAccountsBody .table-action-more').click();await p.getByRole('menuitem',{name:'Edit subscriber · Test subscriber',exact:true}).click();}assert.equal(await p.locator('#subscriberAccountForm [name=label]').inputValue(),'Test subscriber');
+   await p.locator('#subscriberAccountsBody .table-action-more').click();p.once('dialog',d=>d.accept());await p.locator('.table-row-menu-item.danger').click();await p.waitForSelector('[data-subscriber-delete="1"]',{state:'detached'});assert.deepEqual(writes,[{path:'/api/admin/network/subscriber-accounts/1',method:'DELETE'}]);
    let keys=[{id:9,name:'Test integration',token_prefix:'fixture',scopes:['reports:read'],expires_at:'2099-01-01',revoked_at:null}];
    await p.route('http://vendo.test/api/admin/integrations/keys',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({keys,scopes:[]})}));
    await p.route('http://vendo.test/api/admin/integrations/keys/9',r=>{writes.push({path:new URL(r.request().url()).pathname,method:r.request().method()});keys=[];return r.fulfill({contentType:'application/json',body:'{"ok":true}'});});

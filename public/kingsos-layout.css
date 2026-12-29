@@ -92,13 +92,17 @@ body.ks-approved #adminApp #adminMain .ks2-record-panel th{height:35px !importan
 body.ks-approved #adminApp #adminMain .ks2-record-panel th .workspace-action-icon{width:12px !important;height:12px !important}
 body.ks-approved #adminApp #adminMain .ks2-record-panel td :is(strong,b){font-size:11px!important;font-weight:550 !important;line-height:1.3 !important;color:var(--ink) !important}
 body.ks-approved #adminApp #adminMain .ks2-record-panel td small{display:block !important;font-size:9px!important;line-height:1.3 !important;margin-top:1px !important;color:var(--muted) !important}
+body.ks-approved #adminApp #adminMain .ks2-record-panel #adminRates td>small.badge{display:inline-flex!important;margin:0 0 0 6px!important;vertical-align:middle!important}
+body.ks-approved #adminApp #adminMain .ks2-record-panel td:is(.station-network,.station-uptime)>small{display:none!important}
+body.ks-approved #adminApp #adminMain .ks2-record-panel .station-network>span:first-child{margin-bottom:1px!important;line-height:14px!important}
+body.ks-approved #adminApp #adminMain .ks2-record-panel .station-network .station-ping{padding:2px 6px!important;font-size:9px!important;line-height:1.3!important}
 body.ks-approved #adminApp #adminMain .ks2-record-panel td.table-pin-actions{padding:0 6px!important;min-width:82px !important;background:#fff !important}
-body.ks-approved #adminApp .ks2-record-panel .table-actions-compact{display:flex!important;gap:2px !important;align-items:center !important;flex-wrap:nowrap !important}
-body.ks-approved #adminApp .ks2-record-panel .table-actions-mobile>.table-actions-source{display:none!important}
-body.ks-approved #adminApp .ks2-record-panel .table-actions-compact :is(button,a){width:29px !important;min-width:29px !important;height:29px !important;min-height:29px !important;padding:0 !important;border:0!important;background:transparent !important;color:#617a91 !important;border-radius:5px !important;box-shadow:none !important}
-body.ks-approved #adminApp .ks2-record-panel .table-actions-compact button:hover{background:#e8f4ef !important;color:var(--brand-dark) !important}
-body.ks-approved #adminApp .ks2-record-panel .table-actions-compact svg{width:15px !important;height:15px !important}
-body.ks-approved #adminApp .ks2-record-panel .table-actions-mobile>.table-actions-compact{display:flex!important}
+body.ks-approved #adminApp .table-actions-compact{display:flex!important;gap:2px !important;align-items:center !important;flex-wrap:nowrap !important}
+body.ks-approved #adminApp .table-actions-mobile>.table-actions-source{display:none!important}
+body.ks-approved #adminApp .table-actions-compact :is(button,a){width:29px !important;min-width:29px !important;height:29px !important;min-height:29px !important;padding:0 !important;border:0!important;background:transparent !important;color:#617a91 !important;border-radius:5px !important;box-shadow:none !important}
+body.ks-approved #adminApp .table-actions-compact button:hover{background:#e8f4ef !important;color:var(--brand-dark) !important}
+body.ks-approved #adminApp .table-actions-compact svg{width:15px !important;height:15px !important}
+body.ks-approved #adminApp .table-actions-mobile>.table-actions-compact{display:flex!important}
 .ks2-page-hidden,.ks2-filter-hidden,.ks2-level-hidden{display:none!important}
 .ks2-table-foot{height:37px !important;min-height:37px !important;display:flex !important;align-items:center !important;justify-content:space-between !important;padding:5px 12px !important;background:#fff !important;border:1px solid var(--line) !important;border-top:0 !important;border-radius:0 0 10px 10px !important;font-size:10px !important;color:var(--muted) !important;gap:8px !important;flex:none !important;position:relative !important;z-index:8 !important}
 .ks2-table-foot>div,.ks2-table-foot label{display:flex !important;align-items:center !important;gap:6px !important;font-size:10px !important;font-weight:400 !important;color:var(--muted) !important}
@@ -167,8 +171,8 @@ body.ks-approved #systemTab :is(.panel,.form-panel)>h2{font-size:14px !important
  body.ks-approved #adminApp{--table-control-height:44px !important;--table-cell-y:4px !important}
  body.ks-approved #adminApp #adminMain .ks2-record-panel td{height:44px !important;padding:4px 10px!important}
  body.ks-approved #adminApp #adminMain .ks2-record-panel td.table-pin-actions{padding:0!important;width:90px !important;min-width:90px !important}
- body.ks-approved #adminApp .ks2-record-panel .table-actions-compact{gap:0 !important}
- body.ks-approved #adminApp .ks2-record-panel .table-actions-compact :is(button,a){width:44px !important;min-width:44px !important;height:44px !important;min-height:44px !important}
+ body.ks-approved #adminApp .table-actions-compact{gap:0 !important}
+ body.ks-approved #adminApp .table-actions-compact :is(button,a){width:44px !important;min-width:44px !important;height:44px !important;min-height:44px !important}
  body.ks-approved #adminApp .ks2-record-panel .selection-column{width:44px !important;min-width:44px !important}
  body.ks-approved #adminApp .ks2-record-panel .table-select-control,body.ks-approved .ks2-record-panel .operations-select-all{min-height:36px !important;min-width:36px !important}
  .ks2-table-foot{height:44px !important;min-height:44px !important;padding:0 9px !important}.ks2-table-foot label{display:none !important}body.ks-approved #adminApp .ks2-table-foot .ks2-icon-button{width:44px !important;min-width:44px !important;height:44px !important;min-height:44px !important}
@@ -231,7 +235,7 @@ body.ks-approved #adminApp #ratesTab:not([data-subsection=cash])>.ks2-toolbar{di
  body.ks-approved #adminApp .ks2-toolbar-actions>button{min-width:44px!important;width:44px!important;padding:0!important}
 }
 
-body.ks-approved #adminApp .ks2-record-panel .table-pin-actions:not(.table-actions-mobile)>.table-actions-compact{display:none!important}
+body.ks-approved #adminApp .table-pin-actions:not(.table-actions-mobile)>.table-actions-compact{display:none!important}
 
 .ks2-settings-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
 .ks2-settings-body{padding:17px!important;display:flex!important;flex-direction:column!important;gap:14px!important}

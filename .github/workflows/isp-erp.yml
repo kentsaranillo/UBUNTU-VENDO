@@ -34,14 +34,7 @@ jobs:
           npx playwright-core install --with-deps chromium
       - name: Verify approved layouts, permissions and station tools
         run: |
-          node test/kingsos-layout.browser.cjs
-          node test/station-tools.browser.cjs
-          node test/station-tools-layout.browser.cjs
-          node test/network-uplink.browser.cjs
-          node test/live-flow.browser.cjs
-          node test/live-topology.browser.cjs
-          node test/hardware-info.browser.cjs
-          node test/management-theme.browser.cjs
+          node tools/run-browser-tests.js
 
   postgres-linux:
     name: PostgreSQL 18 and Linux application contracts

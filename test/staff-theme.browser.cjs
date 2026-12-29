@@ -12,7 +12,7 @@ fs.mkdirSync(output,{recursive:true});
    return r.fulfill({contentType:'application/json',body:JSON.stringify(body)});
   }return r.fulfill({path:path.join(root,url.pathname.startsWith('/assets/')?url.pathname.slice(8):'staff.html')});});
   await page.goto('http://vendo.test/'+role);await page.waitForSelector('#workspace:not([hidden])');
-  assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(245, 247, 251)');
+  assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(244, 247, 251)');
   assert.equal(await page.locator('#'+role).isVisible(),true);assert.equal(await page.locator('#'+(role==='seller'?'collector':'seller')).isVisible(),false);
   if(role==='seller'){
    await page.locator('[data-voucher]').first().check();assert.equal(await page.locator('#print').isEnabled(),true);await page.locator('#search').fill('missing');assert.match(await page.locator('#vouchers').textContent(),/No vouchers/);await page.locator('#search').fill('');

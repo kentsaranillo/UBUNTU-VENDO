@@ -30,3 +30,8 @@ test('one session cannot monopolize streaming connections',async()=>{
  try{for(let i=0;i<8;i++){const res=response();clients.push(res);await updates.subscribe(null,res,1);}await assert.rejects(updates.subscribe(null,response(),1),e=>e.status===429);}finally{clients.forEach(r=>r.end());}
  assert.equal(streams.size,0);
 });
+
+test('closing update streams drains pending reads, is idempotent and rejects new subscriptions',async()=>{
+ const streams=new Map();let release;const gate=new Promise(r=>release=r),updates=createCoinUpdates({streams,read:async()=>{await gate;return {status:'open',amount:100};},view:async r=>r}),res=response();
+ const opening=updates.subscribe(null,res,1);let drained=false;const closing=updates.close().then(()=>drained=true);assert.equal(res.writableEnded,true);assert.equal(streams.size,0);await new Promise(r=>setImmediate(r));assert.equal(drained,false);await assert.rejects(updates.subscribe(null,response(),2),e=>e.status===503);release();await Promise.all([opening,closing]);await updates.close();assert.equal(drained,true);
+});

@@ -4629,12 +4629,17 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   const hardwareUsageSampler=setInterval(()=>hardwareSampler.sample().catch(()=>console.error('Hardware sampling failed')),2000);
   const usageSampler = setInterval(()=>sampleSystemUsage().catch(()=>console.error('Usage sampling failed')), 2000);
   server.listen(PORT, HOST, () => console.log(`Debian KingsOS listening on http://${HOST}:${PORT}`));
+  let shuttingDown=false;
   function shutdown() {
+    if(shuttingDown)return;shuttingDown=true;
     coinTraceObserver.stop();
     clearInterval(maintenance);
     clearInterval(usageSampler);
     clearInterval(hardwareUsageSampler);
+    const coinStreamsClosed=coinUpdates.close();
     server.close(async () => {
+      await coinStreamsClosed;
+      await coinUpdates.close();
       await coinTraceWriter.close();
       await db.close();
       process.exit(0);
