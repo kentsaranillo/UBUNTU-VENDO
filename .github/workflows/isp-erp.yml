@@ -39,6 +39,7 @@ jobs:
           node test/station-tools-layout.browser.cjs
           node test/network-uplink.browser.cjs
           node test/live-flow.browser.cjs
+          node test/live-topology.browser.cjs
           node test/management-theme.browser.cjs
 
   postgres-linux:
