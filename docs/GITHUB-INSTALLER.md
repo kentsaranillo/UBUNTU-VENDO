@@ -1,4 +1,4 @@
-# Install VendoOS from GitHub
+# Install KingsOS from GitHub
 
 The entry point is `install.sh` at the repository root. It installs a fresh Ubuntu/Debian server with systemd. Source: https://github.com/kentsaranillo/UBUNTU-VENDO.
 
@@ -34,11 +34,26 @@ A branch, tag or full Git commit may be selected with `--ref`. The default is `m
 ## Installation behavior
 
 - Validates Ubuntu/Debian, systemd, separate existing interfaces and an IPv4 management CIDR before mutation. Rejects assigning the active SSH path as the customer interface.
+- Refuses overlapping customer and existing interface networks. Gateway, CIDR, subnet, prefix, netmask and DHCP range must agree. Both the GitHub and native entry points perform these checks before package changes.
+- Requires main port 3080, matching the gateway firewall and captive redirects. A non-default `PORT` is rejected before installation; port 3081 is reserved for the customer-only payment portal.
 - Refuses an existing `/etc/debian-vendoos/vendo.env` or `/opt/debian-vendoos/server.js` before downloading or changing packages. Existing systems use `deploy/debian/deploy-release.sh`; SQLite installations need the documented PostgreSQL migration.
 - Downloads source over HTTPS after acquiring the existing deployment/restore lock.
 - Installs Git, certificates, curl, rsync, PostgreSQL server/client, nftables, dnsmasq, iproute2, kmod, sudo, PPP/PPPoE, OpenSSL, xz, Python and utility tools. WiFi mode adds hostapd and iw. Node.js is installed if below version 22.5, with a SHA-256 check against the official Node download manifest.
 - Initializes the unprivileged `vendo` service account and PostgreSQL database, configures the customer gateway/firewall, and enables controller, access synchronization, VLAN, multi-WAN, backup and recovery services. Internet-interface addressing is not replaced with a fixed WAN IP.
-- Prints the generated admin password and runs the controller health check. Secrets are stored root-only in `/etc/debian-vendoos/vendo.env`.
+- Loads connection tracking before its sysctl and persists that module load across reboot. Customer IPv6 sysctl paths support dotted VLAN interface names.
+- Requires native service health and recent successful WAN, VLAN and access-worker acknowledgements before printing success. Diagnostics are saved in `/run/kingsos-install-readiness.log`. Secrets are stored root-only in `/etc/debian-vendoos/vendo.env`.
+
+When changing the default customer subnet, pass a consistent set of settings. For example:
+
+```sh
+sudo env HOTSPOT_ADDRESS=10.99.0.1 HOTSPOT_CIDR=10.99.0.1/24 \
+  HOTSPOT_SUBNET=10.99.0.0/24 HOTSPOT_PREFIX=24 HOTSPOT_NETMASK=255.255.255.0 \
+  DHCP_START=10.99.0.20 DHCP_END=10.99.0.250 \
+  bash install-vendo.sh --check --wan-if enp2s0f0 --customer-if enp2s0f1 \
+  --management-cidr 192.168.1.0/24
+```
+
+Remove `--check` only when ready to install. The selected subnet must also be unused by remote/VPN routes and customer equipment; local interface checks cannot discover disconnected networks.
 
 ## Validation and limits
 

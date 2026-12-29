@@ -37,7 +37,7 @@ DHCP_START=${DHCP_START:-10.88.0.20}
 DHCP_END=${DHCP_END:-10.88.0.250}
 DHCP_LEASE=${DHCP_LEASE:-12h}
 PORT=${PORT:-3080}
-[ "$PORT" != 3081 ] || { echo "Port 3081 is reserved for the customer-only payment portal. Choose another main PORT." >&2; exit 1; }
+[ "$PORT" = 3080 ] || { echo "The main PORT must be 3080 to match captive redirects and firewall protection; 3081 is reserved for the customer-only payment portal." >&2; exit 1; }
 PORTAL_URL=${PORTAL_URL:-http://$HOTSPOT_ADDRESS:$PORT/}
 
 case "$CUSTOMER_IF$WAN_IF" in *[!A-Za-z0-9_.:-]*) echo "Invalid network interface name" >&2; exit 1;; esac
@@ -48,10 +48,20 @@ case "$SSID" in *[!A-Za-z0-9_.\ -]*) echo "SSID contains unsupported characters"
 for interface in "$CUSTOMER_IF" "$WAN_IF"; do
   ip link show dev "$interface" >/dev/null 2>&1 || { echo "Interface not found: $interface" >&2; exit 1; }
 done
+# The native entry point must enforce the same read-only network checks too.
+HOTSPOT_CIDR="$HOTSPOT_CIDR" HOTSPOT_ADDRESS="$HOTSPOT_ADDRESS" HOTSPOT_SUBNET="$HOTSPOT_SUBNET" HOTSPOT_PREFIX="$HOTSPOT_PREFIX" HOTSPOT_NETMASK="$HOTSPOT_NETMASK" DHCP_START="$DHCP_START" DHCP_END="$DHCP_END" \
+  bash "$SOURCE_DIR/install.sh" --check --wan-if "$WAN_IF" --customer-if "$CUSTOMER_IF" --management-cidr "$MANAGEMENT_CIDR" --mode "$HOTSPOT_MODE"
 packages='ca-certificates curl rsync openssl xz-utils dnsmasq nftables conntrack iproute2 iputils-ping kmod sudo ppp pppoe postgresql postgresql-client util-linux python3'
 [ "$HOTSPOT_MODE" != wifi ] || packages="$packages hostapd iw"
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
+# Fresh kernels need this module before its sysctl exists. Load it at boot too,
+# before systemd-sysctl, so the configured timeout survives a restart.
+if [ ! -r /proc/sys/net/netfilter/nf_conntrack_tcp_timeout_established ]; then
+  modprobe nf_conntrack || { echo 'Required kernel connection tracking support is unavailable. Install the matching kernel modules before installing KingsOS.' >&2; exit 1; }
+fi
+install -d -m 0755 /etc/modules-load.d
+printf 'nf_conntrack\n' > /etc/modules-load.d/90-kingsos-conntrack.conf
 systemctl enable --now postgresql
 
 need_node=1
@@ -183,7 +193,7 @@ net.ipv4.tcp_mtu_probing=1
 net.ipv4.conf.all.rp_filter=2
 net.ipv4.conf.default.rp_filter=2
 net.netfilter.nf_conntrack_tcp_timeout_established=86400
-net.ipv6.conf.$CUSTOMER_IF.disable_ipv6=1
+net/ipv6/conf/$CUSTOMER_IF/disable_ipv6=1
 EOF
 sysctl --system >/dev/null
 
@@ -209,12 +219,12 @@ systemctl start vendo-subscriber-worker.service vendo-network-monitor.service ve
 systemctl reset-failed dnsmasq.service hostapd.service >/dev/null 2>&1 || true
 
 ready=0
-for attempt in $(seq 1 20); do
-  if curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then ready=1; break; fi
+for attempt in $(seq 1 60); do
+  if "$APP_DIR/deploy/debian/health-check.sh" > /run/kingsos-install-readiness.log 2>&1 && DATABASE_URL='postgresql:///vendoos?host=/var/run/postgresql' /usr/local/bin/node "$APP_DIR/tools/installer-ready.js" >> /run/kingsos-install-readiness.log 2>&1; then ready=1; break; fi
   sleep 1
 done
 if [ "$ready" -ne 1 ]; then
-  echo "Install completed, but health check failed. Run: journalctl -u debian-vendoos -n 100" >&2
+  echo "Installation is not ready. Inspect /run/kingsos-install-readiness.log and journalctl -u debian-vendoos -u vendo-access-sync -u vendo-vlan-sync -u vendo-multiwan -n 100" >&2
   exit 1
 fi
 

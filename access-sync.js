@@ -84,8 +84,8 @@ async function main() {
   }
   function nft(args, input = null) {
     if (DRY_RUN) return '';
+    if(input!==null)return require('./tools/nft-batch').runNftBatch(input,{directory:DATA_DIR,args,timeout:5000});
     return execFileSync('/usr/sbin/nft', args, {
-      input,
       encoding: 'utf8',
       timeout: 5000
     });
@@ -170,11 +170,7 @@ async function main() {
         await syncBypass();
         const batch = await nftBatch();
         if (batch !== previousNft) {
-          if (DRY_RUN) process.stdout.write(batch);else execFileSync('/usr/sbin/nft', ['-f', '-'], {
-            input: batch,
-            encoding: 'utf8',
-            timeout: 5000
-          });
+          if (DRY_RUN) process.stdout.write(batch);else nft(['-f','-'],batch);
           previousNft = batch;
         }
         await syncLimits();
