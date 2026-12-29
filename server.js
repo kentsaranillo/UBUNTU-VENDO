@@ -1053,18 +1053,6 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       checks
     };
   }
-  function cpuTimes() {
-    return os.cpus().reduce((sum, cpu) => {
-      const total = Object.values(cpu.times).reduce((value, part) => value + part, 0);
-      return {
-        idle: sum.idle + cpu.times.idle,
-        total: sum.total + total
-      };
-    }, {
-      idle: 0,
-      total: 0
-    });
-  }
   async function networkCounters() {
     let interfaceNames = [];
     try {
@@ -1095,7 +1083,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   }
   const {readInterfaceCounters,interfaceRate,wanTelemetry}=require('./interface-telemetry');
   function interfaceCounters(){return readInterfaceCounters();}
-  let cpuBaseline = cpuTimes();
+  const hardwareSampler=require('./tools/hardware-telemetry').createSampler();
   let networkBaseline = null;
   let interfaceBaseline = {
     at: 0,
@@ -1121,16 +1109,13 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     try {
     const network = await networkCounters();
     const now = Date.now(), tick=performance.now();
-    const cpu = cpuTimes();
+    const currentHardware=hardwareSampler.read();
     const interfaces = interfaceCounters();
-    const totalDelta = Math.max(1, cpu.total - cpuBaseline.total);
-    const idleDelta = Math.max(0, cpu.idle - cpuBaseline.idle);
-    const memoryTotal = os.totalmem();
     const elapsed = networkBaseline ? Math.max(0.1, (tick - networkBaseline.at) / 1000) : 0;
     currentUsage = {
       timestamp: new Date(now).toISOString(),
-      cpu_percent: Math.max(0, Math.min(100, Math.round((1 - idleDelta / totalDelta) * 100))),
-      memory_percent: memoryTotal ? Math.round((memoryTotal - os.freemem()) / memoryTotal * 100) : 0,
+      cpu_percent: currentHardware.cpu_percent??null,
+      memory_percent: currentHardware.memory_percent??null,
       rx_bps: elapsed && network.interface === networkBaseline.interface ? Math.max(0, Math.round((network.rx_bytes - networkBaseline.rx_bytes) * 8 / elapsed)) : 0,
       tx_bps: elapsed && network.interface === networkBaseline.interface ? Math.max(0, Math.round((network.tx_bytes - networkBaseline.tx_bytes) * 8 / elapsed)) : 0,
       interface: network.interface,
@@ -1143,7 +1128,6 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       at: tick,
       counters: Object.fromEntries(interfaces.map(item => [item.interface, item]))
     };
-    cpuBaseline = cpu;
     networkBaseline = {
       ...network,
       at: tick
@@ -3099,11 +3083,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         });
       }
       if (method === 'GET' && pathname === '/api/admin/usage') return json(res, 200, {
-        hardware_usage: {
-          cpu_percent: currentUsage.cpu_percent,
-          memory_percent: currentUsage.memory_percent,
-          load_1m: Number(os.loadavg()[0].toFixed(2))
-        },
+        hardware_usage: hardwareSampler.read(),
         network_usage: {
           interface: currentUsage.interface,
           rx_bps: currentUsage.rx_bps,
@@ -3131,13 +3111,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           rates: await ratesFor(zoneId, null, true),
           sales_chart: await db.prepare(`SELECT date(created_at) AS "day",COALESCE(SUM(amount_centavos),0) total_centavos,COALESCE(SUM(CASE WHEN method='coin' THEN amount_centavos ELSE 0 END),0) coin_centavos FROM sales WHERE created_at>=datetime('now','-13 days','start of day') GROUP BY date(created_at) ORDER BY day`).all(),
           voucher_counts: await db.prepare(`SELECT status,COUNT(*) total FROM vouchers GROUP BY status`).all(),
-          hardware_usage: {
-            cpu_percent: currentUsage.cpu_percent,
-            memory_percent: currentUsage.memory_percent,
-            disk_percent: systemSnapshot().disk.used_percent,
-            load_1m: Number(os.loadavg()[0].toFixed(2)),
-            cpu_count: os.cpus().length
-          },
+          hardware_usage: hardwareSampler.read(),
           network_usage: {
             interface: currentUsage.interface,
             rx_bps: currentUsage.rx_bps,
@@ -4648,15 +4622,18 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   server.requestTimeout = 30000;
   server.maxRequestsPerSocket = 1000;
   server.maxConnections = 5000;
+  hardwareSampler.sample().catch(()=>console.error('Hardware sampling failed'));
   await sampleSystemUsage();
   // Finalize unattended coin sessions promptly when the customer-facing countdown reaches zero.
   const maintenance = setInterval(async () => cleanup(true).catch(() => console.error('Database maintenance failed')), 1000);
+  const hardwareUsageSampler=setInterval(()=>hardwareSampler.sample().catch(()=>console.error('Hardware sampling failed')),2000);
   const usageSampler = setInterval(()=>sampleSystemUsage().catch(()=>console.error('Usage sampling failed')), 2000);
   server.listen(PORT, HOST, () => console.log(`Debian KingsOS listening on http://${HOST}:${PORT}`));
   function shutdown() {
     coinTraceObserver.stop();
     clearInterval(maintenance);
     clearInterval(usageSampler);
+    clearInterval(hardwareUsageSampler);
     server.close(async () => {
       await coinTraceWriter.close();
       await db.close();

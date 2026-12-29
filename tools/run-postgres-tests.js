@@ -19,6 +19,7 @@ const files=[
   "integration-api.test.js",
   "ipoe-activation.test.js",
   "interface-telemetry.test.js",
+  "hardware-telemetry.test.js",
   "live-flow.test.js",
   "live-topology.test.js",
   "loyalty-api.test.js",

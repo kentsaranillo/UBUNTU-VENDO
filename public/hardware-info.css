@@ -1,0 +1,36 @@
+@layer kingsos-layout {
+#ksHardware{min-width:0;margin:0}
+body.ks-approved #adminApp #ksHardwareDetails{position:relative;display:block!important;width:100%!important;height:auto!important;min-height:44px!important;max-width:none!important;padding:0!important;margin:0!important;border:1px solid var(--line)!important;border-radius:.5rem!important;background:#fff!important;color:var(--ink)!important;text-align:left!important;box-shadow:none!important;font-family:Geist,ui-sans-serif,system-ui,sans-serif!important;cursor:pointer}
+body.ks-approved #adminApp #ksHardwareDetails:hover{border-color:#8ecbbb!important}
+.kh-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));min-width:0}
+.kh-metric{position:relative;display:flex;flex-direction:column;min-width:0;padding:.5rem .625rem;border-right:1px solid #e4ebf3;border-bottom:1px solid #e4ebf3;gap:.125rem}
+.kh-metric:nth-child(3n){border-right:0}.kh-metric:nth-last-child(-n+3){border-bottom:0}
+.kh-label{font-size:10px;font-weight:500;line-height:1.2;color:#526982}
+.kh-metric strong{font-size:16px;font-weight:650;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kh-metric small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;font-weight:400;line-height:1.3;color:#526982}
+.kh-metric meter{display:block;width:100%;height:3px;position:absolute;bottom:0;left:0;border:0;opacity:.65}
+.kh-metric meter::-webkit-meter-bar{background:#eef3f7;border:0;height:3px}.kh-metric meter::-webkit-meter-optimum-value{background:#00a982}.kh-metric meter::-moz-meter-bar{background:#00a982}
+.kh-metric meter[hidden]{display:none!important}
+.kh-info{position:absolute;right:5px;top:5px;width:13px;height:13px;fill:none;stroke:#526982;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.kh-metric[data-hardware=temp]{padding-right:20px}
+#ksHardware[data-fresh=false] strong{color:#687c91}
+.kh-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#ksHardware[data-placement=side]{padding:.5rem .75rem;border-bottom:1px solid var(--line)}
+#ksHardware[data-placement=side] .kh-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#ksHardware[data-placement=side] .kh-metric{border-right:1px solid #e4ebf3;border-bottom:1px solid #e4ebf3}
+#ksHardware[data-placement=side] .kh-metric:nth-child(2n){border-right:0}
+#ksHardware[data-placement=side] .kh-metric:nth-last-child(-n+2){border-bottom:0}
+body.ks-approved #ksHardwareDialog{width:min(680px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--line);border-radius:.625rem;background:#fff;color:var(--ink);overflow:auto;box-shadow:0 10px 40px #10203330;font-family:Geist,ui-sans-serif,system-ui,sans-serif}
+#ksHardwareDialog::backdrop{background:#10203366}
+#ksHardwareDialog>header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.5rem .75rem;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:1}
+#ksHardwareDialog h2{font-size:15px;margin:0}
+#ksHardwareClose{min-height:44px;min-width:44px;border:1px solid var(--line);border-radius:.375rem;background:#fff;color:#35506b;padding:.375rem .75rem;cursor:pointer;font:12px Geist,ui-sans-serif,system-ui,sans-serif}
+#ksHardwareDialog p{margin:0;padding:.5rem .75rem;color:#526982;font-size:11px;line-height:1.4}
+#ksHardwareDialog dl{margin:0;padding:0 .75rem}
+#ksHardwareDialog dl>div{display:grid;grid-template-columns:minmax(95px,40%) minmax(0,1fr);gap:.5rem;padding:.5rem 0;border-bottom:1px solid #e4ebf3;font-size:12px;line-height:1.4}
+#ksHardwareDialog dt{color:#526982}#ksHardwareDialog dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#ksHardwareDialog h3{font-size:12px;padding:.75rem .75rem .375rem;margin:0}
+.kt-gateway .kh-node-summary{fill:#c0d6e7;font-size:10.5px;font-weight:500}
+@media(min-width:768px){#ksHardware[data-placement=wide] .kh-grid{grid-template-columns:repeat(6,minmax(0,1fr))}#ksHardware[data-placement=wide] .kh-metric{border-bottom:0;border-right:1px solid #e4ebf3}#ksHardware[data-placement=wide] .kh-metric:last-child{border-right:0}}
+@media(min-width:1280px){#ksHardware[data-placement=side] .kh-grid{grid-template-columns:repeat(3,minmax(0,1fr))}#ksHardware[data-placement=side] .kh-metric{border-bottom:1px solid #e4ebf3;border-right:1px solid #e4ebf3}#ksHardware[data-placement=side] .kh-metric:nth-child(3n){border-right:0}#ksHardware[data-placement=side] .kh-metric:nth-last-child(-n+3){border-bottom:0}}
+}
