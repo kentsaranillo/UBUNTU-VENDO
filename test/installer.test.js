@@ -65,6 +65,13 @@ test('native installer independently enforces preflight before package mutation'
  for(const extra of [{PORT:'4080'},{MOCK_WAN_CIDR:'10.88.0.5/24'}]){assert.notEqual(run(extra).status,0);assert.equal(fs.existsSync(f.marker),false);}
  const valid=run({PORT:'3080'});assert.equal(valid.status,77,valid.stderr);assert.equal(fs.readFileSync(f.marker,'utf8'),'reached-apt\n');
 });
+
+test('an absent optional hostapd cannot leave the replaced dnsmasq enabled',{skip:process.platform!=='linux'||process.getuid()!==0},t=>{
+ const f=fixture(t);fs.writeFileSync(path.join(f.dir,'bin/systemctl'),'#!/bin/bash\nif [[ $1 == cat ]];then [[ $2 == dnsmasq.service ]];exit $?;fi\necho "$*" >> "$MARKER"\nif [[ $1 == disable && ${FAIL_DISABLE:-0} == 1 ]];then exit 17;fi\n',{mode:0o755});
+ const script=path.join(ROOT,'deploy/debian/disable-stock-services.sh'),run=extra=>spawnSync('sh',[script],{encoding:'utf8',env:{...f.env,...extra}});
+ assert.equal(run({}).status,0);const calls=fs.readFileSync(f.marker,'utf8');assert.match(calls,/disable --now dnsmasq.service/);assert.match(calls,/mask dnsmasq.service/);assert.doesNotMatch(calls,/disable --now hostapd/);
+ fs.unlinkSync(f.marker);assert.equal(run({FAIL_DISABLE:'1'}).status,17,'A real disable failure must not be hidden');assert.doesNotMatch(fs.readFileSync(f.marker,'utf8'),/mask/);
+});
 test('GitHub installation rehearsal exports settings and records the exact commit',{skip:process.platform!=='linux'||process.getuid()!==0},t=>{
  const f=fixture(t),r=f.run(['--yes']);assert.equal(r.status,0,r.stderr);const calls=fs.readFileSync(f.marker,'utf8');assert.match(calls,/fetch --depth=1 origin main/);assert.match(calls,/child:wan0:lan0:192.0.2.0\/24:lan/);assert.match(fs.readFileSync(path.join(f.dir,'opt/debian-vendoos/INSTALL-SOURCE'),'utf8'),/commit=0{39}1/);assert.equal(fs.existsSync(path.join(f.dir,'work')),false);
 });

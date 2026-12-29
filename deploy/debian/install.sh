@@ -205,7 +205,7 @@ for unit in vendo-acs-reconcile.service vendo-subscriber-worker.service vendo-su
 done
 install -m 0644 "$APP_DIR/deploy/debian/vendoos-restore-tmpfiles.conf" /etc/tmpfiles.d/debian-vendoos-restore.conf
 systemd-tmpfiles --create /etc/tmpfiles.d/debian-vendoos-restore.conf
-systemctl disable --now dnsmasq.service hostapd.service >/dev/null 2>&1 || true
+"$APP_DIR/deploy/debian/disable-stock-services.sh"
 install -m 0644 "$APP_DIR/deploy/debian/vendoos-update-tmpfiles.conf" /etc/tmpfiles.d/debian-vendoos-update.conf
 systemd-tmpfiles --create /etc/tmpfiles.d/debian-vendoos-update.conf
 install -m 0644 "$APP_DIR/deploy/debian/vendoos-remote-tmpfiles.conf" /etc/tmpfiles.d/debian-vendoos-remote.conf
@@ -230,7 +230,6 @@ fi
 systemctl restart vendo-vlan-sync.service
 systemctl restart vendo-multiwan.service vendo-dnsmasq.service vendo-hostapd.service vendo-access-sync.service
 systemctl start vendo-subscriber-worker.service vendo-network-monitor.service vendo-backup.timer vendo-recovery.timer vendo-restore.path vendo-update.path vendo-remote.path vendo-remote.timer
-systemctl reset-failed dnsmasq.service hostapd.service >/dev/null 2>&1 || true
 
 ready=0
 for attempt in $(seq 1 60); do
