@@ -8,6 +8,7 @@ const node=env.NODE_BINARY||process.execPath;
 // Sequential core gateway coverage; never use the live application database.
 const files=[
   "admin-presentation.test.js",
+  "backup-delete.test.js",
   "coin-mobile.test.js",
   "coin-response.test.js",
   "coin-updates.test.js",

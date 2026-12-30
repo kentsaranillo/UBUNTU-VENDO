@@ -642,6 +642,15 @@ test('complete Debian-native vendo flow', async () => {
   result = await request('/api/admin/collections', { headers: auth }); assert.equal(result.body.length, 1);
   result = await request('/api/admin/backups', { method: 'POST', headers: auth, body: '{}' }); assert.equal(result.response.status, 201);
   result = await request('/api/admin/backups', { headers: auth }); assert.equal(result.body.length, 1);
+  const originalBackup=result.body[0].name,backupDirectory=path.join(tempDir,'backups'),originalBytes=fs.readFileSync(path.join(backupDirectory,originalBackup));
+  const allBackups=Array.from({length:1001},(_,i)=>'bulk-delete-'+('x'.repeat(70))+'-'+i+'.dump');
+  for(const name of allBackups)fs.linkSync(path.join(backupDirectory,originalBackup),path.join(backupDirectory,name));
+  // Full-selection validation happens before deletion, including beyond the
+  // old100-file and64KiB request limits.
+  result=await request('/api/admin/backups/delete-batch',{method:'POST',headers:auth,body:JSON.stringify({names:[...allBackups,'../outside.dump']})});assert.equal(result.response.status,400);assert(allBackups.every(name=>fs.existsSync(path.join(backupDirectory,name))));
+  const deleteAllBody=JSON.stringify({names:[...allBackups,allBackups[0]]});assert(Buffer.byteLength(deleteAllBody)>64*1024);
+  result=await request('/api/admin/backups/delete-batch',{method:'POST',headers:auth,body:deleteAllBody});assert.equal(result.response.status,200);assert.equal(result.body.deleted_count,1001);assert.deepEqual(result.body.deleted,allBackups);assert(allBackups.every(name=>!fs.existsSync(path.join(backupDirectory,name))));assert.deepEqual(fs.readFileSync(path.join(backupDirectory,originalBackup)),originalBytes);
+  result=await request('/api/admin/backups',{headers:auth});assert.equal(result.body.length,1);assert.equal(result.body[0].name,originalBackup);
   result = await request('/api/admin/export/sales.csv', { headers: auth }); assert.equal(result.response.status, 200); assert.match(result.body, /Front Counter/);
   result = await request('/api/admin/sales/reset', { method: 'POST', headers: auth, body: '{}' }); assert.equal(result.response.status, 200); assert.ok(result.body.deleted_sales >= 4); assert.match(result.body.backup, /^pre-sales-reset-/);
   result = await request('/api/admin/sales', { headers: auth }); assert.equal(result.body.length, 0);

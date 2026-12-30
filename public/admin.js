@@ -186,19 +186,16 @@ async function deleteBackupSelection(){
  if(backupDeleteBusy)return;
  const names=[...new Set([...document.querySelectorAll('[data-backup-select]:checked')].map(checkbox=>checkbox.dataset.backupSelect))];
  if(!names.length||!confirm(`Permanently delete ${names.length} selected backup${names.length===1?'':'s'}? This cannot be undone. Download any copy you need first.`))return;
- backupDeleteBusy=true;updateBackupSelection();const deleted=new Set();let failure=null;
+ backupDeleteBusy=true;updateBackupSelection();const deleted=new Set(),selectedNames=new Set(names);let failure=null;
  try{
-  // Match the bounded API contract. Keep the exact confirmed selection while
-  // polling, and never automatically retry a failed destructive request.
-  for(let offset=0;offset<names.length;offset+=100){
-   notice(`Deleting backups… ${deleted.size} of ${names.length} deleted.`);
-   const batch=names.slice(offset,offset+100),result=await api('/api/admin/backups/delete-batch',{method:'POST',body:JSON.stringify({names:batch})});
-   if(!Array.isArray(result.deleted)||result.deleted_count!==batch.length||new Set(result.deleted).size!==batch.length||result.deleted.some(name=>!batch.includes(name)))throw Error('Deletion response could not be confirmed. Refresh the backup list before retrying.');
-   result.deleted.forEach(name=>deleted.add(name));
-   document.querySelectorAll('[data-backup-select]').forEach(checkbox=>{if(deleted.has(checkbox.dataset.backupSelect))checkbox.closest('.backup-item')?.remove();});
-   updateBackupSelection();
-  }
- }catch(error){failure=error;}
+  // Send the entire confirmed selection in one operation, with no count cap.
+  // Never expand it from a later poll or automatically retry a failed request.
+  notice(`Deleting ${names.length} backups…`);
+  const result=await api('/api/admin/backups/delete-batch',{method:'POST',body:JSON.stringify({names})});
+  if(!Array.isArray(result.deleted)||result.deleted_count!==names.length||new Set(result.deleted).size!==names.length||result.deleted.some(name=>!selectedNames.has(name)))throw Error('Deletion response could not be confirmed. Refresh the backup list before retrying.');
+  result.deleted.forEach(name=>deleted.add(name));
+ }catch(error){failure=error;const partial=error.data;if(Array.isArray(partial?.deleted)&&partial.deleted_count===partial.deleted.length&&new Set(partial.deleted).size===partial.deleted.length&&partial.deleted.every(name=>selectedNames.has(name)))partial.deleted.forEach(name=>deleted.add(name));}
+ document.querySelectorAll('[data-backup-select]').forEach(checkbox=>{if(deleted.has(checkbox.dataset.backupSelect))checkbox.closest('.backup-item')?.remove();});
  try{
   await refresh();
   const remaining=new Set(names.filter(name=>!deleted.has(name)));

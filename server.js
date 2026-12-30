@@ -4280,11 +4280,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         return json(res, 200, files);
       }
       if (method === 'POST' && pathname === '/api/admin/backups/delete-batch') {
-        const body = await readBody(req),
-          names = Array.isArray(body.names) ? [...new Set(body.names.map(name => cleanText(name, 120)))] : [];
-        if (!names.length || names.length > 100 || names.some(name => !/^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:db|dump)$/.test(name))) return json(res, 400, {
-          error: 'Select between 1 and 100 valid backups'
-        });
+        const body = await readBody(req, 8 * 1024 * 1024);
         const queuedNames = new Set();
         for (const directory of [RESTORE_REQUEST_DIR, path.join(path.dirname(RESTORE_REQUEST_DIR), 'restore-processing')]) {
           try {
@@ -4295,52 +4291,12 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
             }
           } catch {}
         }
-        if (names.some(name => queuedNames.has(name))) return json(res, 409, {
-          error: 'A selected backup is in use by a pending restore. Wait for it to finish before deleting.'
-        });
-        let directoryReal;
-        try {
-          directoryReal = fs.realpathSync(BACKUP_DIR);
-        } catch {
-          return json(res, 404, {
-            error: 'Backup directory not found'
-          });
+        const result = await require('./tools/backup-delete').deleteBackups({directory:BACKUP_DIR,names:body.names,pendingNames:queuedNames});
+        if(result.deleted_count){
+          try{await event('warning','backup.batch_deleted',`Administrator deleted ${result.deleted_count} backup${result.deleted_count===1?'':'s'}`,{backups:result.deleted,partial:Boolean(result.error)});}
+          catch{result.error='Backup files were deleted, but the audit entry could not be recorded.';}
         }
-        const files = [];
-        for (const name of names) {
-          const file = path.join(BACKUP_DIR, name);
-          let stat;
-          try {
-            stat = fs.lstatSync(file);
-          } catch {
-            return json(res, 404, {
-              error: `Backup not found: ${name}`
-            });
-          }
-          if (stat.isSymbolicLink() || !stat.isFile()) return json(res, 400, {
-            error: `Not a regular backup file: ${name}`
-          });
-          const real = fs.realpathSync(file);
-          if (path.dirname(real) !== directoryReal) return json(res, 400, {
-            error: `Backup is outside the backup directory: ${name}`
-          });
-          files.push({
-            name,
-            file
-          });
-        }
-        const deleted = [];
-        for (const item of files) {
-          fs.unlinkSync(item.file);
-          deleted.push(item.name);
-        }
-        await event('warning', 'backup.batch_deleted', `Administrator deleted ${deleted.length} backup${deleted.length === 1 ? '' : 's'}`, {
-          backups: deleted
-        });
-        return json(res, 200, {
-          deleted,
-          deleted_count: deleted.length
-        });
+        return json(res,result.error?409:200,result);
       }
       const backupDownloadMatch = pathname.match(/^\/api\/admin\/backups\/download\/([^/]+)$/);
       if (method === 'GET' && backupDownloadMatch) {
