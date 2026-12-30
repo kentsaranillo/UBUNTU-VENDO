@@ -50,7 +50,10 @@ async function requestHost(host, path = '/') {
   });
 }
 async function waitHealthy() {
-  for (let i = 0; i < 80; i += 1) {
+  const allowance=process.env.TEST_STARTUP_TIMEOUT_MS===undefined?8000:Number(process.env.TEST_STARTUP_TIMEOUT_MS);
+  assert(Number.isSafeInteger(allowance)&&allowance>=1000&&allowance<=180000,'Use a bounded test startup allowance.');
+  const deadline=Date.now()+allowance;
+  while(Date.now()<deadline) {
     try { const result = await request('/health'); if (result.response.ok) return; } catch {}
     await new Promise(resolve => setTimeout(resolve, 100));
   }
