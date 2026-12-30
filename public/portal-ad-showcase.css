@@ -210,6 +210,15 @@ body.portal-page.promo-portal.portal-theme-ad-showcase {
 }
 @media(prefers-reduced-motion:reduce){.promo-portal.portal-theme-ad-showcase * {animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
+@media(max-width:767px){
+ .promo-portal.portal-theme-ad-showcase .portal-actions{gap:5px!important}
+ .promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta{min-height:52px!important;padding:8px 12px!important;font-size:20px!important}
+ .promo-portal.portal-theme-ad-showcase .voucher-row,
+ .promo-portal.portal-theme-ad-showcase .voucher-row input,
+ .promo-portal.portal-theme-ad-showcase .voucher-row .button{height:44px!important;min-height:44px!important}
+ .portal-editor-preview.promo-portal.portal-theme-ad-showcase{max-height:calc(100vh - 80px)!important;max-height:calc(100svh - 80px)!important;scroll-margin-top:72px}
+}
+
 /* Reset ID-based legacy status and pause rules without affecting other themes. */
 .promo-portal.portal-theme-ad-showcase #commandStatusDetail,
 .promo-portal.portal-theme-ad-showcase #expiryText {display:none!important}

@@ -105,6 +105,10 @@ async function geometry(page,{portrait=true}={}){
  assert(value.domOrder,'keyboard/DOM order must match visible coin/pause/rates order');
  assert.equal(value['#coinButton'].text.trim(),'INSERT COIN');assert.equal(value['#pauseButton'].text.trim(),'PAUSE');assert.equal(value['#ratesButton'].text.trim(),'WIFI RATES');
  assert(value['#coinButton'].weight>=700&&value['#coinButton'].font>=20,'prominent bold coin control');
+ if(value.width<=767){
+  assert(value['#coinButton'].height<=54&&value['#coinButton'].font<=24,'phone coin control stays compact');
+  for(const selector of ['#pauseButton','#ratesButton','#voucherCode','#redeemButton'])assert(value[selector].height<=46,selector+' phone row stays compact');
+ }
  assert(value.clock.font>=20&&/^\d+d \d+h \d+m \d+s$/.test(value.clock.text),'compact readable clock');
  assert(value.status.weight>=700,'connected status bold');const rgb=value.status.color.match(/[\d.]+/g).map(Number);assert(rgb[1]>rgb[0]*1.2&&rgb[1]>rgb[2]*1.2,'connected status green');
  assert.equal(value.status.text,'CONNECTED');assert(value.artLoaded,'banner image missing');
@@ -167,7 +171,8 @@ async function adminPreviews(browser,paints){
  page.on('response',response=>{if(response.status()>=400&&response.url().includes('/assets/'))missing.push(new URL(response.url()).pathname);});
  await page.evaluate(()=>{switchTab('system');renderPortalEditor({portal_theme:'battle-royale',portal_announcement:'',timezone:'Asia/Manila'});});
  await page.locator('#systemTab [data-section-key="portal"]').click();
- for(const theme of themes){
+ const previewChecks=[];
+ for(const [width,height]of [[1440,900],[768,1024],[390,844],[320,568]]){await page.setViewportSize({width,height});for(const theme of themes){
   const radio=page.locator('[name=portal_theme][value="'+theme+'"]');assert.equal(await radio.count(),1);await radio.check();
   await page.waitForFunction(theme=>document.getElementById('portalEditorPreview').classList.contains('portal-theme-'+theme),theme);
   await page.waitForFunction(()=>document.getElementById('previewBanner').complete&&document.getElementById('previewBanner').naturalWidth>0);
@@ -176,14 +181,19 @@ async function adminPreviews(browser,paints){
   assert.equal(await page.locator('#previewBanner').getAttribute('src'),'/assets/portal-games/'+theme+'-banner.svg?v=1');
   assert.equal(await page.locator('#previewCoinButton').innerText(),'INSERT COIN');assert.equal(await page.locator('#portalEditorPreview .preview-pause').innerText(),'PAUSE');assert.equal(await page.locator('#portalEditorPreview .rates-cta').innerText(),'WIFI RATES');
   assert.match(await page.locator('#previewGameFooter').innerText(),/Powered by KingsOS/);
-  let actualPaint;for(let attempt=0;attempt<30;attempt++){actualPaint=await paint(page,true);if(JSON.stringify(actualPaint)===JSON.stringify(paints[theme]))break;await page.waitForTimeout(50);}
-  const ratesLabel=await page.locator('#portalEditorPreview .rates-cta .action-copy strong').boundingBox(),ratesCopy=await page.locator('#portalEditorPreview .rates-cta .action-copy').boundingBox();
-  assert(ratesLabel&&ratesLabel.width>=80&&ratesLabel.height>=16&&ratesCopy&&ratesCopy.width>=80&&ratesCopy.height>=16,theme+' preview WIFI RATES text must be visibly rendered, not clipped to a hidden label');
-  await page.locator('#portalEditorPreview').screenshot({path:path.join(out,theme+'-admin-preview.png')});
-  if(JSON.stringify(actualPaint)!==JSON.stringify(paints[theme]))fs.writeFileSync(path.join(out,'preview-paint-failure.json'),JSON.stringify({theme,actual:actualPaint,expected:paints[theme]},null,2));
-  assert.deepEqual(actualPaint,paints[theme],theme+' preview must use the customer portal paint/frame');
- }
- assert.deepEqual(writes,[],'theme selection must not save');assert.deepEqual(missing,[]);assert.deepEqual(errors,[]);await context.close();return{themes:6,noSaveOnSelect:true};
+  let expectedPaint=paints[theme];if(width!==1440){const customer=await portalFixture(browser,theme);try{await customer.page.setViewportSize({width,height});expectedPaint=await paint(customer.page);}finally{await customer.context.close();}}
+  let actualPaint;for(let attempt=0;attempt<30;attempt++){actualPaint=await paint(page,true);if(JSON.stringify(actualPaint)===JSON.stringify(expectedPaint))break;await page.waitForTimeout(50);}
+  const previewScale=await page.locator('#portalEditorPreview').evaluate(e=>Number.parseFloat(getComputedStyle(e).getPropertyValue('--preview-scale'))||1),ratesLabel=await page.locator('#portalEditorPreview .rates-cta .action-copy strong').boundingBox(),ratesCopy=await page.locator('#portalEditorPreview .rates-cta .action-copy').boundingBox();
+  assert(ratesLabel&&ratesLabel.width>=80*previewScale&&ratesLabel.height>=16*previewScale&&ratesCopy&&ratesCopy.width>=80*previewScale&&ratesCopy.height>=16*previewScale,theme+' preview WIFI RATES text must be visibly rendered, not clipped to a hidden label');
+  const layout=await page.locator('#portalEditorPreview').evaluate(root=>{const card=root.querySelector('.portal-card').getBoundingClientRect(),box=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,height:r.height};};return {card:box(root.querySelector('.portal-card')),actionsPosition:getComputedStyle(root.querySelector('.portal-actions')).position,heroHeight:root.querySelector('.portal-hero').getBoundingClientRect().height,controls:[...root.querySelectorAll('#previewCoinButton,.preview-pause,.rates-cta,.voucher-row,.portal-footer')].map(box)};});
+  assert.notEqual(layout.actionsPosition,'fixed','preview controls must not attach to viewport');assert(layout.heroHeight<=layout.card.height*.5,'preview artwork fits its card '+JSON.stringify({theme,width,layout}));
+  for(const row of layout.controls){assert(row.x>=layout.card.x-1&&row.right<=layout.card.right+1,'preview row stays inside card width');assert(row.y>=layout.card.y&&row.bottom<=layout.card.bottom+1,'preview row stays inside card height');}
+  if(width<=767){assert(layout.controls[0].height<=54,'compact preview coin');assert(layout.card.height<=height+1,'phone preview fits viewport height');}
+  await page.locator('#portalEditorPreview').screenshot({path:path.join(out,theme+'-admin-preview-'+width+'.png')});
+  if(JSON.stringify(actualPaint)!==JSON.stringify(expectedPaint))fs.writeFileSync(path.join(out,'preview-paint-failure.json'),JSON.stringify({theme,width,actual:actualPaint,expected:expectedPaint},null,2));
+  assert.deepEqual(actualPaint,expectedPaint,theme+' preview must use the customer portal paint/frame');previewChecks.push({theme,width,height});
+ }}
+ assert.deepEqual(writes,[],'theme selection must not save');assert.deepEqual(missing,[]);assert.deepEqual(errors,[]);await context.close();return{themes:6,viewports:4,checks:previewChecks.length,noSaveOnSelect:true};
 }
 
 async function run(){
