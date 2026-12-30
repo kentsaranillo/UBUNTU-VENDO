@@ -180,7 +180,32 @@ function renderPortalEditor(settings=admin.settings){
  document.querySelectorAll('[data-remove-portal-asset]').forEach(button=>{const key=({'logo':'portal_logo_url','banner':'portal_banner_url','insert-sound':'portal_insert_sound_url','coin-sound':'portal_coin_sound_url'})[button.dataset.removePortalAsset];button.disabled=!values[key]});document.querySelectorAll('[data-test-portal-audio]').forEach(button=>button.disabled=false);
 }
 function renderBackups(backups=[]){$('backupList').innerHTML=backups.map(backup=>`<div class="health-item backup-item"><label class="backup-select"><input type="checkbox" data-backup-select="${esc(backup.name)}" aria-label="Select ${esc(backup.name)} for deletion"></label><div class="backup-info"><strong>${esc(backup.name)}</strong><small>${bytes(backup.size_bytes)} · ${new Date(backup.created_at).toLocaleString()}</small></div><div class="table-actions"><button type="button" class="mini-button" data-backup-download="${esc(backup.name)}">Download</button>${backup.name.endsWith('.dump')?`<button type="button" class="mini-button" data-backup-verify="${esc(backup.name)}">Verify</button><button type="button" class="mini-button danger" data-backup-restore="${esc(backup.name)}">Restore</button>`:'<small>Historical archive</small>'}</div></div>`).join('')||'<p class="muted">No backups.</p>';updateBackupSelection()}
-function updateBackupSelection(){const selected=[...document.querySelectorAll('[data-backup-select]:checked')],all=[...document.querySelectorAll('[data-backup-select]')],button=$('deleteSelectedBackups');$('selectedBackupCount').textContent=String(selected.length);button.disabled=!selected.length;$('selectAllBackups').checked=all.length>0&&selected.length===all.length;$('selectAllBackups').indeterminate=selected.length>0&&selected.length<all.length}
+let backupDeleteBusy=false;
+function updateBackupSelection(){const selected=[...document.querySelectorAll('[data-backup-select]:checked')],all=[...document.querySelectorAll('[data-backup-select]')],button=$('deleteSelectedBackups');$('selectedBackupCount').textContent=String(selected.length);button.disabled=backupDeleteBusy||!selected.length;all.forEach(checkbox=>checkbox.disabled=backupDeleteBusy);$('selectAllBackups').disabled=backupDeleteBusy;$('selectAllBackups').checked=all.length>0&&selected.length===all.length;$('selectAllBackups').indeterminate=selected.length>0&&selected.length<all.length}
+async function deleteBackupSelection(){
+ if(backupDeleteBusy)return;
+ const names=[...new Set([...document.querySelectorAll('[data-backup-select]:checked')].map(checkbox=>checkbox.dataset.backupSelect))];
+ if(!names.length||!confirm(`Permanently delete ${names.length} selected backup${names.length===1?'':'s'}? This cannot be undone. Download any copy you need first.`))return;
+ backupDeleteBusy=true;updateBackupSelection();const deleted=new Set();let failure=null;
+ try{
+  // Match the bounded API contract. Keep the exact confirmed selection while
+  // polling, and never automatically retry a failed destructive request.
+  for(let offset=0;offset<names.length;offset+=100){
+   notice(`Deleting backups… ${deleted.size} of ${names.length} deleted.`);
+   const batch=names.slice(offset,offset+100),result=await api('/api/admin/backups/delete-batch',{method:'POST',body:JSON.stringify({names:batch})});
+   if(!Array.isArray(result.deleted)||result.deleted_count!==batch.length||new Set(result.deleted).size!==batch.length||result.deleted.some(name=>!batch.includes(name)))throw Error('Deletion response could not be confirmed. Refresh the backup list before retrying.');
+   result.deleted.forEach(name=>deleted.add(name));
+   document.querySelectorAll('[data-backup-select]').forEach(checkbox=>{if(deleted.has(checkbox.dataset.backupSelect))checkbox.closest('.backup-item')?.remove();});
+   updateBackupSelection();
+  }
+ }catch(error){failure=error;}
+ try{
+  await refresh();
+  const remaining=new Set(names.filter(name=>!deleted.has(name)));
+  document.querySelectorAll('[data-backup-select]').forEach(checkbox=>checkbox.checked=remaining.has(checkbox.dataset.backupSelect));
+  notice(failure?`${deleted.size} of ${names.length} backups confirmed deleted. Stopped: ${failure.message}`:`${deleted.size} backup${deleted.size===1?'':'s'} deleted.`,Boolean(failure));
+ }finally{backupDeleteBusy=false;updateBackupSelection();}
+}
 async function monitorBackupOperation(request,name,operation){for(let attempt=0;attempt<300;attempt++){await new Promise(resolve=>setTimeout(resolve,2000));try{const status=await api(`/api/admin/backups/restore-status?id=${encodeURIComponent(request.id)}`);if(status.status==='complete'){await refresh();notice(`${name}: ${status.message||`${operation} complete.`}`);return true}if(status.status==='failed'){await refresh();notice(`${name}: ${status.message||`${operation} failed.`}`,true);return false}}catch{}}notice(`${operation} is taking longer than expected. Refresh the page to check again.`,true);return false}
 function previewDefaultSound(kind){try{const Context=window.AudioContext||window.webkitAudioContext,context=new Context(),now=context.currentTime,notes=kind==='portal_coin_sound_url'?[[880,0,.12,.06],[1320,.1,.2,.045]]:[[392,0,.22,.025],[587,.18,.18,.02]];for(const[frequency,delay,length,volume]of notes){const oscillator=context.createOscillator(),gain=context.createGain(),start=now+delay;oscillator.frequency.value=frequency;gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(volume,start+.02);gain.gain.exponentialRampToValueAtTime(.0001,start+length);oscillator.connect(gain).connect(context.destination);oscillator.start(start);oscillator.stop(start+length+.03)}setTimeout(()=>context.close(),700)}catch{notice('Audio preview is not supported by this browser.',true)}}
 function firmwareStatusLabel(status){return({up_to_date:'Up to date',verifying:'Verifying health',update_available:'Update available',queued:'Queued',waiting_offline:'Waiting for station',installing:'Installing',restarting:'Restarting',verify_failed:'Needs retry',failed:'Failed',no_release:'No compatible release'})[status]||status}
@@ -312,7 +337,7 @@ $('portalAssetsForm').onclick=async e=>{const remove=e.target.closest('[data-rem
 $('backupNow').onclick=async()=>{await api('/api/admin/backups',{method:'POST',body:'{}'});await refresh();notice('Backup created and verified.')};
 $('selectAllBackups').onchange=event=>{document.querySelectorAll('[data-backup-select]').forEach(checkbox=>checkbox.checked=event.target.checked);updateBackupSelection()};
 $('backupList').addEventListener('change',event=>{if(event.target.matches('[data-backup-select]'))updateBackupSelection()});
-$('deleteSelectedBackups').onclick=async()=>{const names=[...document.querySelectorAll('[data-backup-select]:checked')].map(checkbox=>checkbox.dataset.backupSelect);if(!names.length)return;if(!confirm(`Permanently delete ${names.length} selected backup${names.length===1?'':'s'}? This cannot be undone. Download any copy you need first.`))return;const button=$('deleteSelectedBackups');button.disabled=true;try{const result=await api('/api/admin/backups/delete-batch',{method:'POST',body:JSON.stringify({names})});await refresh();notice(`${result.deleted_count} backup${result.deleted_count===1?'':'s'} deleted.`)}catch(error){notice(error.message,true);updateBackupSelection()}};
+$('deleteSelectedBackups').onclick=deleteBackupSelection;
 $('backupList').addEventListener('click',async event=>{
   const downloadButton=event.target.closest('[data-backup-download]'),verifyButton=event.target.closest('[data-backup-verify]'),restoreButton=event.target.closest('[data-backup-restore]');
   if(downloadButton){try{await download(`/api/admin/backups/download/${encodeURIComponent(downloadButton.dataset.backupDownload)}`,downloadButton.dataset.backupDownload);notice('Backup downloaded.')}catch(error){notice(error.message,true)}return}
