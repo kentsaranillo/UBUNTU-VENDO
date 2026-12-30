@@ -14,6 +14,8 @@ function observations({network,stations=[],hardware={},credits={issues:[]},pool=
  const disk=Number(hardware.disk_percent);add('storage',Number.isFinite(disk)&&disk>=85,disk>=95?'critical':'warning',`Storage ${Number.isFinite(disk)?disk:'unknown'}%`,'Review storage; preserve records and restorable backups.',!fresh(hardware.sampled_at,30000,now));
  add('db-pool',Number(pool.waitingCount)>0,'warning','Database requests waiting','Check slow queries and database storage before increasing the connection pool.');
  for(const issue of credits.issues||[])add('credit:'+issue.session_id,true,'critical',`Coin ${issue.session_id}: ${issue.cause}`,issue.action);
+ const mismatches=new Set((credits.issues||[]).map(i=>Number(i.session_id)));
+ for(const review of credits.reviewed||[])if(review.decision==='diagnostic_test'&&!mismatches.has(Number(review.session_id)))add('credit:'+review.session_id,false,'info',`Coin ${review.session_id}: diagnostic test reviewed`,'No customer time was added. Original financial records are retained.');
  return rows;
 }
 function createIncidents(db,{now=Date.now,event=async()=>{}}={}){

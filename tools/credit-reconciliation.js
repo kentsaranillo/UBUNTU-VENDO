@@ -2,11 +2,12 @@
 // Quotes and settlement receipts share the pulse/payment transaction. They are
 // evidence for recovery, never a second balance or an invitation to replay sales.
 function createReceipts(db,{now=()=>new Date().toISOString()}={}){
+ const reviews=require('./credit-reviews').createCreditReviews(db,{now});
  async function initialize(){await db.query(`CREATE TABLE IF NOT EXISTS coin_credit_receipts(
  session_id BIGINT PRIMARY KEY REFERENCES coin_sessions(id) ON DELETE CASCADE,
  amount_centavos BIGINT NOT NULL CHECK(amount_centavos>0),seconds BIGINT NOT NULL CHECK(seconds>=0),
  rate_limit TEXT NOT NULL,points BIGINT NOT NULL DEFAULT 0,state TEXT NOT NULL CHECK(state IN ('pending','applied')),
- quoted_at TEXT NOT NULL,applied_at TEXT)`);}
+ quoted_at TEXT NOT NULL,applied_at TEXT)`);await reviews.initialize();}
  async function save(session,quote){await db.query(`INSERT INTO coin_credit_receipts(session_id,amount_centavos,seconds,rate_limit,points,state,quoted_at)
  VALUES($1,$2,$3,$4,$5,'pending',$6) ON CONFLICT(session_id) DO UPDATE SET amount_centavos=excluded.amount_centavos,
  seconds=excluded.seconds,rate_limit=excluded.rate_limit,points=excluded.points,quoted_at=excluded.quoted_at WHERE coin_credit_receipts.state='pending'`,
@@ -38,7 +39,8 @@ function createReceipts(db,{now=()=>new Date().toISOString()}={}){
    else if((r.status==='expired'||r.status==='open'&&Date.parse(r.lease_expires_at)<Date.parse(now())-60000)){cause='Confirmed payment awaiting settlement';action=r.receipt_state==='pending'?'Automatic recovery retries the stored quote. Check blocked devices and Coin Trace if it persists.':'Legacy payment retained for existing recovery; review its rate before manual action.';}
    if(cause)issues.push({session_id:Number(r.id),machine_id:Number(r.machine_id),client_mac:r.client_mac,cause,action});
   }
-  return {sampled_at:now(),scope:'Up to 500 paid sessions: unresolved incidents first, pending sessions, then settlements in 24 hours; settled credit is never replayed.',checked:rows.length,checked_ids:rows.map(r=>Number(r.id)),issues};
+  const reviewed=await reviews.matching(issues.filter(r=>r.cause==='Confirmed payment awaiting settlement').map(r=>r.session_id));
+  return {sampled_at:now(),scope:'Up to 500 paid sessions: unresolved incidents first, pending sessions, then settlements in 24 hours; settled credit is never replayed. Reviewed diagnostics require unchanged evidence.',checked:rows.length,checked_ids:rows.map(r=>Number(r.id)),issues:issues.filter(r=>!reviewed.has(r.session_id)),reviewed:[...reviewed.values()]};
  }
  return {initialize,save,validate,forCompletion,applied,scan};
 }

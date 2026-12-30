@@ -8,6 +8,11 @@ test('stale WAN telemetry is unknown; redundant all-WAN incidents collapse',()=>
  assert.equal(r.find(r=>r.key==='telemetry').bad,true);assert.equal(r.find(r=>r.key==='internet').unknown,true);assert(r.filter(r=>r.key.startsWith('wan:')).every(r=>r.unknown));
  r=observations({now:at,network:{sampled_at:new Date(at).toISOString(),wans}});assert.equal(r.find(r=>r.key==='internet').bad,true);assert(r.filter(r=>r.key.startsWith('wan:')).every(r=>r.unknown));
 });
+test('a reviewed diagnostic resolves as a review; a real mismatch always wins',()=>{
+ const reviewed=[{session_id:77,decision:'diagnostic_test'}];
+ let rows=observations({credits:{issues:[],reviewed}}).filter(r=>r.key==='credit:77');assert.equal(rows.length,1);assert.equal(rows[0].bad,false);assert.match(rows[0].cause,/diagnostic test reviewed/);assert.match(rows[0].action,/No customer time/);
+ rows=observations({credits:{issues:[{session_id:77,cause:'Pulse/payment mismatch',action:'Review'}],reviewed}}).filter(r=>r.key==='credit:77');assert.equal(rows.length,1);assert.equal(rows[0].bad,true);assert.equal(rows[0].severity,'critical');
+});
 test('incidents require repeated failures and recoveries, notify once and audit acknowledgement',async()=>{
  const pg=new PGlite(),db={query:(sql,args)=>pg.query(sql,args),all:async(sql,args)=>(await pg.query(sql,args)).rows,get:async(sql,args)=>(await pg.query(sql,args)).rows[0],transaction:async fn=>fn()};
  const events=[],i=createIncidents(db,{event:async(...args)=>events.push(args)});try{await i.initialize();const sample=bad=>[{key:'station:1',bad,severity:'warning',cause:'Station offline',action:'Check power'}];
