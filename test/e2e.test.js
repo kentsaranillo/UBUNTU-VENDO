@@ -619,7 +619,12 @@ test('complete Debian-native vendo flow', async () => {
   result = await request('/api/admin/settings', { method: 'POST', headers: auth, body: JSON.stringify({ auto_pause_reconnect_enabled: '0' }) }); assert.equal(result.body.auto_pause_reconnect_enabled, '0');
   result = await request(`/api/admin/sessions/${live.id}/actions`, { method: 'POST', headers: auth, body: JSON.stringify({ action: 'auto_pause' }) }); assert.equal(result.response.status, 409); assert.match(result.body.error, /disabled in System settings/i);
   result = await request('/api/admin/settings', { method: 'POST', headers: auth, body: JSON.stringify({ auto_pause_reconnect_enabled: '1' }) }); assert.equal(result.body.auto_pause_reconnect_enabled, '1');
-  result = await request(`/api/admin/sessions/${live.id}/actions`, { method: 'POST', headers: auth, body: JSON.stringify({ action: 'extend', seconds: 600 }) }); assert.ok(result.body.remaining_seconds >= 1790);
+  result = await request('/api/admin/sessions', { headers: auth });
+  const expiryBeforeExtend = Date.parse(result.body.find(item => item.id === live.id).expires_at);
+  assert.ok(Number.isFinite(expiryBeforeExtend));
+  result = await request(`/api/admin/sessions/${live.id}/actions`, { method: 'POST', headers: auth, body: JSON.stringify({ action: 'extend', seconds: 600 }) });
+  assert.equal(result.response.status, 200);
+  assert.ok(Math.abs(Date.parse(result.body.expires_at) - expiryBeforeExtend - 600000) <= 1000, 'Extending adds 600 seconds to the existing entitlement');
   result = await request(`/api/admin/sessions/${live.id}/actions`, { method: 'POST', headers: auth, body: JSON.stringify({ action: 'speed', rate_limit: '10M/3M' }) }); assert.equal(result.response.status, 200); assert.equal(result.body.rate_limit, '10M/3M');
   result = await request(`/api/admin/sessions/${live.id}/actions`, { method: 'POST', headers: auth, body: JSON.stringify({ action: 'speed', rate_limit: 'unlimited' }) }); assert.equal(result.response.status, 400);
   result = await request('/api/admin/network/user-speed', { method: 'POST', headers: auth, body: JSON.stringify({ enabled: true, download_mbps: 8, upload_mbps: 2, apply_to_all_users: true }) }); assert.equal(result.response.status, 200); assert.ok(result.body.affected_users >= 1); assert.equal(result.body.rate_limit, '8M/2M');
