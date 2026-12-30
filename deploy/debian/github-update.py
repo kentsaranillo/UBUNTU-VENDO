@@ -48,6 +48,9 @@ OPERATIONS_FILES = ('tools/system-rehearsal.py', 'tools/recovery-system.py', 'te
 SAFE_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 OPERATIONS_TOOLS = ('unshare', 'mount', 'findmnt', 'ip', 'nft', 'dnsmasq', 'busybox', 'curl', 'openssl', 'node', 'python3', 'runuser', 'psql', 'pg_dump', 'pg_restore')
 POSTGRES_BIN_ROOT = Path('/usr/lib/postgresql')
+# These parsers normalize physical CRLF line endings. Shell/configuration files
+# and opaque assets remain byte-sensitive (CRLF changes Linux shell syntax).
+PARSER_TEXT_SUFFIXES = {'.js', '.cjs', '.mjs', '.json', '.html', '.htm', '.css', '.svg', '.xml', '.py'}
 RUNTIME_TABLES = {'admin_sessions', 'events', 'network_telemetry', 'network_worker_state', 'subscriber_runtime', 'system_incidents', 'coin_trace_events'}
 VOLATILE_COLUMNS = {'machines': {'last_seen_at', 'ip_address', 'updated_at', 'last_status_json'},
                     'access_entitlements': {'bytes_in', 'bytes_out'}}
@@ -199,9 +202,21 @@ def operations_ready():
         raise ValueError('Install python3-cryptography before updating the recovery worker.') from None
 
 
+def source_equal(relative, before, after):
+    if file_hash(before) == file_hash(after): return True
+    if PurePosixPath(relative).suffix.lower() not in PARSER_TEXT_SUFFIXES: return False
+    old, new = before.read_bytes(), after.read_bytes()
+    if b'\0' in old or b'\0' in new: return False
+    try:
+        old.decode('utf-8')
+        new.decode('utf-8')
+    except UnicodeDecodeError: return False
+    return old.replace(b'\r\n', b'\n') == new.replace(b'\r\n', b'\n')
+
+
 def source_delta(stage, files):
     return sorted(name for name in files if not regular_source(APP, name).exists()
-                  or file_hash(APP / name) != file_hash(stage / name))
+                  or not source_equal(name, APP / name, stage / name))
 
 
 def dependencies_changed(stage):
@@ -292,6 +307,22 @@ def database_records(guard, expected=None):
     return result
 
 
+def canonical_firewall(value):
+    """Sort independent table blocks; never sort chains, rules or expressions."""
+    if not isinstance(value, dict) or not isinstance(value.get('nftables'), list): return value
+    tables = {}
+    for row in value['nftables']:
+        if not isinstance(row, dict) or len(row) != 1: return value
+        kind, body = next(iter(row.items()))
+        if not isinstance(body, dict): return value
+        family = body.get('family')
+        name = body.get('name') if kind == 'table' else body.get('table')
+        # Unknown output stays byte/order-sensitive instead of being discarded.
+        if not isinstance(family, str) or not isinstance(name, str) or not family or not name: return value
+        tables.setdefault((family, name), []).append(row)
+    return {**value, 'nftables': [row for key in sorted(tables) for row in tables[key]]}
+
+
 def network_state():
     def clean(value):
         if isinstance(value, list): return [clean(item) for item in value if not isinstance(item, dict) or 'metainfo' not in item]
@@ -300,9 +331,11 @@ def network_state():
                     if key not in {'metainfo', 'handle', 'packets', 'bytes', 'expires', 'valid_life_time', 'preferred_life_time', 'cache'}
                     and not (key == 'elem' and ('timeout' in value.get('flags', []) or value.get('name') in {'allowed_macs', 'accounting_upload', 'accounting_download'}))}
         return value
-    return {name: clean(json.loads(run(command))) for name, command in {
+    result = {name: clean(json.loads(run(command))) for name, command in {
         'addresses': ['ip', '-j', '-4', 'address'], 'routes': ['ip', '-j', '-4', 'route', 'show', 'table', 'all'],
         'rules': ['ip', '-j', 'rule'], 'firewall': ['nft', '-j', 'list', 'ruleset']}.items()}
+    result['firewall'] = canonical_firewall(result['firewall'])
+    return result
 
 
 def paid_state(guard):
@@ -329,8 +362,12 @@ def preservation_snapshot(guard, backup, expected=None):
 
 
 def verify_preservation(before, after, restart, introduced=()):
-    for name in ('records', 'credentials', 'network'):
+    for name in ('records', 'credentials'):
         if before[name] != after[name]: raise RuntimeError('Protected ' + name + ' changed during the update.')
+    # Also canonicalize saved pre-fix journals during interrupted recovery.
+    network_before = {**before['network'], 'firewall': canonical_firewall(before['network'].get('firewall'))}
+    network_after = {**after['network'], 'firewall': canonical_firewall(after['network'].get('firewall'))}
+    if network_before != network_after: raise RuntimeError('Protected network changed during the update.')
     for name, value in before['backups'].items():
         if after['backups'].get(name) != value: raise RuntimeError('An existing recovery file changed during the update.')
     for name, value in before['services'].items():

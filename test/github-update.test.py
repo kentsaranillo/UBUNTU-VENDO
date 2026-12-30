@@ -327,6 +327,101 @@ class UpdaterTest(unittest.TestCase):
             (root / 'vlan-sync.js').write_text("require('./tools/vlan-only')")
         self.assertEqual(u.affected_services(stage, ['tools/shared.js']), ['debian-vendoos.service', 'vendo-access-sync.service'])
 
+    def test_crlf_only_shared_modules_are_not_published_or_restart_network_workers(self):
+        self.make_archive({
+            'server.js': "require('./postgres-db');\nconsole.log('controller-new');\n",
+            'access-sync.js': "require('./postgres-db');\nconsole.log('access-new');\n",
+            'multiwan-sync.js': "require('./postgres-db');\nrequire('./postgres-network');\n",
+            'vlan-sync.js': "require('./postgres-db');\n",
+            'tools/network-monitor.js': "require('../postgres-db');\n",
+            'postgres-db.js': 'module.exports={shared:true};\n',
+            'postgres-network.js': "module.exports={sql:'SELECT 1'};\n"})
+        self.install_matching_source()
+        (u.APP / 'server.js').write_text("require('./postgres-db');\nconsole.log('controller-old');\n")
+        (u.APP / 'access-sync.js').write_text("require('./postgres-db');\nconsole.log('access-old');\n")
+        original = {}
+        for name in ('postgres-db.js', 'postgres-network.js'):
+            file = u.APP / name
+            original[name] = file.read_bytes().replace(b'\n', b'\r\n')
+            file.write_bytes(original[name])
+        u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'complete')
+        self.assertEqual(self.status()['restarted_services'], ['debian-vendoos.service', 'vendo-access-sync.service'])
+        for name, contents in original.items(): self.assertEqual((u.APP / name).read_bytes(), contents)
+        self.assertFalse(any(args[:2] == ['npm', 'ci'] for args in self.commands))
+
+    def test_binary_shell_and_opaque_files_keep_exact_byte_comparison(self):
+        stage = self.root / 'text-comparison'
+        stage.mkdir()
+        for name, original, candidate in [
+            ('public/logo.png', b'opaque\r\npayload', b'opaque\npayload'),
+            ('deploy/debian/example.sh', b'#!/bin/sh\r\necho valid\r\n', b'#!/bin/sh\necho valid\n'),
+            ('tools/opaque.js', b'\0data\r\n', b'\0data\n'),
+            ('tools/non-utf8.js', b'\xffdata\r\n', b'\xffdata\n')]:
+            for root, contents in ((u.APP, original), (stage, candidate)):
+                file = root / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(contents)
+            self.assertEqual(u.source_delta(stage, [name]), [name], name)
+
+    def test_actual_code_changes_are_not_hidden_by_line_ending_comparison(self):
+        stage = self.root / 'real-code-change'
+        stage.mkdir()
+        for root, contents in ((u.APP, b'const enabled=false;\r\n'), (stage, b'const enabled=true;\n')):
+            (root / 'real-change.js').write_bytes(contents)
+        self.assertEqual(u.source_delta(stage, ['real-change.js']), ['real-change.js'])
+
+    def firewall_tables(self):
+        first = [
+            {'table': {'family': 'inet', 'name': 'vendo'}},
+            {'chain': {'family': 'inet', 'table': 'vendo', 'name': 'forward', 'policy': 'drop'}},
+            {'chain': {'family': 'inet', 'table': 'vendo', 'name': 'second'}},
+            {'rule': {'family': 'inet', 'table': 'vendo', 'chain': 'forward', 'expr': [{'accept': None}]}},
+            {'rule': {'family': 'inet', 'table': 'vendo', 'chain': 'forward', 'expr': [{'drop': None}]}}
+        ]
+        second = [
+            {'table': {'family': 'ip', 'name': 'other'}},
+            {'chain': {'family': 'ip', 'table': 'other', 'name': 'input', 'policy': 'accept'}}
+        ]
+        return first, second
+
+    def test_firewall_table_order_is_canonical_in_new_and_saved_baselines(self):
+        first, second = self.firewall_tables()
+        before = copy.deepcopy(self.snapshot)
+        before['network']['firewall'] = {'nftables': second + first}
+        saved = copy.deepcopy(before)
+        after = copy.deepcopy(before)
+        after['network']['firewall'] = {'nftables': first + second}
+        u.verify_preservation(before, after, [])
+        self.assertEqual(before, saved, 'Do not rewrite a retained preservation baseline.')
+        responses = iter([second + first, first + second])
+        def snapshot_run(args, **kwargs):
+            return json.dumps({'nftables': next(responses)} if args[0] == 'nft' else []).encode()
+        with patch.object(u, 'run', side_effect=snapshot_run):
+            self.assertEqual(u.network_state(), u.network_state())
+
+    def test_firewall_chain_rule_and_expression_changes_still_fail_preservation(self):
+        first, second = self.firewall_tables()
+        before = copy.deepcopy(self.snapshot)
+        before['network']['firewall'] = {'nftables': first + second}
+        for changed in [
+            [first[0], first[2], first[1], first[3], first[4]],
+            [first[0], first[1], first[2], first[4], first[3]]]:
+            after = copy.deepcopy(before)
+            after['network']['firewall'] = {'nftables': second + changed}
+            with self.assertRaisesRegex(RuntimeError, 'Protected network'):
+                u.verify_preservation(before, after, [])
+        after = copy.deepcopy(before)
+        after['network']['firewall']['nftables'][3]['rule']['expr'] = [{'drop': None}]
+        with self.assertRaisesRegex(RuntimeError, 'Protected network'):
+            u.verify_preservation(before, after, [])
+
+    def test_unknown_firewall_output_is_not_discarded_or_order_normalized(self):
+        first, second = self.firewall_tables()
+        before = {'nftables': [{'future-global': {'unknown': True}}] + first + second}
+        after = {'nftables': [{'future-global': {'unknown': True}}] + second + first}
+        self.assertNotEqual(u.canonical_firewall(before), u.canonical_firewall(after))
+
     def test_preservation_check_rejects_changed_records_and_unrelated_service(self):
         before = copy.deepcopy(self.snapshot)
         after = copy.deepcopy(before)
