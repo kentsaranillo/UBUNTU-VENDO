@@ -15,9 +15,12 @@ async function build(){
  const source=fs.readFileSync(path.join(root,'app.js'),'utf8'),script=(await esbuild.transform(source,{loader:'js',target:['chrome60','firefox60','safari11'],minify:true,legalComments:'none'})).code;
  const manifest={script:`portal-app.${hash(script)}.js`,styles:{}};fs.writeFileSync(path.join(output,manifest.script),script);
  const html=fs.readFileSync(path.join(root,'portal.html'),'utf8'),styles=[...html.matchAll(/href="\/assets\/([^"?]+\.css)/g)].map(m=>m[1]);
- for(const theme of ['lite','battle-royale','neon','ad-showcase']){
+ const games=['mythic-arena','strike-zone','block-world','spike-protocol','ancient-clash','counter-ops'];
+ for(const theme of ['lite','battle-royale','neon','ad-showcase',...games]){
   const css=styles.filter(name=>{
    if(name==='portal-accessibility.css')return true;
+   if(games.includes(theme))return ['portal.css','modern-ui.css','portal-game-themes.css'].includes(name);
+   if(name==='portal-game-themes.css')return false;
    if(theme==='lite')return name==='portal.css'||name==='portal-lite.css'||name==='modern-ui.css';
    if(['portal-lite.css','portal-battle-royale.css','portal-neon.css','portal-ad-showcase.css'].includes(name))return name===`portal-${theme}.css`;
    return true;

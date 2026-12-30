@@ -1,10 +1,16 @@
 {
-  "script": "portal-app.d79040426219.js",
+  "script": "portal-app.ffaf89b34741.js",
   "styles": {
     "lite": "portal-lite.59420360efc0.css",
     "battle-royale": "portal-battle-royale.3ae0dea9b104.css",
     "neon": "portal-neon.00bd8af4a69a.css",
-    "ad-showcase": "portal-ad-showcase.8ed29a8f6b90.css"
+    "ad-showcase": "portal-ad-showcase.9ae4d685ca0e.css",
+    "mythic-arena": "portal-mythic-arena.ab268f43a91c.css",
+    "strike-zone": "portal-strike-zone.9ec8c3c41d0f.css",
+    "block-world": "portal-block-world.ed051cecd5e4.css",
+    "spike-protocol": "portal-spike-protocol.9dc2a80b05bf.css",
+    "ancient-clash": "portal-ancient-clash.fc71bdf586b4.css",
+    "counter-ops": "portal-counter-ops.1b362304166b.css"
   },
-  "id": "a350a8b40ed4"
+  "id": "fcc7f535dd5b"
 }

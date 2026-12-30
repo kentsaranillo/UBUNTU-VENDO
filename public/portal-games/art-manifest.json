@@ -1,0 +1,135 @@
+{
+  "source": "Approved KingsOS game-theme mockup boards",
+  "boards": {
+    "mobile-approved.png": {
+      "sha256": "e77aba88d46c174fc0ae8f01ad81410f53e6b2d5078dc82cf0d829cb885070ac",
+      "web_encoded_bytes": 220596
+    },
+    "pc-approved.png": {
+      "sha256": "14e6cefa470c4d50c68f3d4834a7ce42a6cb8e44c6b2fae59f8aec025ca17974",
+      "web_encoded_bytes": 228334
+    }
+  },
+  "assets": {
+    "mythic-arena-banner.svg": {
+      "viewport": [
+        37,
+        184,
+        430,
+        308
+      ],
+      "bytes": 294341,
+      "sha256": "bfa7bf8b4805f7f1dd1df23d036e2b5dd0e4d82c5aae167c5b47b9fe6a0beaf1"
+    },
+    "mythic-arena-frame.svg": {
+      "viewport": [
+        29,
+        170,
+        447,
+        893
+      ],
+      "bytes": 294341,
+      "sha256": "3098462b1a53449737a826bfab33e0612636cc82fbd3c6beeb84662a7da124bb"
+    },
+    "strike-zone-banner.svg": {
+      "viewport": [
+        507,
+        184,
+        430,
+        306
+      ],
+      "bytes": 294342,
+      "sha256": "b269830e0d5e3240be8f66fbdfd9c9343850e7fc8c77b8f580b9fab382882ea7"
+    },
+    "strike-zone-frame.svg": {
+      "viewport": [
+        499,
+        170,
+        448,
+        890
+      ],
+      "bytes": 294342,
+      "sha256": "38aaa8e8b8c49dcbcc057b21ff29fec9610aa4c2af2a55c96333b667835aaa7c"
+    },
+    "block-world-banner.svg": {
+      "viewport": [
+        978,
+        184,
+        431,
+        306
+      ],
+      "bytes": 294342,
+      "sha256": "3d50c44cd2ea5234244f1d26fbf0148d66fb5754d6fb4cc70bd71cca0006d4b3"
+    },
+    "block-world-frame.svg": {
+      "viewport": [
+        970,
+        170,
+        449,
+        890
+      ],
+      "bytes": 294342,
+      "sha256": "6a0a67a5abc5b52c20ca951e85e9227905b93ff5ec1598cf7fbfe3df02aacb6b"
+    },
+    "spike-protocol-banner.svg": {
+      "viewport": [
+        37,
+        180,
+        430,
+        312
+      ],
+      "bytes": 304661,
+      "sha256": "45251a972c29edfa5bddb6416e139ed066d9f8c6e45b41d9fe95d60f0c33d464"
+    },
+    "spike-protocol-frame.svg": {
+      "viewport": [
+        29,
+        168,
+        449,
+        890
+      ],
+      "bytes": 304661,
+      "sha256": "944bc9dde9476ddfe2ed1da649f5cbe51ab7cf7e5adb32257440891db3c6a559"
+    },
+    "ancient-clash-banner.svg": {
+      "viewport": [
+        507,
+        180,
+        430,
+        312
+      ],
+      "bytes": 304662,
+      "sha256": "04f3af7e714e530b21ad98ac780577e076cc6e59c1c7210fd6574331375c6ece"
+    },
+    "ancient-clash-frame.svg": {
+      "viewport": [
+        499,
+        168,
+        449,
+        892
+      ],
+      "bytes": 304662,
+      "sha256": "ebe870e40617da716b085cbefbb66302882f38a6b6f211fdad8dd6c422eeb53e"
+    },
+    "counter-ops-banner.svg": {
+      "viewport": [
+        978,
+        181,
+        430,
+        312
+      ],
+      "bytes": 304662,
+      "sha256": "ff6cea083d46b81c17e0b59dc0263fa2ae4703fc552e649384c0b5f06e057b15"
+    },
+    "counter-ops-frame.svg": {
+      "viewport": [
+        970,
+        168,
+        450,
+        891
+      ],
+      "bytes": 304662,
+      "sha256": "a4d924368684880a76891761fadc204d221f1c8dde5996e9023232e46ac83eb7"
+    }
+  }
+}

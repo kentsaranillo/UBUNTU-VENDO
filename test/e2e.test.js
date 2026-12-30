@@ -581,6 +581,13 @@ test('complete Debian-native vendo flow', async () => {
   result = await request('/api/admin/settings', { method: 'POST', headers: auth, body: JSON.stringify({ portal_theme: 'neon' }) }); assert.equal(result.response.status, 200); assert.equal(result.body.portal_primary_color, '#ff45d4'); assert.equal(result.body.portal_accent_color, '#39eaff');
   result = await request('/api/public/branding', {}, ''); assert.equal(result.body.portal_theme, 'neon'); assert.equal(result.body.portal_banner_url, '/assets/portal-world-neon.webp?v=1');
   result = await request(result.body.portal_banner_url); assert.equal(result.response.status, 200); assert.match(result.response.headers.get('cache-control'), /immutable/);
+  for(const [theme,primary]of Object.entries({'mythic-arena':'#ffda21','strike-zone':'#ffee12','block-world':'#0756ef','spike-protocol':'#ff4055','ancient-clash':'#ffb91b','counter-ops':'#ffad0a'})){
+    result=await request('/api/admin/settings',{method:'POST',headers:auth,body:JSON.stringify({portal_theme:theme})});assert.equal(result.response.status,200);assert.equal(result.body.portal_theme,theme);assert.equal(result.body.portal_primary_color,primary);
+    result=await request('/api/public/branding',{},'');assert.equal(result.body.portal_theme,theme);assert.equal(result.body.portal_banner_url,'/assets/portal-games/'+theme+'-banner.svg?v=1');
+    result=await request(result.body.portal_banner_url);assert.equal(result.response.status,200);assert.match(result.response.headers.get('content-type'),/image\/svg\+xml/);
+    result=await request('/portal');assert.equal(result.response.status,200);assert(result.body.includes('portal-theme-'+theme+' portal-game'));assert(result.body.includes('portal-'+theme+'.'));
+  }
+  result=await request('/api/admin/settings',{method:'POST',headers:auth,body:JSON.stringify({portal_theme:'neon'})});assert.equal(result.response.status,200);
   result = await request('/api/admin/settings', { method: 'POST', headers: auth, body: JSON.stringify({ portal_primary_color: 'red' }) }); assert.equal(result.response.status, 400);
   result = await request('/api/admin/settings', { method: 'POST', headers: auth, body: JSON.stringify({ portal_theme: 'invalid-theme' }) }); assert.equal(result.response.status, 400);
   result = await request('/api/admin/sellers', { method: 'POST', headers: auth, body: JSON.stringify({ code: 'SELLER-A', name: 'Test Seller', location: 'Market' }) }); assert.equal(result.response.status, 201);

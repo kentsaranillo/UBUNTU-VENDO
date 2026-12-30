@@ -1,0 +1,132 @@
+@font-face{font-family:KingsGame;src:url("/assets/fonts/geist-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+/* Six approved game worlds. Real controls and one layout, shared with preview. */
+.portal-game{--game-bg:#101e41;--game-panel:#142654;--game-primary:#ffda21;--game-on-primary:#101c3d;--game-line:#87aeed;--game-secondary:#2d5089;--game-ink:#f7f9ff;--game-muted:#c9d9f0;--game-active:#24ff0b;--game-danger:#ff9aa5;--game-timer-line:var(--game-primary);color-scheme:dark;color:var(--game-ink);font-family:KingsGame,Arial,Helvetica,ui-sans-serif,system-ui,sans-serif;--ink:var(--game-ink);--muted:var(--game-muted);--line:var(--game-line);--surface:var(--game-panel);--surface-2:var(--game-secondary);--brand:var(--game-primary);--brand-dark:var(--game-primary)}
+.portal-game.portal-theme-mythic-arena{--game-bg:#0f2154;--game-panel:#122657;--game-primary:#ffda21;--game-line:#87aeed;--game-secondary:#2d5089;--game-frame:url("/assets/portal-games/mythic-arena-frame.svg?v=1")}
+.portal-game.portal-theme-strike-zone{--game-bg:#24282d;--game-panel:#252a2f;--game-primary:#ffee12;--game-on-primary:#11171b;--game-line:#8d9299;--game-secondary:#444b52;--game-timer-line:#bcc3cb;--game-frame:url("/assets/portal-games/strike-zone-frame.svg?v=1")}
+.portal-game.portal-theme-block-world{color-scheme:light;--game-bg:#c8eaff;--game-panel:#c7e6fa;--game-primary:#0756ef;--game-on-primary:#fff;--game-line:#2978c9;--game-secondary:#99caf5;--game-ink:#091e49;--game-muted:#294e77;--game-active:#087a35;--game-danger:#b01c35;--game-timer-line:#0756af;--game-frame:url("/assets/portal-games/block-world-frame.svg?v=1")}
+.portal-game.portal-theme-spike-protocol{--game-bg:#132138;--game-panel:#142039;--game-primary:#ff4055;--game-on-primary:#fff;--game-line:#849bb9;--game-secondary:#2c405d;--game-frame:url("/assets/portal-games/spike-protocol-frame.svg?v=1")}
+.portal-game.portal-theme-ancient-clash{--game-bg:#0e211c;--game-panel:#12271f;--game-primary:#ffb91b;--game-on-primary:#171b13;--game-line:#75958c;--game-secondary:#2a443c;--game-timer-line:#ffb45c;--game-frame:url("/assets/portal-games/ancient-clash-frame.svg?v=1")}
+.portal-game.portal-theme-counter-ops{--game-bg:#192a3b;--game-panel:#1b2c40;--game-primary:#ffad0a;--game-on-primary:#101820;--game-line:#90a6c1;--game-secondary:#344a61;--game-timer-line:#b3c5e3;--game-frame:url("/assets/portal-games/counter-ops-frame.svg?v=1")}
+body.portal-page.portal-game{display:flex!important;align-items:center;justify-content:center;width:100%;height:100vh;height:100svh;min-height:0!important;margin:0;padding:8px max(4px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))!important;background:radial-gradient(ellipse at top,#27364d,#0e1723 72%)!important;overflow-x:hidden}
+.portal-game .portal-shell{display:block!important;width:100%!important;max-width:440px!important;height:100%;max-height:892px;min-height:0!important;margin:0 auto!important}
+.portal-game .portal-card{position:relative!important;display:flex!important;flex-direction:column!important;grid-template-columns:none!important;grid-template-areas:none!important;gap:12px;isolation:isolate;width:100%;height:100%!important;min-height:0!important;margin:0!important;padding:0 10px 5px!important;overflow:hidden!important;border:8px solid var(--game-line)!important;border-bottom-width:28px!important;border-radius:18px!important;border-image:var(--game-frame) 22 16 50 16 / 20px 11px 34px / 0 stretch!important;background:var(--game-bg)!important;color:var(--game-ink)!important;box-shadow:0 12px 40px #0004!important;clip-path:none!important;transform:none!important}
+.portal-game .portal-card::before,.portal-game .portal-card::after,.portal-game .status-panel::before,.portal-game .status-panel::after,.portal-game .portal-actions::before,.portal-game .portal-actions::after,.portal-game .voucher-form::before,.portal-game .voucher-form::after{display:none!important;content:none!important}
+.portal-game .portal-card>*,.portal-game .status-panel>*{grid-area:auto!important;min-width:0}
+.portal-game .portal-promo{position:relative!important;display:block!important;flex:1 1 auto;min-height:80px!important;max-height:42%;width:calc(100% + 20px)!important;height:auto!important;margin:0 -10px!important;border:0!important;border-radius:0!important;overflow:hidden!important;transform:none!important;clip-path:none!important;background:var(--game-panel)!important}
+.portal-game .portal-promo>.portal-hero{display:block!important;width:100%;height:100%!important;min-height:0;padding:0!important;margin:0!important;background:none!important}
+.portal-game .portal-promo>.portal-hero>img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;object-position:center top!important;filter:none!important;transform:none!important;transition:none!important}
+.portal-game .portal-hero::before,.portal-game .portal-hero::after{content:none!important;display:none!important}
+.portal-game .promo-shade,.portal-game .ad-promo,.portal-game .theme-ornaments,.portal-game .portal-spectrum,.portal-game .announcement,.portal-game .lite-meta,.portal-game .access-title,.portal-game .status-orb,.portal-game .command-status .eyebrow,.portal-game .command-status small,.portal-game #expiryText,.portal-game .status-panel>.muted,.portal-game .coin-hint,.portal-game .portal-actions .button-icon,.portal-game .portal-actions .action-arrow,.portal-game .portal-actions .action-copy small,.portal-game .pause-icon,.portal-game .portal-footer>small{display:none!important}
+.portal-game .status-panel{display:flex!important;flex-direction:column!important;flex:0 0 auto;align-self:stretch!important;gap:13px;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important;color:var(--game-ink)!important;text-align:center!important;box-shadow:none!important;transform:none!important}
+.portal-game .command-status{display:block!important;position:static!important;min-height:32px!important;margin:0!important;padding:0!important;border:0!important;background:none!important;text-align:center!important;transform:none!important}
+.portal-game .command-status h2,.portal-game #portalMain #connectionStatus,.portal-game #previewConnectionStatus{display:block!important;position:static!important;min-height:32px!important;margin:0!important;padding:0!important;border:0!important;background:none!important;color:var(--game-danger)!important;font:900 clamp(21px,6.2vw,28px)/1.15 KingsGame,Arial,Helvetica,sans-serif!important;letter-spacing:0!important;text-transform:uppercase!important;white-space:nowrap!important;text-shadow:none!important;transform:none!important;clip-path:none!important}
+.portal-game[data-access-state=active] .command-status h2,.portal-game[data-access-state=active] #portalMain #connectionStatus,.portal-game[data-access-state=active] #previewConnectionStatus{color:var(--game-active)!important}
+.portal-game[data-access-state=paused] .command-status h2,.portal-game[data-access-state=paused] #portalMain #connectionStatus{color:#ffd06b!important}
+.portal-game.portal-theme-block-world[data-access-state=paused] #portalMain #connectionStatus{color:#805100!important}
+.portal-game .command-status h2::before{display:inline-block!important;position:static!important;content:""!important;vertical-align:2px;width:13px;height:13px;margin-right:10px;border:0;border-radius:50%;background:currentColor!important;box-shadow:none!important;animation:none!important}
+.portal-game .game-time-card{display:block;flex:none;width:100%;margin:0;padding:9px 6px 10px;border:2px solid var(--game-timer-line);border-radius:12px;background:var(--game-panel);color:var(--game-ink)}
+.portal-game .game-time-card .credit-label,.portal-game #portalMain #creditLabel,.portal-game #previewCreditLabel{display:block!important;margin:0!important;padding:0!important;color:var(--game-ink)!important;font:800 15px/1.2 KingsGame,Arial,Helvetica,sans-serif!important;letter-spacing:0!important;text-shadow:none!important}
+.portal-game .game-time-card .time-display,.portal-game #remainingTime,.portal-game #previewRemainingTime{display:block!important;width:100%!important;max-width:none!important;height:auto!important;margin:7px 0 0!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important;color:var(--game-ink)!important;font:700 clamp(22px,7vw,31px)/1.1 ui-monospace,SFMono-Regular,Consolas,monospace!important;letter-spacing:-.045em!important;white-space:nowrap!important;text-shadow:none!important;box-shadow:none!important}
+.portal-game .portal-actions{display:flex!important;flex-direction:column!important;flex:0 0 auto;gap:10px!important;width:100%;margin:0!important;padding:0!important;border:0!important;background:none!important;transform:none!important}
+.portal-game .portal-actions .button{display:flex!important;align-items:center;justify-content:center;flex:0 0 auto;width:100%!important;min-width:0!important;min-height:48px!important;margin:0!important;padding:9px 10px!important;border:1px solid var(--game-line)!important;border-radius:12px!important;background:var(--game-secondary)!important;color:var(--game-ink)!important;font:800 20px/1.1 KingsGame,Arial,Helvetica,sans-serif!important;letter-spacing:0!important;text-align:center!important;text-transform:uppercase!important;text-shadow:none!important;box-shadow:inset 0 1px 0 #ffffff12!important;clip-path:none!important;transform:none!important}
+.portal-game .portal-actions .coin-cta{min-height:70px!important;border:2px solid var(--game-primary)!important;background:var(--game-primary)!important;color:var(--game-on-primary)!important;font-size:clamp(23px,7.4vw,33px)!important;font-weight:900!important}
+.portal-game .portal-actions .action-copy{display:block!important;min-width:0!important}
+.portal-game .portal-actions .action-copy strong{display:block!important;color:inherit!important;font:inherit!important;letter-spacing:inherit!important;line-height:inherit!important;text-shadow:none!important}
+.portal-game .button:disabled{opacity:.58!important}
+.portal-game .button:hover:not(:disabled){filter:brightness(1.06);transform:none!important}
+.portal-game .voucher-form{display:block!important;flex:0 0 auto;width:100%;margin:0!important;padding:0!important;border:0!important;background:none!important}
+.portal-game .voucher-form>label{display:none!important}
+.portal-game .voucher-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:8px!important;min-height:48px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important;overflow:visible!important}
+.portal-game .voucher-row input{display:block;width:100%!important;min-width:0!important;min-height:48px!important;margin:0!important;padding:10px!important;border:1px solid var(--game-line)!important;border-radius:10px!important;background:#f0f3f9!important;color:#112145!important;font:400 16px/1.2 KingsGame,Arial,Helvetica,sans-serif!important;box-shadow:none!important}
+.portal-game .voucher-row input::placeholder{color:#4b5870!important;opacity:1}
+.portal-game .voucher-row .button{display:block!important;min-width:96px!important;min-height:48px!important;margin:0!important;padding:8px 10px!important;border:1px solid var(--game-primary)!important;border-radius:10px!important;background:var(--game-primary)!important;color:var(--game-on-primary)!important;font:800 18px/1.2 KingsGame,Arial,Helvetica,sans-serif!important;letter-spacing:0!important;text-shadow:none!important;box-shadow:none!important;transform:none!important}
+.portal-game .portal-footer{position:relative!important;display:flex!important;flex:0 0 auto;align-items:center;justify-content:center;gap:8px;min-height:32px;width:100%;margin:auto 0 0!important;padding:4px 0!important;border:0!important;background:none!important;color:var(--game-ink)!important;font:500 14px/1.2 KingsGame,Arial,Helvetica,sans-serif!important;text-align:center!important;box-shadow:none!important}
+.portal-game .portal-footer strong{color:inherit!important;font:inherit!important}
+.portal-game #loyaltyBalance{margin:0!important;padding:0!important}
+.portal-game #loyaltyBalance .loyalty-redeem{min-height:44px;padding:6px;border:1px solid var(--game-line);border-radius:8px;background:var(--game-panel);color:var(--game-ink);font-size:11px}
+.portal-game #portalMain #portalNotice,.portal-game #portalMain #voucherError{position:fixed!important;z-index:70;top:14px;left:50%;width:min(390px,calc(100vw - 36px));margin:0!important;padding:12px!important;border:1px solid var(--game-line);border-radius:10px;background:var(--game-panel)!important;color:var(--game-ink)!important;font:600 14px/1.4 KingsGame,Arial,Helvetica,sans-serif;text-align:center;transform:translateX(-50%);box-shadow:0 8px 20px #0004}
+.portal-game #portalMain #portalNotice:empty,.portal-game #portalMain #voucherError[hidden]{display:none!important}
+.portal-game .field{flex:none;margin:0;padding:0}
+.portal-game .field>label{color:var(--game-ink);font-size:12px}
+.portal-game .field select{min-height:44px;width:100%;border:1px solid var(--game-line);border-radius:8px;padding:6px 10px;background:var(--game-panel);color:var(--game-ink)}
+.portal-game .modal{background:#040a16b8!important;padding:12px!important}
+.portal-game .modal-card{width:100%;max-width:420px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);margin:auto;padding:22px 18px!important;overflow-y:auto;border:2px solid var(--game-line)!important;border-radius:16px!important;background:var(--game-bg)!important;color:var(--game-ink)!important;box-shadow:0 14px 45px #0007}
+.portal-game .modal h2,.portal-game #coinModal #coinTitle,.portal-game #ratesModal #ratesTitle,.portal-game .modal #coinAmount,.portal-game .modal #coinCredit,.portal-game .modal #coinCaption,.portal-game #coinModal #leaseTimer,.portal-game #ratesModal .rate-card .rate-price{color:var(--game-ink)!important;text-shadow:none!important}
+.portal-game .modal .muted,.portal-game #coinModal #coinLease>span,.portal-game #ratesModal #ratesList .rate-card span{color:var(--game-muted)!important}
+.portal-game .modal .eyebrow,.portal-game .modal .coin-animation{color:var(--game-primary)!important}
+.portal-game .modal .rate-card,.portal-game .modal #coinLease,.portal-game .modal .reward-option{border:1px solid var(--game-line)!important;border-radius:10px;background:var(--game-panel)!important;color:var(--game-ink)!important}
+.portal-game .modal .rate-card{padding:12px}
+.portal-game .modal .button.primary{min-height:48px;border:1px solid var(--game-primary);border-radius:10px;background:var(--game-primary)!important;color:var(--game-on-primary)!important;font-weight:850;box-shadow:none!important;text-shadow:none!important}
+.portal-game .modal .modal-close{min-width:44px;min-height:44px;border:1px solid var(--game-line);border-radius:9px;background:var(--game-panel);color:var(--game-ink)}
+body.portal-game :is(#coinModal,#ratesModal,#rewardsModal){background:#040a16b8!important}
+body.portal-game :is(#coinModal,#ratesModal,#rewardsModal) .modal-card{background:var(--game-bg)!important;color:var(--game-ink)!important;border-color:var(--game-line)!important}
+body.portal-game #ratesModal #ratesList .rate-price{color:var(--game-ink)!important}
+body.portal-page.portal-game #ratesModal #ratesList .rate-card strong{color:var(--game-ink)!important}
+.portal-game :is(button,input,select,a):focus-visible{outline:3px solid var(--game-line)!important;outline-offset:3px!important}
+.portal-game .portal-error{background:#fff0f2!important;color:#8b1728!important}
+.portal-editor-preview.portal-game{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;max-width:440px!important;height:820px!important;min-height:0!important;margin:0 auto!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important}
+.portal-editor-preview.portal-game .portal-shell{width:100%!important;height:100%!important;min-height:0!important}
+.portal-game .game-preview-footer[hidden]{display:none!important}
+/* Retained portal rules use ID selectors and !important. Keep the new skins'
+   modal and typography contract explicit in both runtime and admin preview. */
+body.portal-page.promo-portal.portal-game #coinModal .modal-card,
+body.portal-page.promo-portal.portal-game #ratesModal .modal-card,
+body.portal-page.promo-portal.portal-game #rewardsModal .modal-card{background:var(--game-bg)!important;color:var(--game-ink)!important;border-color:var(--game-line)!important}
+body.portal-page.portal-game #coinModal #coinAmount,
+body.portal-page.portal-game #coinModal #leaseTimer{color:var(--game-ink)!important}
+body.portal-page.portal-game #coinModal #coinCaption,
+body.portal-page.portal-game #coinModal #coinCredit,
+body.portal-page.portal-game #coinModal #coinLease>span{color:var(--game-muted)!important}
+body.portal-page.portal-game #coinModal #coinLease{background:var(--game-panel)!important;border-color:var(--game-line)!important}
+body.portal-page.portal-game #portalMain .portal-footer>span,
+body.portal-page.portal-game #portalMain .portal-footer>span strong,
+.portal-editor-preview.portal-game .portal-footer>span,
+.portal-editor-preview.portal-game .portal-footer>span strong{color:var(--game-ink)!important}
+body.portal-page.portal-game #portalMain .portal-actions .button,
+body.portal-page.portal-game #portalMain .portal-actions .action-copy strong,
+body.portal-page.portal-game #portalMain .voucher-row .button,
+.portal-editor-preview.portal-game .portal-actions .button,
+.portal-editor-preview.portal-game .portal-actions .action-copy strong,
+.portal-editor-preview.portal-game .voucher-row .button{font-family:KingsGame,Arial,Helvetica,sans-serif!important}
+.portal-game.portal-theme-spike-protocol #redeemButton,
+.portal-game.portal-theme-spike-protocol .voucher-row .button,
+.portal-game.portal-theme-spike-protocol .modal .button.primary{color:#111827!important}
+#portalEditorPreview.portal-game #previewCoinButton{background:var(--game-primary)!important;color:var(--game-on-primary)!important;border:2px solid var(--game-primary)!important}
+#portalEditorPreview.portal-game #previewCoinButton .action-copy strong{color:inherit!important;font:inherit!important}
+#portalEditorPreview.portal-game .portal-actions .rates-cta{background:var(--game-secondary)!important;color:var(--game-ink)!important;border-color:var(--game-line)!important}
+#portalEditorPreview.portal-game .portal-actions .rates-cta .action-copy strong{color:inherit!important;font:inherit!important}
+#portalEditorPreview.portal-game .voucher-row .button{background:var(--game-primary)!important;color:var(--game-on-primary)!important;border-color:var(--game-primary)!important}
+#portalEditorPreview.portal-game.portal-theme-spike-protocol .voucher-row .button{color:#111827!important}
+body.admin-page #portalEditorPreview.portal-game .portal-actions .button{justify-content:center!important;text-align:center!important}
+body.admin-page #portalEditorPreview.portal-game .portal-actions .action-copy{flex:0 1 auto!important;text-align:center!important}
+body.admin-page #portalEditorPreview.portal-game .portal-actions .rates-cta{font:800 20px/1.1 KingsGame,Arial,sans-serif!important}
+body.admin-page #portalEditorPreview.portal-game .portal-actions .rates-cta .action-copy,
+body.admin-page #portalEditorPreview.portal-game .portal-actions .rates-cta .action-copy strong{display:block!important;position:static!important;visibility:visible!important;opacity:1!important;width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;overflow:visible!important;clip:auto!important;clip-path:none!important;margin:0!important;padding:0!important;font:inherit!important;color:var(--game-ink)!important}
+body.admin-page #portalEditorPreview.portal-game #previewCreditLabel,
+body.admin-page #portalEditorPreview.portal-game #previewRemainingTime{text-align:center!important}
+body.admin-page #portalEditorPreview.portal-game .promo-shade{display:none!important;background:none!important}
+body.admin-page #portalEditorPreview.portal-game #previewBanner{filter:none!important;transform:none!important;object-fit:cover!important;object-position:center top!important}
+.theme-thumbnail-game{overflow:hidden;background:var(--preview-game-bg,#132138)!important}
+.theme-thumbnail-game>img{display:block;width:100%;height:100%;object-fit:cover}
+@media(max-height:700px) and (min-height:561px){
+ body.portal-game .portal-card{gap:8px!important;border-bottom-width:23px!important;padding-bottom:2px!important}
+ body.portal-game .portal-promo{min-height:68px!important}
+ body.portal-game.portal-has-picker .portal-promo{min-height:0!important}
+ body.portal-game .status-panel{gap:8px}
+ body.portal-game .command-status,body.portal-game .command-status h2{min-height:26px!important;font-size:22px!important}
+ body.portal-game .game-time-card{padding:7px 5px}
+ body.portal-game .game-time-card .credit-label{font-size:12px!important}
+ body.portal-game .game-time-card .time-display{font-size:24px!important;margin-top:5px!important}
+ body.portal-game .portal-actions{gap:8px!important}
+ body.portal-game .portal-actions .button{min-height:44px!important;padding:7px!important;font-size:18px!important}
+ body.portal-game .portal-actions .coin-cta{min-height:56px!important;font-size:25px!important}
+ body.portal-game .voucher-row,body.portal-game .voucher-row input,body.portal-game .voucher-row .button{min-height:44px!important}
+ body.portal-game .portal-footer{min-height:28px;font-size:12px!important}
+}
+@media(max-height:560px){
+ body.portal-page.portal-game{height:auto!important;min-height:100vh!important;display:block!important;overflow-y:auto!important}
+ body.portal-game .portal-shell{height:auto!important;max-height:none}
+ body.portal-game .portal-card{height:auto!important;min-height:560px!important;overflow:visible!important}
+ body.portal-game .portal-promo{flex:none;height:160px!important;min-height:160px!important;max-height:none}
+}
+@media(prefers-reduced-motion:reduce){.portal-game *{animation:none!important;transition:none!important}}

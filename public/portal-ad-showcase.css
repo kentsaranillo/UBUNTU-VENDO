@@ -1,699 +1,287 @@
-/* A light, promotion-first layout using the existing brand, banner and message fields. */
-.promo-portal.portal-theme-ad-showcase,
-.portal-editor-preview.portal-theme-ad-showcase {
-  --surface: #fffdf9;
-  --surface-2: #fff5e9;
-  --ink: #253448;
-  --muted: #69788a;
-  --line: #e8dfd4;
-  --portal-primary: #ef7b32;
-  --portal-accent: #138c84;
-  color: var(--ink) !important;
-  background: #f6f1e9 !important;
+@font-face{font-family:KingsAd;src:url("/assets/fonts/geist-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+/* Ad Showcase — one responsive sponsor card shared by the portal and editor.
+   Keep controls in DOM order; campaign scrolling is confined to its own rail. */
+.promo-portal.portal-theme-ad-showcase {
+  --ui-font:KingsAd,Arial,sans-serif; --ad-paper:#fffaf2; --ad-cream:#f5ebdc; --ad-ink:#35261f; --ad-muted:#716055;
+  --ad-copper:#a4492c; --ad-line:#dfc9b4; --surface:#fffaf2; --surface-2:#f7eddf;
+  --ink:#35261f; --muted:#716055; --line:#dfc9b4; --brand:#a4492c; --brand-dark:#8e3821;
+  --brand-soft:#f6e0ce; --portal-primary:#a4492c; --portal-accent:#26634d;
+  color:var(--ad-ink)!important; background:#ede3d5!important;
+  font-family:KingsAd,Arial,sans-serif!important;
+  text-shadow:none!important;
 }
-
-.promo-portal.portal-theme-ad-showcase .portal-shell,
-.portal-editor-preview.portal-theme-ad-showcase .portal-shell {
-  width: min(100%, 470px) !important;
-  max-width: 470px !important;
+body.portal-page.promo-portal.portal-theme-ad-showcase {
+  display:grid!important; place-items:center!important; height:100vh!important; height:100svh!important;
+  min-height:0!important; margin:0!important; padding:0!important; overflow:hidden!important;
 }
-
-.promo-portal.portal-theme-ad-showcase .portal-card,
-.portal-editor-preview.portal-theme-ad-showcase .portal-card {
-  display: grid !important;
-  grid-template-areas: "hero" "ad" "status" "actions" "voucher" "footer" !important;
-  grid-template-columns: minmax(0, 1fr) !important;
-  gap: 0 !important;
-  overflow: hidden !important;
-  border: 1px solid #e9dfd3 !important;
-  border-radius: 22px !important;
-  color: var(--ink) !important;
-  background: #fffdf9 !important;
-  box-shadow: 0 20px 55px #5b47311a !important;
+.promo-portal.portal-theme-ad-showcase .portal-shell {
+  width:100%!important; max-width:448px!important; height:100%!important; min-height:0!important;
+  margin:0 auto!important; padding:0!important;
 }
-
-.promo-portal.portal-theme-ad-showcase .portal-promo,
-.portal-editor-preview.portal-theme-ad-showcase .portal-promo {
-  grid-area: hero !important;
-  display: block !important;
-  width: 100% !important;
-  height: clamp(170px, 43vw, 230px) !important;
-  min-height: 0 !important;
-  overflow: hidden !important;
-  border-bottom: 4px solid #ef7b32 !important;
-  background: linear-gradient(135deg, #f3aa5d, #f8d6a7) !important;
+.promo-portal.portal-theme-ad-showcase .portal-card {
+  display:flex!important; flex-direction:column!important; width:100%!important; height:100%!important;
+  min-height:0!important; max-height:none!important; gap:0!important; overflow:hidden!important;
+  border:0!important; border-radius:0!important; padding:0 0 env(safe-area-inset-bottom)!important;
+  color:var(--ad-ink)!important; background:var(--ad-paper)!important; box-shadow:none!important;
 }
-
-.promo-portal.portal-theme-ad-showcase .portal-promo > .portal-hero,
-.portal-editor-preview.portal-theme-ad-showcase .portal-promo > .portal-hero {
-  position: absolute !important;
-  inset: 0 !important;
-  display: block !important;
-  width: 100% !important;
-  height: 100% !important;
-  padding: 0 !important;
-  background: transparent !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-promo > .portal-hero > img,
-.portal-editor-preview.portal-theme-ad-showcase .portal-promo > .portal-hero > img {
-  display: block !important;
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: cover !important;
-  object-position: center !important;
-  filter: none !important;
-}
-
+.promo-portal.portal-theme-ad-showcase .theme-ornaments,
 .promo-portal.portal-theme-ad-showcase .promo-shade,
-.portal-editor-preview.portal-theme-ad-showcase .promo-shade {
-  display: none !important;
-  background: none !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .ad-promo,
-.portal-editor-preview.portal-theme-ad-showcase .ad-promo {
-  grid-area: ad !important;
-  display: grid !important;
-  gap: 3px !important;
-  margin: 12px 16px 0 !important;
-  padding: 12px 14px !important;
-  border: 1px solid #f1d8bf !important;
-  border-radius: 14px !important;
-  background: linear-gradient(120deg, #fff8ef, #fffdf9) !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .ad-promo.hidden,
-.portal-editor-preview.portal-theme-ad-showcase .ad-promo.hidden {
-  display: none !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .ad-promo-brand,
-.portal-editor-preview.portal-theme-ad-showcase .ad-promo-brand {
-  display: flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  min-width: 0 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .ad-promo-brand span,
-.portal-editor-preview.portal-theme-ad-showcase .ad-promo-brand span {
-  flex: 0 0 auto !important;
-  border-radius: 999px !important;
-  padding: 3px 7px !important;
-  color: #fff !important;
-  background: #ef7b32 !important;
-  font-size: .55rem !important;
-  font-weight: 900 !important;
-  letter-spacing: .1em !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .ad-promo-brand strong,
-.portal-editor-preview.portal-theme-ad-showcase .ad-promo-brand strong {
-  overflow: hidden !important;
-  color: #138078 !important;
-  font-size: .68rem !important;
-  font-weight: 900 !important;
-  text-overflow: ellipsis !important;
-  white-space: nowrap !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .ad-promo h2,
-.portal-editor-preview.portal-theme-ad-showcase .ad-promo h2 {
-  margin: 2px 0 0 !important;
-  color: #24364a !important;
-  font-size: clamp(1.15rem, 5vw, 1.55rem) !important;
-  font-weight: 950 !important;
-  line-height: 1.08 !important;
-  text-shadow: none !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .ad-promo > p,
-.portal-editor-preview.portal-theme-ad-showcase .ad-promo > p {
-  margin: 0 !important;
-  color: #657587 !important;
-  font-size: .7rem !important;
-  font-weight: 650 !important;
-  line-height: 1.25 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .ad-promo .ad-promo-message:not(.hidden),
-.portal-editor-preview.portal-theme-ad-showcase .ad-promo .ad-promo-message:not(.hidden) {
-  margin-top: 4px !important;
-  border-top: 1px solid #f0e0d0 !important;
-  padding-top: 6px !important;
-  color: #bd5b22 !important;
-  font-weight: 850 !important;
-}
-
+.promo-portal.portal-theme-ad-showcase .portal-promo::before,
+.promo-portal.portal-theme-ad-showcase .portal-promo::after,
+.promo-portal.portal-theme-ad-showcase .portal-hero::before,
+.promo-portal.portal-theme-ad-showcase .portal-hero::after,
 .promo-portal.portal-theme-ad-showcase .announcement,
-.portal-editor-preview.portal-theme-ad-showcase .announcement {
-  display: none !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .status-panel,
-.portal-editor-preview.portal-theme-ad-showcase .status-panel {
-  grid-area: status !important;
-  margin: 8px 14px 0 !important;
-  border: 1px solid #eee4d9 !important;
-  border-radius: 16px !important;
-  padding: 11px 14px 10px !important;
-  color: #26374b !important;
-  background: #ffffff !important;
-  box-shadow: 0 5px 18px #4653620d !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .status-panel .eyebrow,
-.portal-editor-preview.portal-theme-ad-showcase .status-panel .eyebrow {
-  color: #758394 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .status-panel h2,
-.portal-editor-preview.portal-theme-ad-showcase .status-panel h2 {
-  color: #178276 !important;
-  font-size: clamp(1.2rem, 5vw, 1.7rem) !important;
-  font-weight: 950 !important;
-  text-shadow: none !important;
-}
-
+.promo-portal.portal-theme-ad-showcase .portal-spectrum,
+.promo-portal.portal-theme-ad-showcase .lite-meta,
+.promo-portal.portal-theme-ad-showcase .access-title,
 .promo-portal.portal-theme-ad-showcase .status-orb,
-.portal-editor-preview.portal-theme-ad-showcase .status-orb {
-  border-color: #d8f2e9 !important;
-  background: #168c68 !important;
-  box-shadow: none !important;
+.promo-portal.portal-theme-ad-showcase .command-status .eyebrow,
+.promo-portal.portal-theme-ad-showcase .command-status>small,
+.promo-portal.portal-theme-ad-showcase .status-panel>.muted,
+.promo-portal.portal-theme-ad-showcase .coin-hint,
+.promo-portal.portal-theme-ad-showcase .portal-actions .button-icon,
+.promo-portal.portal-theme-ad-showcase .portal-actions .action-arrow,
+.promo-portal.portal-theme-ad-showcase .portal-actions .action-copy small,
+.promo-portal.portal-theme-ad-showcase .pause-icon {display:none!important}
+.promo-portal.portal-theme-ad-showcase .portal-promo {
+  position:relative!important; inset:auto!important; order:0!important; flex:1 1 auto!important;
+  display:flex!important; flex-direction:column!important; isolation:auto!important;
+  width:100%!important; height:auto!important; min-height:142px!important; max-height:none!important;
+  margin:0!important; padding:0!important; overflow:hidden!important;
+  border:0!important; border-radius:0!important; background:#dec7ae!important;
+}
+.promo-portal.portal-theme-ad-showcase .portal-promo>.portal-hero {
+  position:relative!important; inset:auto!important; display:block!important; flex:1 1 auto!important;
+  width:100%!important; height:0!important; min-height:38px!important;
+  margin:0!important; padding:0!important; overflow:hidden!important; border:0!important;
+  background:#e5cfb9!important; box-shadow:none!important;
+}
+.promo-portal.portal-theme-ad-showcase .portal-promo>.portal-hero>img {
+  position:absolute!important; inset:0!important; display:block!important;
+  width:100%!important; height:100%!important; margin:0!important; transform:none!important;
+  object-fit:cover!important; object-position:center 54%!important; filter:none!important; opacity:1!important;
+}
+.promo-portal.portal-theme-ad-showcase .ad-promo {
+  position:relative!important; inset:auto!important; z-index:auto!important; flex:0 0 auto!important;
+  display:grid!important; grid-template-columns:minmax(0,1fr)!important; gap:3px!important;
+  width:100%!important; max-width:none!important; margin:0!important; padding:11px 16px 10px!important;
+  border:0!important; border-bottom:1px solid var(--ad-line)!important; border-radius:0!important;
+  color:var(--ad-ink)!important; background:var(--ad-paper)!important;
+  box-shadow:none!important; backdrop-filter:none!important; text-align:left!important;
+}
+.promo-portal.portal-theme-ad-showcase .ad-promo.hidden {display:none!important}
+.promo-portal.portal-theme-ad-showcase .ad-promo-brand {
+  display:flex!important; align-items:center!important; flex-wrap:nowrap!important; gap:8px!important;
+  min-width:0!important; margin:0!important;
+}
+.promo-portal.portal-theme-ad-showcase .ad-promo-brand>span {
+  flex:none!important; padding:3px 6px!important; border-radius:3px!important;
+  color:#472008!important; background:#f4dfc8!important;
+  font:800 9px/1.1 KingsAd,Arial,sans-serif!important; letter-spacing:.1em!important;
+}
+.promo-portal.portal-theme-ad-showcase .ad-promo-brand>strong {
+  flex:1 1 auto!important; min-width:0!important; overflow:hidden!important; text-overflow:ellipsis!important;
+  white-space:nowrap!important; color:#785039!important; font-size:12px!important; line-height:1.3!important;
+  font-weight:750!important; letter-spacing:.03em!important; text-transform:none!important;
+}
+.promo-portal.portal-theme-ad-showcase .ad-promo h2 {
+  display:-webkit-box!important; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  max-height:2.2em!important; overflow:hidden!important; margin:2px 0 0!important;
+  color:#492d20!important; font-size:24px!important; line-height:1.1!important;
+  font-weight:850!important; letter-spacing:-.035em!important; text-transform:none!important; text-shadow:none!important;
+}
+.promo-portal.portal-theme-ad-showcase .ad-promo>p {
+  display:block!important; overflow:hidden!important; white-space:nowrap!important; text-overflow:ellipsis!important;
+  margin:0!important; padding:0!important; border:0!important; border-radius:0!important;
+  color:#715b4e!important; background:none!important; font-size:13px!important; line-height:1.35!important;
+  font-weight:450!important; letter-spacing:0!important;
+}
+.promo-portal.portal-theme-ad-showcase .ad-promo>p:empty {display:none!important}
+.promo-portal.portal-theme-ad-showcase .ad-promo .ad-promo-message:not(.hidden) {
+  margin:2px 0 0!important; padding:0!important; border:0!important;
+  color:#954027!important; background:none!important; font-size:12px!important; font-weight:700!important;
+}
+.promo-portal.portal-theme-ad-showcase .campaign-showcase {
+  order:1!important; display:flex!important; flex:0 0 80px!important; gap:8px!important;
+  width:auto!important; height:80px!important; min-height:0!important; margin:8px 12px 0!important;
+  padding:0 0 4px!important; overflow-x:auto!important; overflow-y:hidden!important;
+  scroll-snap-type:x mandatory; scrollbar-width:thin; scrollbar-color:#c6a58a transparent;
+  overscroll-behavior-inline:contain; border:0!important; background:none!important;
+}
+.promo-portal.portal-theme-ad-showcase .campaign-showcase.hidden {display:none!important}
+.promo-portal.portal-theme-ad-showcase .campaign-card {
+  position:relative!important; display:grid!important; grid-template-columns:60px minmax(0,1fr)!important;
+  flex:0 0 calc(100% - 18px)!important; min-width:0!important; height:72px!important;
+  padding:0 28px 0 0!important; overflow:hidden!important; scroll-snap-align:start;
+  border:1px solid var(--ad-line)!important; border-radius:8px!important;
+  background:#f6ebdd!important; box-shadow:none!important;
+}
+.promo-portal.portal-theme-ad-showcase .campaign-card.campaign-no-image {grid-template-columns:minmax(0,1fr)!important}
+.promo-portal.portal-theme-ad-showcase .campaign-card img {width:60px!important; height:72px!important; min-height:0!important; object-fit:cover!important}
+.promo-portal.portal-theme-ad-showcase .campaign-card>div {display:grid!important; align-content:center!important; gap:2px!important; min-width:0!important; padding:5px 8px!important}
+.promo-portal.portal-theme-ad-showcase .campaign-card small {overflow:hidden!important; white-space:nowrap!important; text-overflow:ellipsis!important; color:#79533a!important; font-size:9px!important; line-height:1.2!important; font-weight:750!important; letter-spacing:.05em!important}
+.promo-portal.portal-theme-ad-showcase .campaign-card strong {display:-webkit-box!important; -webkit-line-clamp:2; -webkit-box-orient:vertical; max-height:2.3em!important; overflow:hidden!important; color:#422c20!important; font-size:13px!important; line-height:1.15!important; letter-spacing:0!important; font-weight:800!important}
+.promo-portal.portal-theme-ad-showcase .campaign-card p {margin:0!important; overflow:hidden!important; text-overflow:ellipsis!important; white-space:nowrap!important; color:#6b584b!important; font-size:11px!important; line-height:1.2!important}
+.promo-portal.portal-theme-ad-showcase .campaign-card a {position:absolute!important; inset:0!important; z-index:1!important; display:block!important; min-width:44px!important; min-height:44px!important; color:transparent!important; font-size:0!important; background:none!important}
+.promo-portal.portal-theme-ad-showcase .campaign-card a::after {content:'↗';position:absolute;right:8px;top:22px;color:#934429;font:600 18px/1 system-ui,sans-serif}
+.promo-portal.portal-theme-ad-showcase .status-panel {
+  order:2!important; flex:0 0 auto!important; display:grid!important; gap:2px!important;
+  margin:0!important; padding:10px 16px 8px!important; border:0!important; border-radius:0!important;
+  align-self:stretch!important; width:100%!important; color:var(--ad-ink)!important; background:var(--ad-paper)!important; text-align:center!important; box-shadow:none!important;
+}
+.promo-portal.portal-theme-ad-showcase .command-status {display:block!important; margin:0!important; padding:0!important; text-align:center!important}
+.promo-portal.portal-theme-ad-showcase .status-panel h2 {margin:0 0 4px!important; color:#ad3442!important; font-size:17px!important; line-height:1.15!important; font-weight:850!important; letter-spacing:.04em!important; text-shadow:none!important}
+.promo-portal.portal-theme-ad-showcase[data-access-state=active] .status-panel h2 {color:#216547!important}
+.promo-portal.portal-theme-ad-showcase[data-access-state=paused] .status-panel h2 {color:#835815!important}
+.promo-portal.portal-theme-ad-showcase .credit-label {margin:0!important; color:var(--ad-muted)!important; font-size:9px!important; line-height:1.25!important; font-weight:750!important; letter-spacing:.12em!important}
+.promo-portal.portal-theme-ad-showcase .time-display {margin:0!important; color:#543d2d!important; font:750 23px/1.15 KingsAd,Arial,sans-serif!important; font-variant-numeric:tabular-nums!important; letter-spacing:.015em!important; text-shadow:none!important}
+.promo-portal.portal-theme-ad-showcase .field {order:3!important; flex:0 0 auto!important; margin:0 14px 5px!important; padding:0!important}
+.promo-portal.portal-theme-ad-showcase .field label {gap:2px!important; font-size:11px!important; line-height:1.2!important; color:var(--ad-muted)!important}
+.promo-portal.portal-theme-ad-showcase .field select {height:44px!important; min-height:44px!important; padding:5px 10px!important; border:1px solid var(--ad-line)!important; border-radius:8px!important; color:var(--ad-ink)!important; background:#fff!important}
+.promo-portal.portal-theme-ad-showcase .portal-actions {
+  order:4!important; display:flex!important; flex-direction:column!important; flex:0 0 auto!important;
+  gap:6px!important; width:auto!important; margin:0 14px!important; padding:0!important; position:static!important; inset:auto!important; z-index:auto!important; border:0!important; background:none!important; backdrop-filter:none!important;
+}
+.promo-portal.portal-theme-ad-showcase .portal-actions .button {
+  display:flex!important; align-items:center!important; justify-content:center!important; gap:0!important;
+  width:100%!important; min-height:44px!important; margin:0!important; padding:8px 14px!important;
+  border:1px solid var(--ad-line)!important; border-radius:9px!important;
+  color:#64432e!important; background:#fff6e9!important; box-shadow:none!important;
+  text-align:center!important; text-shadow:none!important; font:800 14px/1.2 KingsAd,Arial,sans-serif!important;
+  letter-spacing:.08em!important;
+}
+.promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta {
+  min-height:56px!important; border:1px solid #81351f!important; color:#fff9ef!important;
+  background:#a4492c!important; box-shadow:0 3px 0 #77301e!important; font-size:19px!important; font-weight:900!important;
+}
+.promo-portal.portal-theme-ad-showcase .portal-actions .action-copy {display:block!important; flex:0 1 auto!important; color:inherit!important; text-align:center!important}
+.promo-portal.portal-theme-ad-showcase .portal-actions .action-copy strong {font:inherit!important; font-weight:900!important; color:inherit!important; text-shadow:none!important}
+.promo-portal.portal-theme-ad-showcase .portal-actions .quiet {border-color:#e4cfb7!important; color:#75543e!important; background:#f2e4d2!important}
+.promo-portal.portal-theme-ad-showcase .portal-actions .button:disabled {opacity:1!important; color:#8a7969!important; background:#e7dbcc!important; border-color:#d5c3af!important; box-shadow:none!important}
+.promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta:disabled {color:#fff!important; background:#9b6b57!important; border-color:#805543!important}
+.promo-portal.portal-theme-ad-showcase .portal-actions .button:hover:not(:disabled) {filter:brightness(1.05);transform:none!important}
+.promo-portal.portal-theme-ad-showcase .voucher-form {order:5!important; flex:0 0 auto!important; position:static!important; align-self:stretch!important; width:auto!important; margin:0 14px!important; padding:10px 0 0!important; border:0!important; background:none!important}
+.promo-portal.portal-theme-ad-showcase .voucher-form label {display:block!important; margin:0 0 4px!important; color:#785e4a!important; font-size:11px!important; line-height:1.2!important; letter-spacing:.03em!important; font-weight:650!important; text-transform:none!important}
+.promo-portal.portal-theme-ad-showcase .voucher-row {display:grid!important; grid-template-columns:minmax(0,1fr) 100px!important; gap:0!important; margin:0!important; padding:0!important; overflow:hidden!important; border:1px solid #b99a7d!important; border-radius:8px!important; background:#fff!important}
+.promo-portal.portal-theme-ad-showcase .voucher-row input {width:100%!important; min-width:0!important; height:44px!important; min-height:44px!important; padding:8px 10px!important; border:0!important; border-radius:0!important; color:#35261f!important; background:#fff!important; font:400 16px/1.2 KingsAd,Arial,sans-serif!important; box-shadow:none!important}
+.promo-portal.portal-theme-ad-showcase .voucher-row .button {min-width:0!important; min-height:44px!important; border:0!important; border-left:1px solid #b99a7d!important; border-radius:0!important; padding:8px!important; color:#fff8ee!important; background:#78462f!important; font:800 12px/1.2 KingsAd,Arial,sans-serif!important; letter-spacing:.05em!important; box-shadow:none!important}
+.promo-portal.portal-theme-ad-showcase .loyalty-balance {order:6!important; flex:0 0 auto!important; display:flex!important; justify-content:center!important; margin:4px 14px 0!important; padding:0!important; border:0!important; background:none!important}
+.promo-portal.portal-theme-ad-showcase .loyalty-redeem {min-height:44px!important; padding:4px 12px!important; border:0!important; color:#7a4b31!important; background:none!important; font-size:11px!important; font-weight:750!important; text-decoration:underline!important; text-underline-offset:3px}
+.promo-portal.portal-theme-ad-showcase .notice {order:7!important; flex:0 0 auto!important; margin:0 14px!important; padding:4px 0!important; min-height:0!important; color:var(--ad-ink)!important; font-size:12px!important; line-height:1.3!important; text-align:center!important}
+.promo-portal.portal-theme-ad-showcase .notice:empty {display:none!important}
+.promo-portal.portal-theme-ad-showcase .portal-footer {order:8!important; position:static!important; align-self:stretch!important; width:100%!important; display:flex!important; flex:0 0 auto!important; align-items:center!important; justify-content:center!important; gap:5px!important; margin:0!important; padding:10px 14px!important; border:0!important; color:#7b6250!important; background:var(--ad-paper)!important; font:500 10px/1.3 KingsAd,Arial,sans-serif!important; text-align:center!important; letter-spacing:.01em!important}
+.promo-portal.portal-theme-ad-showcase .portal-footer>span,.promo-portal.portal-theme-ad-showcase .portal-footer strong {color:#65422d!important}
+.promo-portal.portal-theme-ad-showcase .portal-footer strong {font-weight:800!important}
+.promo-portal.portal-theme-ad-showcase .portal-footer small {display:none!important}
+.promo-portal.portal-theme-ad-showcase .portal-error {color:#922b30!important; background:#fff0e9!important; border-color:#d7aaa0!important; font-family:KingsAd,Arial,sans-serif!important}
+.promo-portal.portal-theme-ad-showcase .modal {align-items:center!important; padding:12px!important; background:#3c291f66!important; backdrop-filter:blur(3px)!important}
+.promo-portal.portal-theme-ad-showcase .modal-card {width:100%!important; max-width:420px!important; max-height:calc(100vh - 24px)!important; max-height:calc(100svh - 24px)!important; margin:0!important; padding:22px 18px 18px!important; border:1px solid #dbc3aa!important; border-radius:18px!important; color:#3f2b20!important; background:#fffaf2!important; box-shadow:0 16px 60px #36211533!important; text-shadow:none!important}
+.promo-portal.portal-theme-ad-showcase .modal-card h2 {margin:3px 44px 16px 0!important; font:800 25px/1.15 KingsAd,Arial,sans-serif!important; color:#4b2f22!important; text-shadow:none!important}
+.promo-portal.portal-theme-ad-showcase .modal-card .eyebrow {color:#80604b!important; font-size:10px!important; letter-spacing:.1em!important}
+.promo-portal.portal-theme-ad-showcase .modal-close {top:10px!important; right:10px!important; min-width:44px!important; min-height:44px!important; border:1px solid #d6bba0!important; border-radius:10px!important; color:#63412c!important; background:#fff6e9!important}
+.promo-portal.portal-theme-ad-showcase .rate-card,.promo-portal.portal-theme-ad-showcase .reward-option {gap:10px!important; margin:0!important; padding:12px!important; border:1px solid #dfc7ae!important; border-radius:10px!important; color:#513726!important; background:#f8ecdc!important}
+.promo-portal.portal-theme-ad-showcase .rate-card strong,.promo-portal.portal-theme-ad-showcase .reward-option strong {color:#4d301e!important; font-weight:800!important}
+.promo-portal.portal-theme-ad-showcase .rate-card span,.promo-portal.portal-theme-ad-showcase .reward-option span {color:#725740!important; font-size:13px!important}
+.promo-portal.portal-theme-ad-showcase .modal .button {min-height:44px!important; border:1px solid #86351e!important; border-radius:9px!important; color:#fff8ee!important; background:#9b4128!important; font-weight:800!important; box-shadow:none!important}
+.promo-portal.portal-theme-ad-showcase .coin-animation {width:56px!important; height:56px!important; margin:0 auto 14px!important; border:1px solid #d8b695!important; color:#824126!important; background:#f4dcc1!important; box-shadow:none!important}
+.promo-portal.portal-theme-ad-showcase .coin-total {font:850 40px/1.2 KingsAd,Arial,sans-serif!important; color:#814124!important}
+.promo-portal.portal-theme-ad-showcase .lease {margin:16px 0!important; padding:12px!important; border:1px solid #dfc5ab!important; border-radius:9px!important; color:#745039!important; background:#f7e9d8!important}
+.promo-portal.portal-theme-ad-showcase button:focus-visible,.promo-portal.portal-theme-ad-showcase input:focus-visible,.promo-portal.portal-theme-ad-showcase select:focus-visible,.promo-portal.portal-theme-ad-showcase a:focus-visible {outline:3px solid #28634e!important;outline-offset:2px!important}
+.portal-editor-preview.promo-portal.portal-theme-ad-showcase {height:760px!important; max-height:none!important; min-height:0!important; padding:0!important; overflow:hidden!important; border:1px solid #d7bfa5!important; border-radius:14px!important}
+.portal-editor-preview.promo-portal.portal-theme-ad-showcase .portal-shell {max-width:none!important}
+@media(min-width:768px){
+  body.portal-page.promo-portal.portal-theme-ad-showcase {padding:20px!important}
+  .promo-portal.portal-theme-ad-showcase .portal-shell {height:min(100%,880px)!important}
+  .promo-portal.portal-theme-ad-showcase .portal-card {border:1px solid #d9c1a6!important;border-radius:18px!important;box-shadow:0 18px 70px #4d34251a!important}
+  .promo-portal.portal-theme-ad-showcase .ad-promo {padding:14px 20px!important}
+  .promo-portal.portal-theme-ad-showcase .ad-promo h2 {font-size:28px!important}
+}
+@media(max-height:700px){
+  .promo-portal.portal-theme-ad-showcase .ad-promo {padding:8px 14px!important;gap:2px!important}
+  .promo-portal.portal-theme-ad-showcase .ad-promo h2 {font-size:22px!important}
+  .promo-portal.portal-theme-ad-showcase .status-panel {padding:8px 14px 6px!important}
+  .promo-portal.portal-theme-ad-showcase .portal-footer {padding:7px 14px!important}
+}
+/* Preserve access to controls in landscape and at enlarged text sizes. */
+@media(max-height:560px){
+  body.portal-page.promo-portal.portal-theme-ad-showcase {height:auto!important;min-height:100vh!important;overflow-y:auto!important}
+  .promo-portal.portal-theme-ad-showcase .portal-shell,.promo-portal.portal-theme-ad-showcase .portal-card {height:auto!important;min-height:0!important;overflow:visible!important}
+  .promo-portal.portal-theme-ad-showcase .portal-promo {height:230px!important;flex:none!important}
+}
+@media(prefers-reduced-motion:reduce){.promo-portal.portal-theme-ad-showcase * {animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Reset ID-based legacy status and pause rules without affecting other themes. */
+.promo-portal.portal-theme-ad-showcase #commandStatusDetail,
+.promo-portal.portal-theme-ad-showcase #expiryText {display:none!important}
+.promo-portal.portal-theme-ad-showcase #pauseButton {display:flex!important;align-items:center!important;justify-content:center!important;min-height:44px!important;width:100%!important;padding:8px 14px!important;border:1px solid #e4cfb7!important;border-radius:9px!important;color:#75543e!important;background:#f2e4d2!important;box-shadow:none!important;font:800 14px/1.2 KingsAd,Arial,sans-serif!important;text-align:center!important;text-decoration:none!important;letter-spacing:.08em!important}
+.promo-portal.portal-theme-ad-showcase #pauseButton:disabled {color:#8a7969!important;background:#e7dbcc!important;border-color:#d5c3af!important;opacity:1!important}
+.promo-portal.portal-theme-ad-showcase .portal-actions .action-copy {position:static!important;width:auto!important;height:auto!important;overflow:visible!important;clip:auto!important}
+
+.promo-portal.portal-theme-ad-showcase .command-status {text-align:center!important}
+.promo-portal.portal-theme-ad-showcase .credit-label {text-align:center!important}
+.promo-portal.portal-theme-ad-showcase .command-status h2::before {box-shadow:none!important;width:6px!important;height:6px!important;flex-basis:6px!important}
+.promo-portal.portal-theme-ad-showcase #coinButton {color:#fff9ef!important;background:#a4492c!important}
+.promo-portal.portal-theme-ad-showcase #ratesButton {color:#64432e!important;background:#fff6e9!important}
+.promo-portal.portal-theme-ad-showcase #coinButton:disabled {color:#fff!important;background:#9b6b57!important}
+
+/* Keep rewards in the footer row instead of consuming another control row. */
+.promo-portal.portal-theme-ad-showcase .portal-card {position:relative!important}
+.promo-portal.portal-theme-ad-showcase .loyalty-balance {position:absolute!important;right:6px!important;bottom:0!important;width:auto!important;height:44px!important;margin:0!important;padding:0!important;z-index:2!important}
+.promo-portal.portal-theme-ad-showcase .portal-footer {min-height:44px!important;justify-content:flex-start!important;padding:10px 14px!important}
+.promo-portal.portal-theme-ad-showcase:not(.portal-has-rewards) .portal-footer {justify-content:center!important;min-height:30px!important;padding:8px 14px!important}
+.promo-portal.portal-theme-ad-showcase .button {transition:none!important}
+.promo-portal.portal-theme-ad-showcase #ratesModal.modal .modal-card,
+.promo-portal.portal-theme-ad-showcase #coinModal.modal .modal-card,
+.promo-portal.portal-theme-ad-showcase #rewardsModal.modal .modal-card {border:1px solid #dbc3aa!important;border-radius:18px!important;color:#3f2b20!important;background:#fffaf2!important}
+@media(max-height:700px){
+ .promo-portal.portal-theme-ad-showcase .credit-label {display:none!important}
+ .promo-portal.portal-theme-ad-showcase .status-panel {padding:8px 14px!important}
+}
+@media(max-height:620px) and (min-height:561px){
+ .promo-portal.portal-theme-ad-showcase .portal-promo {min-height:116px!important}
+ .promo-portal.portal-theme-ad-showcase .portal-promo>.portal-hero {min-height:24px!important}
+ .promo-portal.portal-theme-ad-showcase .ad-promo {padding:6px 14px!important;gap:2px!important}
+ .promo-portal.portal-theme-ad-showcase .ad-promo h2 {font-size:20px!important}
+ .promo-portal.portal-theme-ad-showcase .ad-promo>p {font-size:12px!important}
+ .promo-portal.portal-theme-ad-showcase .ad-promo .ad-promo-message:not(.hidden) {font-size:11px!important}
+ .promo-portal.portal-theme-ad-showcase .campaign-showcase {height:64px!important;flex-basis:64px!important;margin-top:6px!important}
+ .promo-portal.portal-theme-ad-showcase .campaign-card {height:58px!important;grid-template-columns:50px minmax(0,1fr)!important}
+ .promo-portal.portal-theme-ad-showcase .campaign-card img {width:50px!important;height:58px!important}
+ .promo-portal.portal-theme-ad-showcase .campaign-card p {display:none!important}
+ .promo-portal.portal-theme-ad-showcase .campaign-card a::after {top:18px!important}
+ .promo-portal.portal-theme-ad-showcase .status-panel {padding:6px 14px!important}
+ .promo-portal.portal-theme-ad-showcase .time-display {font-size:20px!important}
+ .promo-portal.portal-theme-ad-showcase .portal-actions {gap:5px!important}
+ .promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta {min-height:52px!important}
+ .promo-portal.portal-theme-ad-showcase .voucher-form {padding-top:6px!important}
+ .promo-portal.portal-theme-ad-showcase .voucher-form label {margin-bottom:3px!important}
 }
 
-.promo-portal.portal-theme-ad-showcase .credit-label,
-.portal-editor-preview.portal-theme-ad-showcase .credit-label {
-  color: #66788a !important;
+.promo-portal.portal-theme-ad-showcase .portal-footer {z-index:0!important}
+
+/* Feedback takes priority over the optional campaign rail on short screens. */
+.promo-portal.portal-theme-ad-showcase.portal-has-error .campaign-showcase {display:none!important}
+.promo-portal.portal-theme-ad-showcase.portal-has-notice .portal-promo {min-height:0!important}
+.promo-portal.portal-theme-ad-showcase.portal-has-notice .portal-promo>.portal-hero {min-height:0!important}
+@media(max-height:620px) and (min-height:561px){
+ .promo-portal.portal-theme-ad-showcase .field label {font-size:0!important;line-height:0!important;gap:0!important}
+ .promo-portal.portal-theme-ad-showcase .field {margin-bottom:4px!important}
+ .promo-portal.portal-theme-ad-showcase .field select {font-size:16px!important;line-height:1.2!important}
 }
 
-.promo-portal.portal-theme-ad-showcase .time-display,
-.portal-editor-preview.portal-theme-ad-showcase .time-display {
-  color: #24618a !important;
-  text-shadow: none !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions {
-  grid-area: actions !important;
-  gap: 7px !important;
-  padding: 8px 16px 0 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .coin-cta {
-  min-height: 56px !important;
-  border: 0 !important;
-  border-radius: 13px !important;
-  color: #fff !important;
-  background: linear-gradient(110deg, #ef7b32, #f29c3b) !important;
-  box-shadow: 0 7px 16px #ef7b3238 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .rates-cta,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .rates-cta {
-  min-height: 44px !important;
-  border: 1px solid #cee5df !important;
-  border-radius: 12px !important;
-  color: #176f67 !important;
-  background: #eff8f5 !important;
-  box-shadow: none !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .voucher-form,
-.portal-editor-preview.portal-theme-ad-showcase .voucher-form {
-  grid-area: voucher !important;
-  margin: 8px 16px 0 !important;
-  border-top: 1px solid #ece3d9 !important;
-  padding: 9px 0 10px !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .voucher-form label,
-.portal-editor-preview.portal-theme-ad-showcase .voucher-form label {
-  color: #657587 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .voucher-row,
-.portal-editor-preview.portal-theme-ad-showcase .voucher-row {
-  border-color: #dedbd5 !important;
-  border-radius: 11px !important;
-  background: #fff !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .voucher-row input,
-.portal-editor-preview.portal-theme-ad-showcase .voucher-row input {
-  color: #26374b !important;
-  background: #fff !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .voucher-row .button,
-.portal-editor-preview.portal-theme-ad-showcase .voucher-row .button {
-  color: #fff !important;
-  background: #176f67 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-footer {
-  grid-area: footer !important;
-  border-top: 1px solid #eee4d9 !important;
-  color: #748292 !important;
-  background: #fffaf4 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-footer strong {
-  color: #176f67 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .notice,
-.promo-portal.portal-theme-ad-showcase .portal-spectrum {
-  display: none !important;
-}
-
-@media (max-width: 600px) {
-  .promo-portal.portal-theme-ad-showcase {
-    display: block !important;
-    min-height: 100svh !important;
-    padding: 0 !important;
-    overflow-y: auto !important;
-    background: #fffaf4 !important;
-  }
-
-  .promo-portal.portal-theme-ad-showcase .portal-shell {
-    width: 100% !important;
-    max-width: none !important;
-    min-height: 100svh !important;
-  }
-
-  .promo-portal.portal-theme-ad-showcase .portal-card {
-    min-height: 100svh !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-  }
-
-  .promo-portal.portal-theme-ad-showcase .portal-promo {
-    height: clamp(145px, 24svh, 205px) !important;
-  }
-
-  .promo-portal.portal-theme-ad-showcase .ad-promo {
-    margin: 9px 12px 0 !important;
-    padding: 9px 11px !important;
-  }
-
-  .promo-portal.portal-theme-ad-showcase .status-panel {
-    margin: 6px 12px 0 !important;
-    padding: 8px 10px 7px !important;
-  }
-
-  .promo-portal.portal-theme-ad-showcase .status-orb {
-    width: 38px !important;
-    height: 38px !important;
-    margin-bottom: 4px !important;
-    border-width: 4px !important;
-    font-size: 1rem !important;
-  }
-
-  .promo-portal.portal-theme-ad-showcase .credit-label {
-    margin: 5px 0 3px !important;
-    font-size: .58rem !important;
-  }
-
-  .promo-portal.portal-theme-ad-showcase .time-display.digit-time {
-    gap: 4px !important;
-    margin: 3px 0 !important;
-  }
-
-  .promo-portal.portal-theme-ad-showcase .time-display.digit-time > span {
-    padding: 4px 2px !important;
-    color: #24618a !important;
-    background: #eef5f9 !important;
-  }
-
-  .promo-portal.portal-theme-ad-showcase .time-display.digit-time strong {
-    font-size: clamp(1.15rem, 5.5vw, 1.55rem) !important;
-  }
-
-  .promo-portal.portal-theme-ad-showcase .portal-actions {
-    gap: 6px !important;
-    padding: 6px 12px 0 !important;
-  }
-
-  .promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta {
-    min-height: 52px !important;
-  }
-
-  .promo-portal.portal-theme-ad-showcase .portal-actions .rates-cta {
-    min-height: 40px !important;
-  }
-
-  .promo-portal.portal-theme-ad-showcase .voucher-form {
-    margin: 6px 12px 0 !important;
-    padding: 7px 0 !important;
-  }
-
-  .promo-portal.portal-theme-ad-showcase .voucher-row input,
-  .promo-portal.portal-theme-ad-showcase .voucher-row .button {
-    height: 40px !important;
-    min-height: 40px !important;
-  }
-
-  .promo-portal.portal-theme-ad-showcase .portal-footer {
-    padding: 7px 12px max(7px, env(safe-area-inset-bottom)) !important;
-  }
-}
-
-.theme-thumbnail-ad-showcase {
-  background: linear-gradient(140deg, #fff6e8, #ef7b32 58%, #138c84) !important;
-}
-
-.theme-thumbnail-ad-showcase i {
-  background: #fff !important;
-}
-
-.theme-thumbnail-ad-showcase b {
-  background: #ef7b32 !important;
-}
-
-.theme-thumbnail-ad-showcase em {
-  background: #138c84 !important;
-}
-
-/* Campaign-first layout: readable copy on the artwork's open left side. */
-.promo-portal.portal-theme-ad-showcase .portal-card,
-.portal-editor-preview.portal-theme-ad-showcase .portal-card {
-  grid-template-areas: "hero" "status" "actions" "voucher" "footer" !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-promo,
-.portal-editor-preview.portal-theme-ad-showcase .portal-promo {
-  position: relative !important;
-  isolation: isolate !important;
-  height: clamp(190px, 43vw, 245px) !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .ad-promo,
-.portal-editor-preview.portal-theme-ad-showcase .ad-promo {
-  position: absolute !important;
-  inset: 11px auto 11px 12px !important;
-  z-index: 5 !important;
-  display: flex !important;
-  width: min(48%, 228px) !important;
-  flex-direction: column !important;
-  align-items: flex-start !important;
-  justify-content: center !important;
-  gap: 5px !important;
-  margin: 0 !important;
-  border: 1px solid #ffffffd9 !important;
-  border-radius: 16px !important;
-  padding: 12px !important;
-  background: #fffaf2ed !important;
-  box-shadow: 0 10px 28px #20324626 !important;
-  backdrop-filter: blur(7px) !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .ad-promo.hidden,
-.portal-editor-preview.portal-theme-ad-showcase .ad-promo.hidden {
-  display: none !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .ad-promo-brand,
-.portal-editor-preview.portal-theme-ad-showcase .ad-promo-brand {
-  flex-wrap: wrap !important;
-  gap: 4px !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .ad-promo-brand span,
-.portal-editor-preview.portal-theme-ad-showcase .ad-promo-brand span {
-  border-radius: 999px !important;
-  padding: 4px 7px !important;
-  color: #fff !important;
-  background: #ef702c !important;
-  font-size: .5rem !important;
-  letter-spacing: .11em !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .ad-promo-brand strong,
-.portal-editor-preview.portal-theme-ad-showcase .ad-promo-brand strong {
-  flex-basis: 100% !important;
-  color: #147b72 !important;
-  font-size: .65rem !important;
-  text-transform: uppercase !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .ad-promo h2,
-.portal-editor-preview.portal-theme-ad-showcase .ad-promo h2 {
-  margin: 0 !important;
-  color: #203448 !important;
-  font-size: clamp(1.18rem, 5.2vw, 1.62rem) !important;
-  font-weight: 1000 !important;
-  letter-spacing: -.035em !important;
-  line-height: .98 !important;
-  text-transform: uppercase !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .ad-promo > p,
-.portal-editor-preview.portal-theme-ad-showcase .ad-promo > p {
-  color: #4c6474 !important;
-  font-size: .64rem !important;
-  font-weight: 800 !important;
-  line-height: 1.2 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .ad-promo .ad-promo-message:not(.hidden),
-.portal-editor-preview.portal-theme-ad-showcase .ad-promo .ad-promo-message:not(.hidden) {
-  margin-top: 1px !important;
-  border: 0 !important;
-  border-radius: 8px !important;
-  padding: 5px 7px !important;
-  color: #fff !important;
-  background: #138c84 !important;
-  font-size: .53rem !important;
-  font-weight: 900 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .coin-cta {
-  color: #fff !important;
-  background: linear-gradient(105deg, #f05b2e, #f59d29) !important;
-  box-shadow: 0 7px 18px #ed722d38 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta .action-copy strong,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .coin-cta .action-copy strong {
-  font-weight: 1000 !important;
-  letter-spacing: .06em !important;
-}
-
-.ad-theme-guide {
-  margin: 0 0 16px !important;
-  border: 1px solid #efc99f !important;
-  border-radius: 14px !important;
-  padding: 14px !important;
-  color: #32465a !important;
-  background: linear-gradient(135deg, #fff6e8, #f0fbf8) !important;
-}
-
-.ad-theme-guide[hidden] { display: none !important; }
-.ad-theme-guide .eyebrow { margin: 0 0 8px !important; color: #bf652d !important; font-weight: 950 !important; }
-.ad-theme-guide ol { display: grid !important; gap: 8px !important; margin: 0 !important; padding-left: 22px !important; }
-.ad-theme-guide li { padding-left: 3px !important; }
-.ad-theme-guide li strong,.ad-theme-guide li span { display: block !important; }
-.ad-theme-guide li strong { color: #203448 !important; font-size: .78rem !important; }
-.ad-theme-guide li span { margin-top: 2px !important; color: #6b7c8a !important; font-size: .72rem !important; line-height: 1.35 !important; }
-.ad-guide-example { display: grid !important; gap: 3px !important; margin: 12px 0 !important; border-left: 4px solid #ef7b32 !important; padding: 7px 10px !important; background: #ffffffbd !important; }
-.ad-guide-example span { color: #c4642d !important; font-size: .56rem !important; font-weight: 950 !important; letter-spacing: .1em !important; }
-.ad-guide-example strong { color: #147b72 !important; font-size: .66rem !important; }
-.ad-guide-example b { color: #203448 !important; font-size: .9rem !important; }
-.ad-guide-example small { color: #64788b !important; font-size: .67rem !important; }
-.ad-theme-guide #useSampleAdCopy { width: 100% !important; border-color: #158b80 !important; color: #fff !important; background: #158b80 !important; font-weight: 900 !important; }
-
-@media (max-width: 600px) {
-  .promo-portal.portal-theme-ad-showcase .portal-promo { height: clamp(170px, 25svh, 215px) !important; }
-  .promo-portal.portal-theme-ad-showcase .ad-promo { inset: 9px auto 9px 9px !important; width: 51% !important; gap: 4px !important; border-radius: 14px !important; padding: 9px !important; }
-  .promo-portal.portal-theme-ad-showcase .ad-promo h2 { font-size: clamp(1.12rem, 6vw, 1.48rem) !important; }
-  .promo-portal.portal-theme-ad-showcase .ad-promo > p { font-size: .57rem !important; }
-  .promo-portal.portal-theme-ad-showcase .ad-promo .ad-promo-message:not(.hidden) { padding: 4px 6px !important; font-size: .49rem !important; }
-}
-
-/* Keep access actions in a simple primary, secondary, voucher sequence. */
-.promo-portal.portal-theme-ad-showcase .portal-actions,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions {
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 7px !important;
-  padding: 10px 16px 0 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .coin-cta {
-  order: 1 !important;
-  display: flex !important;
-  justify-content: flex-start !important;
-  min-height: 64px !important;
-  padding: 9px 16px !important;
-  border: 0 !important;
-  border-radius: 15px !important;
-  color: #fff !important;
-  background: linear-gradient(105deg, #ef672f, #f39a29) !important;
-  box-shadow: 0 7px 16px #ed722d30 !important;
-  text-align: left !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta .button-icon,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .coin-cta .button-icon {
-  display: grid !important;
-  width: 38px !important;
-  height: 38px !important;
-  flex: 0 0 38px !important;
-  place-items: center !important;
-  border: 1px solid #ffffff8c !important;
-  border-radius: 12px !important;
-  color: #fff !important;
-  background: #ffffff21 !important;
-  font-size: 0 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta .button-icon::after,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .coin-cta .button-icon::after {
-  content: "＋" !important;
-  font-size: 1.4rem !important;
-  font-weight: 850 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta .action-copy,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .coin-cta .action-copy {
-  flex: 1 1 auto !important;
-  text-align: left !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta .action-copy strong,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .coin-cta .action-copy strong {
-  color: #fff !important;
-  font-size: .88rem !important;
-  font-weight: 1000 !important;
-  letter-spacing: .075em !important;
-  text-shadow: none !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta .action-arrow,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .coin-cta .action-arrow {
-  display: block !important;
-  color: #fff !important;
-  font-size: 1.7rem !important;
-  font-weight: 850 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta:disabled,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .coin-cta:disabled {
-  border: 1px solid #d7dfe4 !important;
-  color: #758595 !important;
-  background: #e9eef1 !important;
-  box-shadow: none !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta:disabled .action-copy strong,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .coin-cta:disabled .action-copy strong {
-  color: #758595 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta:disabled .button-icon,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .coin-cta:disabled .button-icon {
-  border-color: #bec9d0 !important;
-  color: #758595 !important;
-  background: #ffffff80 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .coin-hint,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .coin-hint {
-  order: 2 !important;
-  align-self: center !important;
-  margin: -2px 0 0 !important;
-  color: #798896 !important;
-  font-size: .64rem !important;
-  line-height: 1.2 !important;
-  text-align: center !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .rates-cta,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .rates-cta {
-  order: 3 !important;
-  display: flex !important;
-  justify-content: flex-start !important;
-  min-height: 52px !important;
-  padding: 7px 14px !important;
-  border: 1px solid #b8ddd5 !important;
-  border-radius: 14px !important;
-  color: #176f67 !important;
-  background: #eff8f5 !important;
-  box-shadow: none !important;
-  text-align: left !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .rates-cta .button-icon,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .rates-cta .button-icon {
-  display: grid !important;
-  width: 34px !important;
-  height: 34px !important;
-  flex: 0 0 34px !important;
-  place-items: center !important;
-  border: 1px solid #aed4cb !important;
-  border-radius: 10px !important;
-  color: #147b72 !important;
-  background: #fff !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .rates-cta .action-copy,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .rates-cta .action-copy {
-  flex: 1 1 auto !important;
-  text-align: left !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .rates-cta .action-copy strong,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .rates-cta .action-copy strong {
-  color: #176f67 !important;
-  font-size: .75rem !important;
-  font-weight: 950 !important;
-  letter-spacing: .07em !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .rates-cta .action-copy small,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .rates-cta .action-copy small {
-  display: block !important;
-  margin-top: 2px !important;
-  color: #687f83 !important;
-  font-size: .59rem !important;
-  font-weight: 650 !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .portal-actions .rates-cta .action-arrow,
-.portal-editor-preview.portal-theme-ad-showcase .portal-actions .rates-cta .action-arrow {
-  display: block !important;
-  color: #16877c !important;
-  font-size: 1.4rem !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .voucher-form,
-.portal-editor-preview.portal-theme-ad-showcase .voucher-form {
-  margin-top: 8px !important;
-  border-top: 1px solid #eee4d9 !important;
-  padding-top: 9px !important;
-}
-
-.promo-portal.portal-theme-ad-showcase .voucher-form label,
-.portal-editor-preview.portal-theme-ad-showcase .voucher-form label {
-  margin-bottom: 5px !important;
-  color: #657587 !important;
-  font-size: .63rem !important;
-  font-weight: 900 !important;
-  letter-spacing: .08em !important;
-  text-transform: uppercase !important;
-}
-
-@media (max-width: 600px) {
-  .promo-portal.portal-theme-ad-showcase .portal-actions,
-  .portal-editor-preview.portal-theme-ad-showcase .portal-actions { padding: 8px 12px 0 !important; }
-  .promo-portal.portal-theme-ad-showcase .portal-actions .coin-cta,
-  .portal-editor-preview.portal-theme-ad-showcase .portal-actions .coin-cta { min-height: 60px !important; }
-  .promo-portal.portal-theme-ad-showcase .portal-actions .rates-cta,
-  .portal-editor-preview.portal-theme-ad-showcase .portal-actions .rates-cta { min-height: 48px !important; }
-}
+.promo-portal.portal-theme-ad-showcase .campaign-showcase::-webkit-scrollbar {height:4px}
+.promo-portal.portal-theme-ad-showcase .campaign-showcase::-webkit-scrollbar-thumb {background:#c6a58a;border-radius:4px}
+.promo-portal.portal-theme-ad-showcase #coinModal #coinTitle,
+.promo-portal.portal-theme-ad-showcase #ratesModal #ratesTitle {color:#4b2f22!important}
+.promo-portal.portal-theme-ad-showcase #coinModal #coinAmount,
+.promo-portal.portal-theme-ad-showcase #coinModal #leaseTimer,
+.promo-portal.portal-theme-ad-showcase #ratesModal #ratesList .rate-price {color:#814124!important}
+.promo-portal.portal-theme-ad-showcase #coinModal #coinCredit,
+.promo-portal.portal-theme-ad-showcase #coinModal #coinCaption,
+.promo-portal.portal-theme-ad-showcase #coinModal #coinLease>span,
+.promo-portal.portal-theme-ad-showcase #ratesModal #ratesList .rate-card span {color:#725740!important}
+.promo-portal.portal-theme-ad-showcase #coinModal #coinLease {color:#745039!important;background:#f7e9d8!important;border-color:#dfc5ab!important}
+.promo-portal.portal-theme-ad-showcase .modal .rate-card {color:#513726!important;background:#f8ecdc!important;border-color:#dfc7ae!important}
+.promo-portal.portal-theme-ad-showcase .modal .modal-close {color:#63412c!important;background:#fff6e9!important;border-color:#d6bba0!important}
+/* The full-card sponsor link keeps its focus ring inside the clipped rail card. */
+.promo-portal.portal-theme-ad-showcase .campaign-card a:focus {outline:3px solid #28634e!important;outline-offset:-3px!important}

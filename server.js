@@ -1279,9 +1279,39 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       banner: '/assets/portal-world-neon.webp?v=1'
     },
     'ad-showcase': {
-      primary: '#ef7b32',
-      accent: '#138c84',
+      primary: '#a4492c',
+      accent: '#26634d',
       banner: '/assets/portal-ad-showcase-cafe.png?v=1'
+    },
+    'mythic-arena': {
+      primary: '#ffda21',
+      accent: '#87aeed',
+      banner: '/assets/portal-games/mythic-arena-banner.svg?v=1'
+    },
+    'strike-zone': {
+      primary: '#ffee12',
+      accent: '#8d9299',
+      banner: '/assets/portal-games/strike-zone-banner.svg?v=1'
+    },
+    'block-world': {
+      primary: '#0756ef',
+      accent: '#7acaff',
+      banner: '/assets/portal-games/block-world-banner.svg?v=1'
+    },
+    'spike-protocol': {
+      primary: '#ff4055',
+      accent: '#849bb9',
+      banner: '/assets/portal-games/spike-protocol-banner.svg?v=1'
+    },
+    'ancient-clash': {
+      primary: '#ffb91b',
+      accent: '#75958c',
+      banner: '/assets/portal-games/ancient-clash-banner.svg?v=1'
+    },
+    'counter-ops': {
+      primary: '#ffad0a',
+      accent: '#90a6c1',
+      banner: '/assets/portal-games/counter-ops-banner.svg?v=1'
     }
   };
   const PORTAL_THEMES = new Set(Object.keys(PORTAL_THEME_PRESETS));

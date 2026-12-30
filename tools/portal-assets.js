@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
-const THEMES=['lite','battle-royale','neon','ad-showcase'];
+const GAME_THEMES=['mythic-arena','strike-zone','block-world','spike-protocol','ancient-clash','counter-ops'];
+const THEMES=['lite','battle-royale','neon','ad-showcase',...GAME_THEMES];
 function createPortalAssets(publicDir){
  let stamp='',manifest;
  function load(){const file=path.join(publicDir,'portal-dist/manifest.json'),next=String(fs.statSync(file).mtimeMs);if(stamp!==next){manifest=JSON.parse(fs.readFileSync(file,'utf8'));stamp=next;}return manifest;}
@@ -8,7 +9,7 @@ function createPortalAssets(publicDir){
  function render(html,theme){
   const m=load(),chosen=THEMES.includes(theme)?theme:'battle-royale';
   for(const name of [m.script,m.styles[chosen]])if(!/^[a-z0-9.-]+\.(?:js|css)$/.test(name))throw Error('Invalid portal asset manifest');
-  return html.replace(/^[ \t]*<link rel="stylesheet" href="\/assets\/[^"\n]+">\r?\n/gm,'').replace(/^[ \t]*<script src="\/assets\/(?:app|modern-ui)\.js[^"\n]*" defer><\/script>\r?\n/gm,'').replace('</head>',`<link rel="stylesheet" href="/assets/portal-dist/${m.styles[chosen]}">\n<script src="/assets/portal-dist/${m.script}" defer></script>\n</head>`).replace('class="portal-page promo-portal"',`class="portal-page ${chosen==='lite'?'portal-lite-mode':'promo-portal portal-theme-'+chosen}"`);
+  return html.replace(/^[ \t]*<link rel="stylesheet" href="\/assets\/[^"\n]+">\r?\n/gm,'').replace(/^[ \t]*<script src="\/assets\/(?:app|modern-ui)\.js[^"\n]*" defer><\/script>\r?\n/gm,'').replace('</head>',`<link rel="stylesheet" href="/assets/portal-dist/${m.styles[chosen]}">\n<script src="/assets/portal-dist/${m.script}" defer></script>\n</head>`).replace('class="portal-page promo-portal"',`class="portal-page ${chosen==='lite'?'portal-lite-mode':'promo-portal portal-theme-'+chosen}${GAME_THEMES.includes(chosen)?' portal-game':''}"`);
  }
  return {render,variant};
 }

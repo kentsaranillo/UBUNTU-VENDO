@@ -40,7 +40,7 @@ function setPortalState(accessState) {
   const allowed = new Set(['ready', 'active', 'paused', 'offline', 'coin']);
   document.body.dataset.accessState = allowed.has(accessState) ? accessState : 'ready';
 }
-function notice(message, isError = false) { $('portalNotice').textContent = message || '';$('portalNotice').dataset.error=String(isError);if(isError&&$('coinModal').classList.contains('open'))$('coinModalNotice').textContent=message||''; $('portalNotice').style.color = isError ? 'var(--danger)' : 'var(--brand-dark)'; }
+function notice(message, isError = false) { $('portalNotice').textContent = message || '';$('portalNotice').dataset.error=String(isError);document.body.classList.toggle('portal-has-notice',Boolean(message));document.body.classList.toggle('portal-has-error',Boolean(message)&&isError);if(isError&&$('coinModal').classList.contains('open'))$('coinModalNotice').textContent=message||''; $('portalNotice').style.color = isError ? 'var(--danger)' : 'var(--brand-dark)'; }
 function closeVoucherToast() { clearTimeout(state.voucherToastTimer); const toast = $('voucherToast'); toast.classList.remove('show'); setTimeout(() => { if (!toast.classList.contains('show')) toast.hidden = true; }, 180); }
 function voucherFeedback(message, type = 'error') {
   const toast = $('voucherToast'), success = type === 'success';$('voucherCode').setAttribute('aria-invalid',success?'false':'true');$('voucherError').hidden=success;$('voucherError').textContent=success?'':message; clearTimeout(state.voucherToastTimer);
@@ -52,19 +52,28 @@ function openModal(id){const modal=$(id);modalOpener=document.activeElement&&doc
 function closeModal(id){const modal=$(id);if(!modal.classList.contains('open'))return;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');document.querySelector('.portal-shell').removeAttribute('aria-hidden');if(id==='coinModal'){renderAccess();$('coinButton').disabled=!selectedMachine();}const opener=modalOpener&&!modalOpener.disabled?modalOpener:$('ratesButton');opener.focus();modalOpener=null;}
 function selectedMachine() { return Number($('machineSelect').value || state.machineId || 0); }
 function validColor(value, fallback) { return /^#[0-9a-f]{6}$/i.test(String(value || '')) ? value : fallback; }
-const PORTAL_THEMES = ['battle-royale', 'neon', 'ad-showcase', 'lite'];
+const GAME_THEMES={
+ 'mythic-arena':{primary:'#ffda21',accent:'#87aeed',background:'#0f2154'},
+ 'strike-zone':{primary:'#ffee12',accent:'#8d9299',background:'#24282d'},
+ 'block-world':{primary:'#0756ef',accent:'#7acaff',background:'#c8eaff'},
+ 'spike-protocol':{primary:'#ff4055',accent:'#849bb9',background:'#132138'},
+ 'ancient-clash':{primary:'#ffb91b',accent:'#75958c',background:'#0e211c'},
+ 'counter-ops':{primary:'#ffad0a',accent:'#90a6c1',background:'#192a3b'}
+};
+const PORTAL_THEMES = ['battle-royale', 'neon', 'ad-showcase', 'lite',...Object.keys(GAME_THEMES)];
 const PORTAL_THEME_COPY = {
   lite:{active:'CONNECTED',ready:'DISCONNECTED',paused:'PAUSED',coin:'INSERT COIN',rates:'WIFI RATES',ratesDetail:'',voucher:'Voucher Here..',redeem:'SUBMIT'},
   'battle-royale':{active:'CONNECTED',ready:'DISCONNECTED',paused:'TIME PAUSED',time:'REMAINING TIME',pause:'PAUSE & DISCONNECT',resume:'RECONNECT',coin:'INSERT COIN',rates:'WIFI RATES',ratesDetail:'View available play time',voucher:'Enter voucher code',redeem:'REDEEM'},
   neon:{active:'ONLINE',ready:'DISCONNECTED',paused:'PAUSED',time:'TIME REMAINING',pause:'PAUSE CONNECTION',resume:'RECONNECT',coin:'INSERT COIN',rates:'WIFI RATES',ratesDetail:'Choose a time package',voucher:'Enter voucher code',redeem:'CONNECT'},
-  'ad-showcase':{active:'CONNECTED',ready:'GET ONLINE',paused:'PAUSED',time:'TIME REMAINING',pause:'PAUSE & DISCONNECT',resume:'RECONNECT',coin:'INSERT COIN',rates:'WIFI PLANS',ratesDetail:'Pick a plan that fits your day',voucher:'Enter voucher code',redeem:'REDEEM'}
+  'ad-showcase':{active:'CONNECTED',ready:'GET ONLINE',paused:'PAUSED',time:'TIME REMAINING',pause:'PAUSE',resume:'RECONNECT',coin:'INSERT COIN',rates:'WIFI RATES',ratesDetail:'',voucher:'Voucher code',redeem:'REDEEM'}
 };
-function themeCopy(){return PORTAL_THEME_COPY[state.portalTheme]||{active:'CONNECTED',ready:'READY TO CONNECT',paused:'TIME PAUSED',coin:'INSERT COIN / ADD TIME',coinDetail:'Add time by inserting coin',rates:'WIFI RATES',ratesDetail:'View available WiFi rates',voucher:'Enter voucher code',redeem:'REDEEM'}}
+function themeCopy(){if(GAME_THEMES[state.portalTheme])return {active:'CONNECTED',ready:'DISCONNECTED',paused:'PAUSED',coin:'INSERT COIN',rates:'WIFI RATES',ratesDetail:'',voucher:'Voucher code',redeem:'REDEEM'};return PORTAL_THEME_COPY[state.portalTheme]||{active:'CONNECTED',ready:'READY TO CONNECT',paused:'TIME PAUSED',coin:'INSERT COIN / ADD TIME',coinDetail:'Add time by inserting coin',rates:'WIFI RATES',ratesDetail:'View available WiFi rates',voucher:'Enter voucher code',redeem:'REDEEM'}}
 function applyBranding(settings = {}) {
   const brand = settings.brand_name || 'KingsOS WiFi';
   const theme = PORTAL_THEMES.includes(settings.portal_theme) ? settings.portal_theme : 'battle-royale';
-  const primary = validColor(settings.portal_primary_color, '#ffa847');
-  const accent = validColor(settings.portal_accent_color, '#70d5ff');
+  const game=GAME_THEMES[theme];
+  const primary = validColor(settings.portal_primary_color, game?.primary||'#ffa847');
+  const accent = validColor(settings.portal_accent_color, game?.accent||'#70d5ff');
   state.portalTheme = theme;
   const liteLogo = $('liteLogo');
   liteLogo.hidden = theme !== 'lite';
@@ -74,9 +83,17 @@ function applyBranding(settings = {}) {
       ? settings.portal_logo_url : '/assets/portal-lite-logo.svg';
   }
   document.body.classList.toggle('promo-portal', theme !== 'lite');
+  document.body.classList.toggle('portal-game',Boolean(game));
   const pauseButton = $('pauseButton');
-  if (theme === 'lite') $('coinButton').after(pauseButton);
+  if (theme === 'lite'||game||theme==='ad-showcase') $('coinButton').after(pauseButton);
   else $('expiryText').after(pauseButton);
+  let timerCard=document.querySelector('#portalMain .game-time-card');
+  if(game){if(!timerCard){timerCard=document.createElement('div');timerCard.className='game-time-card';$('creditLabel').before(timerCard);timerCard.append($('creditLabel'),$('remainingTime'));}}
+  else if(timerCard){timerCard.before($('creditLabel'),$('remainingTime'));timerCard.remove();}
+  const loyalty=$('loyaltyBalance'),footer=document.querySelector('#portalMain .portal-footer');
+  if(game)footer.append(loyalty);else $('portalNotice').before(loyalty);
+  if(game){document.body.style.setProperty('--game-primary',primary);document.body.style.setProperty('--game-line',accent);}
+  else{document.body.style.removeProperty('--game-primary');document.body.style.removeProperty('--game-line');}
   document.documentElement.style.setProperty('--portal-primary', primary);
   document.documentElement.style.setProperty('--portal-accent', accent);
   document.documentElement.style.setProperty('--brand', primary);
@@ -87,7 +104,7 @@ function applyBranding(settings = {}) {
   document.body.style.setProperty('--brand-dark', primary);
   for (const name of PORTAL_THEMES) document.body.classList.toggle(name==='lite'?'portal-lite-mode':`portal-theme-${name}`, theme === name);
   document.body.classList.remove('portal-theme-command');
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'lite' ? '#ffffff' : theme === 'neon' ? '#070713' : theme === 'ad-showcase' ? '#fff8ef' : '#eef2f5');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', game?.background||(theme === 'lite' ? '#ffffff' : theme === 'neon' ? '#070713' : theme === 'ad-showcase' ? '#fff8ef' : '#eef2f5'));
   document.title = 'KingsOS WiFi';
   const announcement = settings.portal_announcement || '';
   $('portalAnnouncement').textContent = announcement;
@@ -98,7 +115,7 @@ function applyBranding(settings = {}) {
   $('adPromoTagline').textContent = settings.portal_tagline || '';
   $('adPromoMessage').textContent = announcement;
   $('adPromoMessage').classList.toggle('hidden', !announcement);
-  const banner = theme === 'lite' ? '' : settings.portal_banner_url || '';
+  const banner = theme === 'lite' ? '' : settings.portal_banner_url || (game?'/assets/portal-games/'+theme+'-banner.svg?v=1':'');
   $('portalBanner').classList.remove('hidden');
   $('portalBannerImage').hidden = !banner;
   if (banner) { $('portalBannerImage').src = banner; $('portalBannerImage').alt = ''; }
@@ -120,16 +137,23 @@ function renderRates() {
   const enabled=Boolean(state.context.payments?.enabled);
   $('ratesList').innerHTML = rates.map(rate => `<div class="rate-card"><div><strong>${escapeHtml(rate.name)}</strong><span>${duration(rate.duration_seconds)} · ${escapeHtml(rate.rate_limit)}</span></div><div class="rate-purchase"><div class="rate-price">${money(rate.price_centavos)}</div>${enabled?`<button type="button" class="button primary checkout-button" data-checkout-rate="${Number(rate.id)}">Pay with GCash / Maya</button>`:''}</div></div>`).join('') || '<p class="muted">No rates configured.</p>';
 }
+let campaignObserver=null;const campaignImpressions=new Set();
 function renderCampaigns() {
   const campaigns=state.context?.campaigns||[],container=$('campaignShowcase');
+  if(campaignObserver){campaignObserver.disconnect();campaignObserver=null;}
+  if(GAME_THEMES[state.portalTheme]){container.classList.add('hidden');container.innerHTML='';return;}
   container.classList.toggle('hidden',!campaigns.length);
-  container.innerHTML=campaigns.map(c=>`<article class="campaign-card" data-campaign-id="${Number(c.id)}">${c.image_url?`<img src="${escapeHtml(c.image_url)}" alt="${escapeHtml(c.sponsor||c.name)}" loading="lazy">`:''}<div><small>SPONSORED${c.sponsor?` · ${escapeHtml(c.sponsor)}`:''}</small><strong>${escapeHtml(c.headline)}</strong>${c.body?`<p>${escapeHtml(c.body)}</p>`:''}${/^https:\/\//i.test(c.target_url||'')?`<a href="${escapeHtml(c.target_url)}" target="_blank" rel="noopener noreferrer" data-campaign-click="${Number(c.id)}">Learn more</a>`:''}</div></article>`).join('');
-  campaigns.forEach(c=>api('/api/public/ads/impression',{method:'POST',body:JSON.stringify({campaign_id:c.id})}).catch(()=>{}));
+  container.innerHTML=campaigns.map(c=>`<article class="campaign-card${c.image_url?'':' campaign-no-image'}" data-campaign-id="${Number(c.id)}">${c.image_url?`<img src="${escapeHtml(c.image_url)}" alt="${escapeHtml(c.sponsor||c.name)}" loading="lazy">`:''}<div><small>SPONSORED${c.sponsor?` · ${escapeHtml(c.sponsor)}`:''}</small><strong>${escapeHtml(c.headline)}</strong>${c.body?`<p>${escapeHtml(c.body)}</p>`:''}${/^https:\/\//i.test(c.target_url||'')?`<a href="${escapeHtml(c.target_url)}" target="_blank" rel="noopener noreferrer" data-campaign-click="${Number(c.id)}">Learn more</a>`:''}</div></article>`).join('');
+  if(state.portalTheme==='ad-showcase'){
+    const observed=id=>{if(campaignImpressions.has(id))return;campaignImpressions.add(id);api('/api/public/ads/impression',{method:'POST',body:JSON.stringify({campaign_id:id})}).catch(()=>{});};
+    if(window.IntersectionObserver){campaignObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting&&entry.intersectionRatio>=.5)observed(Number(entry.target.dataset.campaignId));},{threshold:.5});container.querySelectorAll('[data-campaign-id]').forEach(card=>campaignObserver.observe(card));}
+    else{const card=container.querySelector('[data-campaign-id]'),rect=card?.getBoundingClientRect();if(rect&&rect.height>0&&rect.bottom>0&&rect.top<innerHeight)observed(Number(card.dataset.campaignId));}
+  }else campaigns.forEach(c=>api('/api/public/ads/impression',{method:'POST',body:JSON.stringify({campaign_id:c.id})}).catch(()=>{}));
 }
 let rewardBusy=false;
 function pendingReward(){try{const p=JSON.parse(sessionStore.getItem('vendo_reward_request')||'null');if(p&&p.identity_id!==state.context?.identity_id){sessionStore.removeItem('vendo_reward_request');return null;}return p;}catch{return null;}}
 function rewardOptions(){const rows=[...(state.context?.loyalty?.rewards||[])],pending=pendingReward();if(pending&&!rows.some(r=>r.id===pending.reward_id))rows.unshift({id:pending.reward_id,name:'Pending reward',points:pending.expected_points,duration_seconds:pending.expected_seconds});return rows;}
-function renderLoyalty(){const loyalty=state.context?.loyalty,pending=pendingReward();if(!loyalty)return;$('loyaltyBalance').hidden=false;$('loyaltyBalance').innerHTML='<button type="button" class="loyalty-redeem">REWARDS · '+(Number(loyalty.points)||0)+' PTS</button>';$('rewardsBalance').textContent=(Number(loyalty.points)||0)+' points available';$('rewardsList').innerHTML=rewardOptions().map(r=>'<div class="reward-option"><div><strong>'+escapeHtml(r.name)+'</strong><span>'+r.points+' points → '+duration(r.duration_seconds)+'</span></div><button type="button" class="button primary" data-reward-id="'+escapeHtml(r.id)+'" '+(rewardBusy||pending&&pending.reward_id!==r.id||!pending&&loyalty.points<r.points?'disabled':'')+'>'+ (pending?.reward_id===r.id?'CHECK REDEMPTION':loyalty.points<r.points?'Need '+(r.points-loyalty.points)+' pts':'REDEEM')+'</button></div>').join('')||'<p>No rewards are available. Ask the operator to configure points rewards.</p>';}
+function renderLoyalty(){const loyalty=state.context?.loyalty,pending=pendingReward();document.body.classList.toggle('portal-has-rewards',Boolean(loyalty)&&!(GAME_THEMES[state.portalTheme]&&!Number(loyalty.points)&&!loyalty.rewards?.length&&!pending));if(!loyalty)return;if(GAME_THEMES[state.portalTheme]&&!Number(loyalty.points)&&!loyalty.rewards?.length&&!pending){$('loyaltyBalance').hidden=true;return;}$('loyaltyBalance').hidden=false;$('loyaltyBalance').innerHTML='<button type="button" class="loyalty-redeem">REWARDS · '+(Number(loyalty.points)||0)+' PTS</button>';$('rewardsBalance').textContent=(Number(loyalty.points)||0)+' points available';$('rewardsList').innerHTML=rewardOptions().map(r=>'<div class="reward-option"><div><strong>'+escapeHtml(r.name)+'</strong><span>'+r.points+' points → '+duration(r.duration_seconds)+'</span></div><button type="button" class="button primary" data-reward-id="'+escapeHtml(r.id)+'" '+(rewardBusy||pending&&pending.reward_id!==r.id||!pending&&loyalty.points<r.points?'disabled':'')+'>'+ (pending?.reward_id===r.id?'CHECK REDEMPTION':loyalty.points<r.points?'Need '+(r.points-loyalty.points)+' pts':'REDEEM')+'</button></div>').join('')||'<p>No rewards are available. Ask the operator to configure points rewards.</p>';}
 async function refreshLoyalty(){const loyalty=await api('/api/public/loyalty');state.context.loyalty=loyalty;renderAccess();renderLoyalty();return loyalty;}
 async function claimReward(id){if(rewardBusy)return;const reward=rewardOptions().find(r=>r.id===id);if(!reward)return;rewardBusy=true;renderLoyalty();$('rewardsMessage').textContent='Redeeming…';try{let pending;try{pending=JSON.parse(sessionStore.getItem('vendo_reward_request')||'null');}catch{}if(pending&&pending.reward_id!==id)throw Error('Retry your pending reward before selecting another one.');if(!pending){const request_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');pending={request_id,reward_id:id,identity_id:state.context.identity_id,expected_points:reward.points,expected_seconds:reward.duration_seconds};sessionStore.setItem('vendo_reward_request',JSON.stringify(pending));}const result=await api('/api/public/loyalty/redeem',{method:'POST',body:JSON.stringify(pending)});sessionStore.removeItem('vendo_reward_request');state.access=result.access;state.context.loyalty={...state.context.loyalty,...result};renderAccess();$('rewardsMessage').textContent=duration(result.credited_seconds)+' added for '+result.points_spent+' points.';notice('Reward time added.');}catch(error){if(error.status===400||error.status===409){sessionStore.removeItem('vendo_reward_request');await refreshLoyalty().catch(()=>{});}$('rewardsMessage').textContent=error.message;}finally{rewardBusy=false;renderLoyalty();}}
 async function startCheckout(rateId) {
@@ -175,7 +199,7 @@ function renderAccess() {
   $('commandStatusDetail').textContent = active ? 'You are now online' : paused ? 'Your time is safely paused' : 'Insert coins or redeem a voucher';
   $('expiryText').textContent = active && access.expires_at ? `Expires ${new Date(access.expires_at).toLocaleString()}` : paused ? 'Resume whenever you are ready' : 'Insert coins or redeem a voucher';
   $('pauseButton').disabled = !(active || paused);
-  $('pauseLabel').textContent = paused ? 'RESUME INTERNET' : state.portalTheme === 'lite' ? 'PAUSE' : 'PAUSE & DISCONNECT';
+  $('pauseLabel').textContent = paused ? 'RESUME INTERNET' : state.portalTheme === 'lite'||GAME_THEMES[state.portalTheme]||state.portalTheme==='ad-showcase' ? 'PAUSE' : 'PAUSE & DISCONNECT';
 }
 function escapeHtml(value) { return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[char]); }
 function configureStations() {
@@ -186,6 +210,7 @@ function configureStations() {
   state.machineId = requested?.id || Number(state.context.selected_machine_id || 0) || machines[0]?.id || null;
   if (state.machineId) $('machineSelect').value = String(state.machineId);
   $('stationPicker').classList.toggle('hidden', machines.length <= 1 || Boolean(requested) || Boolean(state.context.selected_machine_id));
+  document.body.classList.toggle('portal-has-picker',!$('stationPicker').classList.contains('hidden'));
   $('coinButton').disabled = !state.machineId;
   document.body.dataset.stationState = machines.length ? 'online' : 'offline';
   if (!machines.length) { setPortalState('offline'); notice('The coin station is offline. Voucher access is still available.', true); }
