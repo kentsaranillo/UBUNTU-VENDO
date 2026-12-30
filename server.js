@@ -275,7 +275,6 @@ CREATE TABLE IF NOT EXISTS events (
   await ensureColumn('zones', 'updated_at', "TEXT NOT NULL DEFAULT ''");
   await ensureColumn('zones', 'default_machine_id', 'INTEGER');
   await ensureColumn('zones', 'description', "TEXT NOT NULL DEFAULT ''");
-  await db.prepare(`UPDATE zones SET updated_at=? WHERE updated_at=''`).run(nowIso());
   await db.exec(`
 CREATE TABLE IF NOT EXISTS device_identities (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -448,8 +447,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     const observation=require('./tools/paid-access-observation').read(fs,process.env.ACCESS_OBSERVATION_FILE);return observation.available?observation.allowed:null;
   }});
   if(process.platform==='linux'&&process.env.COIN_TRACE_GATEWAY_OBSERVER!=='0')coinTraceObserver.start();
-  await db.prepare(`UPDATE access_entitlements SET identity_id=(SELECT d.id FROM device_identities d WHERE d.zone_id=access_entitlements.zone_id AND d.last_mac=access_entitlements.client_mac ORDER BY d.updated_at DESC LIMIT 1) WHERE identity_id IS NULL`).run();
-  await db.prepare(`INSERT OR IGNORE INTO device_mac_history(identity_id,zone_id,mac,first_seen_at,last_seen_at) SELECT id,zone_id,last_mac,created_at,updated_at FROM device_identities`).run();
+  // Device context owns association/history repair. Startup must not rewrite
+  // existing customer records during a guarded application update.
   const seedSetting = db.prepare(`INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING`);
   await seedSetting.run('brand_name', 'KingsOS WiFi');
   await seedSetting.run('currency', 'PHP');
@@ -466,7 +465,6 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   await seedSetting.run('portal_insert_sound_url', '');
   await seedSetting.run('portal_coin_sound_url', '');
   await seedSetting.run('auto_pause_reconnect_enabled', '1');
-  await db.prepare("UPDATE settings SET value='battle-royale',updated_at=? WHERE key='portal_theme' AND value NOT IN ('battle-royale','neon','ad-showcase','lite')").run(nowIso());
   await seedSetting.run('network_wan_if', process.env.WAN_IF || '');
   await seedSetting.run('multi_wan_enabled', '0');
   await seedSetting.run('multi_wan_config', '[]');
@@ -490,9 +488,9 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   await seedSetting.run('global_user_speed_enabled', '0');
   await seedSetting.run('global_user_download_mbps', '5');
   await seedSetting.run('global_user_upload_mbps', '5');
-  const defaultZone = await db.prepare(`INSERT INTO zones(code,name,subnet,gateway,dhcp_start,dhcp_end,netmask)
-  VALUES('zone-main','Main Hotspot',?,?,?,?,?)
-  ON CONFLICT(code) DO NOTHING RETURNING id`).get(HOTSPOT_SUBNET, HOTSPOT_ADDRESS, DHCP_START, DHCP_END, HOTSPOT_NETMASK)
+  const defaultZone = await db.prepare(`INSERT INTO zones(code,name,subnet,gateway,dhcp_start,dhcp_end,netmask,updated_at)
+  VALUES('zone-main','Main Hotspot',?,?,?,?,?,?)
+  ON CONFLICT(code) DO NOTHING RETURNING id`).get(HOTSPOT_SUBNET, HOTSPOT_ADDRESS, DHCP_START, DHCP_END, HOTSPOT_NETMASK,nowIso())
     ||await db.prepare("SELECT id FROM zones WHERE code='zone-main'").get();
   const zoneId = Number(defaultZone.id);
   if (!(await db.prepare('SELECT 1 FROM rates LIMIT 1').get())) {
@@ -1286,7 +1284,6 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     }
   };
   const PORTAL_THEMES = new Set(Object.keys(PORTAL_THEME_PRESETS));
-  await db.prepare("UPDATE settings SET value='lite',updated_at=? WHERE key='portal_theme' AND value LIKE 'command-%'").run(nowIso());
   async function publicBranding() {
     const placeholders = PUBLIC_SETTING_KEYS.map(() => '?').join(',');
     const values = Object.fromEntries((await db.prepare(`SELECT key,value FROM settings WHERE key IN (${placeholders})`).all(...PUBLIC_SETTING_KEYS)).map(item => [item.key, item.value]));
@@ -2261,7 +2258,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         return textResponse(res,200,JSON.stringify(captivePayload(state,PORTAL_URL)),'application/captive+json');
       }
       if (method === 'GET' && (pathname === '/' || pathname === '/portal')) {
-        const portalTheme = (await db.prepare("SELECT value FROM settings WHERE key='portal_theme'").get())?.value || 'battle-royale';
+        const savedTheme = (await db.prepare("SELECT value FROM settings WHERE key='portal_theme'").get())?.value;
+        const portalTheme=PORTAL_THEMES.has(savedTheme)?savedTheme:'battle-royale';
         const litePortal=portalTheme==='lite';
         return sendFile(req, res, path.join(PUBLIC_DIR, 'portal.html'), {
           litePortal,portalTheme

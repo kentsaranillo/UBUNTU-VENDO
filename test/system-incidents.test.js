@@ -14,5 +14,6 @@ test('incidents require repeated failures and recoveries, notify once and audit 
  await i.sample(sample(true));assert.equal((await i.list()).length,0);await i.sample(sample(true));await i.sample(sample(true));assert.equal(events.length,1);assert.equal((await i.list())[0].occurrences,1);
  await i.acknowledge('station:1','owner',15);assert.equal((await i.list())[0].acknowledged_by,'owner');await i.sample(sample(false));await i.sample(sample(false));assert.equal((await i.list())[0].state,'open');await i.sample(sample(false));assert.equal((await i.list())[0].state,'resolved');assert.equal(events.length,2,'muted recovery remains in incident history without duplicate notification');
  await i.sample(sample(true));await i.sample(sample(true));assert.equal((await i.list())[0].occurrences,2);assert.equal((await i.list())[0].acknowledged_by,null);
+ const wan=bad=>[{key:'wan:1',bad,severity:'warning',cause:'WAN unavailable',action:'Check ISP'}];await i.sample(wan(true));await i.sample(wan(true));for(let n=0;n<5;n++)await i.sample(wan(false));const recoveries=events.filter(e=>e[1]==='system.incident_recovered');assert.equal(recoveries.length,1);assert.equal(recoveries[0][2],'Recovered: WAN unavailable');
  }finally{await pg.close();}
 });

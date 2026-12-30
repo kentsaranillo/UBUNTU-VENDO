@@ -40,7 +40,7 @@ function createIncidents(db,{now=Date.now,event=async()=>{}}={}){
     occurrences=system_incidents.occurrences+CASE WHEN $11 THEN 1 ELSE 0 END,
     acknowledged_by=CASE WHEN $11 THEN NULL ELSE system_incidents.acknowledged_by END,acknowledged_at=CASE WHEN $11 THEN NULL ELSE system_incidents.acknowledged_at END`,
     [o.key,o.severity,o.cause,o.action,state,bad,good,at,opening?at:null,opening?1:0,opening,closing]);
-   if((opening||closing)&&(!prior?.muted_until||Date.parse(prior.muted_until)<=now()))await event(closing?'info':o.severity==='critical'?'error':'warning','system.incident_'+(closing?'recovered':'opened'),o.cause,{key:o.key,action:o.action});
+   if((opening||closing)&&(!prior?.muted_until||Date.parse(prior.muted_until)<=now()))await event(closing?'info':o.severity==='critical'?'error':'warning','system.incident_'+(closing?'recovered':'opened'),(closing?'Recovered: ':'')+o.cause,{key:o.key,action:o.action});
   });}
  }
  async function list(){return db.all("SELECT * FROM system_incidents WHERE state IN ('open','resolved') ORDER BY CASE state WHEN 'open' THEN 0 ELSE 1 END,last_seen_at DESC LIMIT 100");}

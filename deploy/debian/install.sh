@@ -51,7 +51,7 @@ done
 # The native entry point must enforce the same read-only network checks too.
 HOTSPOT_CIDR="$HOTSPOT_CIDR" HOTSPOT_ADDRESS="$HOTSPOT_ADDRESS" HOTSPOT_SUBNET="$HOTSPOT_SUBNET" HOTSPOT_PREFIX="$HOTSPOT_PREFIX" HOTSPOT_NETMASK="$HOTSPOT_NETMASK" DHCP_START="$DHCP_START" DHCP_END="$DHCP_END" \
   bash "$SOURCE_DIR/install.sh" --check --wan-if "$WAN_IF" --customer-if "$CUSTOMER_IF" --management-cidr "$MANAGEMENT_CIDR" --mode "$HOTSPOT_MODE"
-packages='ca-certificates curl rsync openssl xz-utils dnsmasq nftables conntrack iproute2 iputils-ping kmod sudo ppp pppoe postgresql postgresql-client util-linux python3 python3-cryptography'
+packages='ca-certificates curl rsync openssl xz-utils dnsmasq nftables conntrack iproute2 iputils-ping kmod sudo ppp pppoe postgresql postgresql-client util-linux mount busybox python3 python3-cryptography'
 [ "$HOTSPOT_MODE" != wifi ] || packages="$packages hostapd iw"
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages

@@ -456,6 +456,59 @@ class RecoveryTest(unittest.TestCase):
         self.assertEqual(files["data/paymongo.key"], b"payment-secret")
         self.assertEqual(files["data/portal-assets/logo.png"], b"customer-logo")
 
+    def remote_fixture(self):
+        remote = self.root / "remote"
+        remote.mkdir()
+        self.context["roots"]["remote"] = remote
+        (remote / "network.json").write_text('{"id":"0123456789abcdef","server_ip":"172.30.250.1"}')
+        (remote / "joined-networks.json").write_text('{"a123456789abcdef":{"addresses":["172.29.0.2/24"]}}')
+        self.remote_runtime_files = ("status.json", "job.json", "active-request.json", "firewall.nft",
+                                     "status.tmp", "job.tmp", "active-request.tmp", "joined-networks.tmp", "network.tmp")
+        for name in self.remote_runtime_files:
+            (remote / name).write_text("runtime state")
+        return remote
+
+    def test_remote_status_refresh_and_identical_membership_replace_do_not_fail(self):
+        remote = self.remote_fixture()
+        nested = remote / "saved-configuration"
+        nested.mkdir()
+        (nested / "status.json").write_text("durable nested configuration")
+        (remote / "identity.config").write_text("durable identity configuration")
+        joined = (remote / "joined-networks.json").read_bytes()
+        def runner(args, **kwargs):
+            result = self.fake_run(args, **kwargs)
+            if "pg_dump" in args:
+                for name in self.remote_runtime_files:
+                    (remote / name).write_text("new runtime state")
+                # This is the same atomic rename used by remote-access.refresh.
+                (remote / "joined-networks.tmp").write_bytes(joined)
+                os.replace(remote / "joined-networks.tmp", remote / "joined-networks.json")
+            return result
+        self.context["runner"] = runner
+        output = self.bundle()
+        files = self.members(output["path"])
+        for name in self.remote_runtime_files:
+            self.assertNotIn("remote/" + name, files)
+        self.assertEqual(files["remote/joined-networks.json"], joined)
+        self.assertIn("remote/network.json", files)
+        self.assertEqual(files["remote/identity.config"], b"durable identity configuration")
+        self.assertEqual(files["remote/saved-configuration/status.json"], b"durable nested configuration")
+        self.assertEqual(files["data/subscriber-encryption.key"], bytes(range(32)))
+
+    def test_remote_durable_network_configuration_change_fails_closed(self):
+        remote = self.remote_fixture()
+        network = remote / "network.json"
+        changed = '{"id":"0123456789abcdef","server_ip":"172.30.250.9"}'
+        self.assert_snapshot_change_rejected(lambda: network.write_text(changed))
+        self.assertEqual(network.read_text(), changed)
+
+    def test_remote_membership_content_change_fails_closed(self):
+        remote = self.remote_fixture()
+        joined = remote / "joined-networks.json"
+        changed = '{"b123456789abcdef":{"addresses":[]}}'
+        self.assert_snapshot_change_rejected(lambda: joined.write_text(changed))
+        self.assertEqual(joined.read_text(), changed)
+
     def test_durable_file_removed_during_dump_fails_closed(self):
         upload = self.root / "data/portal-assets/logo.png"
         self.assert_snapshot_change_rejected(upload.unlink)
@@ -549,6 +602,26 @@ class RecoveryTest(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(cluster.stat().st_mode), 0o700)
             self.assertEqual(stat.S_IMODE(data.stat().st_mode), 0o700)
             self.assertEqual(stat.S_IMODE(key.stat().st_mode), 0o600)
+
+    @unittest.skipIf(os.name == "nt", "POSIX umask and file permission semantics")
+    def test_private_identity_files_readable_under_umask_077_without_exposing_secrets(self):
+        directory = self.root / "private-etc"
+        directory.mkdir(mode=0o755)
+        secret = directory / "recovery-secret"
+        r._write(secret, b"must remain private")
+        before = secret.stat()
+        previous = os.umask(0o077)
+        try:
+            r._private_identity_files(directory, 999, 998)
+        finally:
+            os.umask(previous)
+        for name in ("passwd", "group", "nsswitch.conf", "hosts"):
+            self.assertEqual(stat.S_IMODE((directory / name).stat().st_mode), 0o644)
+        self.assertIn("postgres:x:999:998:", (directory / "passwd").read_text())
+        self.assertIn("postgres:x:998:", (directory / "group").read_text())
+        self.assertEqual(secret.read_bytes(), b"must remain private")
+        self.assertEqual(stat.S_IMODE(secret.stat().st_mode), 0o600)
+        self.assertEqual(secret.stat().st_mtime_ns, before.st_mtime_ns)
 
     def test_private_postgres_disk_guard_rejects_before_creating_cluster(self):
         payload = self.job / "insufficient-disk"

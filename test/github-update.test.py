@@ -50,6 +50,15 @@ class UpdaterTest(unittest.TestCase):
             p = patch.object(u, key, self.root / key)
             p.start(); self.addCleanup(p.stop)
             getattr(u, key).mkdir()
+        p = patch.object(u, 'POSTGRES_BIN_ROOT', self.root / 'postgresql')
+        p.start(); self.addCleanup(p.stop)
+        binaries = u.POSTGRES_BIN_ROOT / '18/bin'
+        binaries.mkdir(parents=True)
+        for name in ('initdb', 'pg_ctl', 'createuser', 'createdb'):
+            (binaries / name).write_text('# fixture executable')
+            (binaries / name).chmod(0o755)
+        p = patch.object(u.shutil, 'which', side_effect=lambda name, path=None: '/usr/bin/' + name)
+        p.start(); self.addCleanup(p.stop)
         (u.APP / 'erp').mkdir()
         (u.APP / 'erp/app.js').write_text('old retired app')
         (u.APP / 'erp/local-note.txt').write_text('preserve local note')
@@ -309,6 +318,31 @@ class UpdaterTest(unittest.TestCase):
         self.assertEqual(self.status()['phase'], 'failed')
         self.assertIn('bootstrap', self.status()['message'])
         self.assertFalse(any(args[:2] == ['systemctl', 'stop'] for args in self.commands))
+
+    def test_missing_busybox_and_mount_refuse_before_stopping_core_services(self):
+        with patch.object(u.shutil, 'which', side_effect=lambda name, path=None: None if name in ('busybox', 'mount') else '/usr/bin/' + name):
+            u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'failed')
+        self.assertIn('Local test/recovery prerequisites', self.status()['message'])
+        self.assertIn('busybox', self.status()['message'])
+        self.assertIn('mount', self.status()['message'])
+        self.assertFalse(any(args[:2] == ['systemctl', 'stop'] for args in self.commands))
+        self.assertEqual((u.APP / 'server.js').read_text(), 'old code')
+        self.assertFalse((u.STATE / 'recovery.json').exists())
+
+    def test_missing_postgresql_server_binaries_refuse_before_maintenance(self):
+        (u.POSTGRES_BIN_ROOT / '18/bin/initdb').unlink()
+        u.perform(self.job)
+        self.assertEqual(self.status()['phase'], 'failed')
+        self.assertIn('PostgreSQL server tools', self.status()['message'])
+        self.assertFalse(any(args[:2] == ['systemctl', 'stop'] for args in self.commands))
+        self.assertEqual((u.APP / 'server.js').read_text(), 'old code')
+
+    def test_rehearsal_tools_are_resolved_only_from_the_fixed_system_path(self):
+        with patch.object(u.shutil, 'which', return_value='/usr/bin/fixture') as which:
+            u.operations_ready()
+        self.assertEqual({call.args[0] for call in which.call_args_list}, set(u.OPERATIONS_TOOLS))
+        self.assertTrue(all(call.kwargs.get('path') == u.SAFE_PATH for call in which.call_args_list))
 
     def test_low_disk_space_refuses_without_deleting_recovery_files(self):
         old = u.BACKUPS / 'existing.dump'

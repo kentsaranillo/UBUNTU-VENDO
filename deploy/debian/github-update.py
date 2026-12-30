@@ -44,6 +44,9 @@ OPERATIONS_TMPFILES = Path('/etc/tmpfiles.d/kingsos-operations.conf')
 OPERATIONS_STATE = Path('/var/lib/kingsos-operations')
 OPERATIONS_REQUESTS = Path('/run/debian-vendoos/operations-requests')
 OPERATIONS_FILES = ('tools/system-rehearsal.py', 'tools/recovery-system.py', 'test/fixtures/system-rehearsal/runner.cjs', 'deploy/debian/kingsos-operations-tmpfiles.conf')
+SAFE_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
+OPERATIONS_TOOLS = ('unshare', 'mount', 'findmnt', 'ip', 'nft', 'dnsmasq', 'busybox', 'curl', 'openssl', 'node', 'python3', 'runuser', 'psql', 'pg_dump', 'pg_restore')
+POSTGRES_BIN_ROOT = Path('/usr/lib/postgresql')
 RUNTIME_TABLES = {'admin_sessions', 'events', 'network_telemetry', 'network_worker_state', 'subscriber_runtime', 'system_incidents', 'coin_trace_events'}
 VOLATILE_COLUMNS = {'machines': {'last_seen_at', 'ip_address', 'updated_at', 'last_status_json'},
                     'access_entitlements': {'bytes_in', 'bytes_out'}}
@@ -181,6 +184,15 @@ def operations_ready():
                 stream.flush()
         except OSError:
             raise ValueError('The updater sandbox needs the Operations worker bootstrap before this release can be installed.') from None
+    missing = [name for name in OPERATIONS_TOOLS if not shutil.which(name, path=SAFE_PATH)]
+    if missing:
+        raise ValueError('Local test/recovery prerequisites are missing: ' + ', '.join(missing) + '. Install these fixed tools through maintenance package setup before updating.')
+    postgres_ready = any(re.fullmatch(r'[0-9]{1,2}', version.name) and int(version.name) >= 15
+                         and all((version / 'bin' / tool).is_file() and os.access(version / 'bin' / tool, os.X_OK)
+                                 for tool in ('initdb', 'pg_ctl', 'createuser', 'createdb'))
+                         for version in POSTGRES_BIN_ROOT.glob('*'))
+    if not postgres_ready:
+        raise ValueError('Local test/recovery prerequisites need PostgreSQL server tools version 15 or newer. Prepare them before updating; no services were stopped.')
     try: run(['python3', '-c', 'from cryptography.fernet import Fernet'])
     except subprocess.CalledProcessError:
         raise ValueError('Install python3-cryptography before updating the recovery worker.') from None

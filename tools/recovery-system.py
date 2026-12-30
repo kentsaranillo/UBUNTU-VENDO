@@ -39,6 +39,8 @@ MAX_MANIFEST = 16 * 1024**2
 EXCLUDE_SOURCE = {".git", "node_modules", "data", "backups", "output", ".pio", ".venv",
                   "__pycache__", ".pytest_cache", ".playwright-cli", "my-app"}
 EXCLUDE_DATA = {"postgres-cutover.pause", "node_modules", ".cache", "tmp", "cache"}
+REMOTE_RUNTIME_FILES = {"status.json", "job.json", "active-request.json", "firewall.nft",
+                        "status.tmp", "job.tmp", "active-request.tmp", "joined-networks.tmp", "network.tmp"}
 PREFIXES = {"source", "data", "config", "system", "zerotier", "remote", "operations"}
 DATABASE = "database/vendo.dump"
 ESSENTIAL_TABLES = {"settings", "zones", "machines", "rates", "access_entitlements"}
@@ -353,6 +355,10 @@ def _walk(root, prefix):
             if (current / name).is_symlink():
                 raise RecoveryError("Symbolic links are not supported in recovery inputs")
         for name in sorted(files):
+            if prefix == "remote" and current == root and name in REMOTE_RUNTIME_FILES:
+                # Exact worker status/derived rules and known atomic-write
+                # staging files, never durable network.json or nested assets.
+                continue
             if prefix == "system/units" and current == root and not name.startswith(("vendo", "debian-vendoos", "kingsos")):
                 continue
             if prefix in {"system/sysctl.d", "system/udev-rules", "system/dnsmasq.d"} and not any(tag in name for tag in ("vendo", "kingsos")):
@@ -380,6 +386,14 @@ def _fingerprint(info):
     return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns if os.name != "nt" else 0)
 
 
+def _content_identity(identity):
+    return identity is not None and identity[0] == "content"
+
+
+def _same_stat(info, expected):
+    return info.st_size == expected[2] if _content_identity(expected) else _fingerprint(info) == expected
+
+
 def _inventory(context, roots):
     """A durable-file boundary around the SQL snapshot, without locking web writes."""
     try:
@@ -392,7 +406,14 @@ def _inventory(context, roots):
             info = file.stat(follow_symlinks=False)
             if not stat.S_ISREG(info.st_mode):
                 raise RecoveryError("Durable recovery files changed during the snapshot; retry the bundle")
-            captured[name] = _fingerprint(info)
+            if name == "remote/joined-networks.json":
+                # refresh() atomically rewrites this durable membership cache
+                # even when unchanged. Keep its bytes, allowing only identical
+                # replacement; a join/leave/address-content change still fails.
+                content = _read(file, 1024**2)
+                captured[name] = ("content", 0, len(content), 0, hashlib.sha256(content).hexdigest())
+            else:
+                captured[name] = _fingerprint(info)
         masks = {}
         for prefix, root in roots.items():
             if prefix == "system/units" and root.is_dir():
@@ -448,7 +469,7 @@ def _add_file(tar, name, file, guard=None, expected=None):
         before = os.fstat(stream.fileno())
         if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_FILE:
             raise RecoveryError("Recovery input must be a bounded regular file")
-        if expected is not None and _fingerprint(before) != expected:
+        if expected is not None and not _same_stat(before, expected):
             raise RecoveryError("Durable recovery files changed during the snapshot; retry the bundle")
         digest = hashlib.sha256()
         class HashedReader:
@@ -462,7 +483,10 @@ def _add_file(tar, name, file, guard=None, expected=None):
         info.size, info.mode = before.st_size, 0o600
         tar.addfile(info, HashedReader())
         after = os.fstat(stream.fileno())
-        if _fingerprint(before) != _fingerprint(after):
+        if _content_identity(expected):
+            if digest.hexdigest() != expected[4]:
+                raise RecoveryError("Durable recovery files changed during the snapshot; retry the bundle")
+        elif _fingerprint(before) != _fingerprint(after):
             raise RecoveryError("Recovery input changed while it was copied")
         return {"path": name, "bytes": info.size, "sha256": digest.hexdigest()}
 
@@ -686,13 +710,16 @@ def _digest(path, *, expected=None, guard=None):
         before = os.fstat(stream.fileno())
         if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_TOTAL:
             raise RecoveryError("Recovery digest input must be a bounded regular file")
-        if expected is not None and _fingerprint(before) != expected:
+        if expected is not None and not _same_stat(before, expected):
             raise RecoveryError("Durable recovery files changed during the snapshot; retry the bundle")
         for chunk in iter(lambda: stream.read(1024**2), b""):
             if guard:
                 guard.check()
             result.update(chunk)
-        if _fingerprint(before) != _fingerprint(os.fstat(stream.fileno())):
+        if _content_identity(expected):
+            if result.hexdigest() != expected[4]:
+                raise RecoveryError("Durable recovery files changed during the snapshot; retry the bundle")
+        elif _fingerprint(before) != _fingerprint(os.fstat(stream.fileno())):
             raise RecoveryError("Recovery input changed while it was checked")
     return result.hexdigest()
 
@@ -839,6 +866,25 @@ def _private_postgres_storage(payload, socket, uid, gid, *, source_database_byte
     return cluster, socket, guard
 
 
+def _private_identity_files(directory, uid, gid):
+    """The private postgres UID must read these four nonsecret NSS files.
+
+    The operations service deliberately keeps umask 0077 for recovery secrets;
+    override it only on these freshly-created identity files, never a directory
+    tree or archived keys.
+    """
+    directory = _safe_path(directory)
+    files = {
+        "passwd": f"root:x:0:0:root:/root:/bin/sh\npostgres:x:{uid}:{gid}:postgres:/var/lib/postgresql:/bin/sh\n",
+        "group": f"root:x:0:\npostgres:x:{gid}:\n",
+        "nsswitch.conf": "passwd: files\ngroup: files\nhosts: files\n",
+        "hosts": "127.0.0.1 localhost\n",
+    }
+    for name, value in files.items():
+        path = _write(directory / name, value.encode())
+        os.chmod(path, 0o644)
+
+
 def _drill_child(request_path):
     """Internal trusted subprocess: new namespaces are checked before any action."""
     if os.geteuid() != 0 or sys.platform != "linux":
@@ -864,10 +910,7 @@ def _drill_child(request_path):
             mount("-t", "tmpfs", "-o", "mode=0755,nosuid,nodev", "tmpfs", path)
     # Recreate only operating-system identities; never expose host environment,
     # DB sockets, service manager sockets, credentials or customer network links.
-    Path("/etc/passwd").write_text(f"root:x:0:0:root:/root:/bin/sh\npostgres:x:{uid}:{gid}:postgres:/var/lib/postgresql:/bin/sh\n")
-    Path("/etc/group").write_text(f"root:x:0:\npostgres:x:{gid}:\n")
-    Path("/etc/nsswitch.conf").write_text("passwd: files\ngroup: files\nhosts: files\n")
-    Path("/etc/hosts").write_text("127.0.0.1 localhost\n")
+    _private_identity_files(Path("/etc"), uid, gid)
     mount("--bind", app, app)
     mount("-o", "remount,bind,ro", app)
     for path in ("/usr", "/boot", "/var/backups"):
@@ -961,8 +1004,10 @@ def pitr_plan(context):
     return {"status": status, "staged_configuration": str(staged), "archive_directory": str(pitr / "wal"),
             "maintenance_required": not status["enabled"], "applied": False,
             "steps": ["Review the staged configuration and free space with the owner.",
-                      "Copy configuration into the active cluster conf.d during a maintenance window.",
-                      "Restart PostgreSQL only after arranging the shared service maintenance window.",
+                      "During approved maintenance, install the staged file into the reviewed active cluster conf.d as postgres:postgres mode 0640; the root-only staged file is not an active configuration.",
+                      "Prepare only the new WAL directory as postgres:postgres mode 0700. Review minimal traversal-only PostgreSQL ACLs on restrictive parent directories; do not chown or open the existing backup tree.",
+                      "Before any restart, test as the postgres OS user that the installed configuration and archive helper are readable, every archive-path parent is traversable, and a new private probe can be created, fsynced, read and removed in the WAL directory. Do not test using an active or incomplete WAL segment.",
+                      "Restart PostgreSQL only after these permission tests pass and the owner has arranged the shared service maintenance window.",
                       "Confirm WAL archival succeeds, then take a bounded base backup and isolated restore drill.",
                       "Copy the complete base backup, WAL chain and server configuration to encrypted off-server storage."]}
 
