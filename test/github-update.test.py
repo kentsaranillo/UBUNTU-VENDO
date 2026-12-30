@@ -27,12 +27,15 @@ class UpdaterTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for key in ('APP', 'STATE', 'BACKUPS', 'UNITS'):
+        for key in ('APP', 'STATE', 'BACKUPS', 'UNITS', 'REQUESTS', 'PROCESSING'):
             p = patch.object(u, key, self.root / key)
             p.start()
             self.addCleanup(p.stop)
             getattr(u, key).mkdir()
         (u.STATE / 'status').mkdir()
+        (u.STATE / 'pending').mkdir()
+        p = patch.object(u, 'DEPLOYMENT_LOCK', self.root / 'deployment.lock')
+        p.start(); self.addCleanup(p.stop)
         (u.APP / 'server.js').write_text('old code')
         (u.APP / 'firmware').mkdir()
         (u.APP / 'firmware/private.bin').write_text('keep firmware')
@@ -73,8 +76,9 @@ class UpdaterTest(unittest.TestCase):
         self.pause = self.root / 'postgres-cutover.pause'
         self.verify_vendo = u.verify_vendo
         self.verify_workers = u.verify_workers
-        def atomic(file, value):
+        def atomic(file, value, private=False):
             file.write_text(json.dumps(value))
+            if private: file.chmod(0o600)
         def download(url, target=None, **kwargs):
             if target:
                 shutil.copyfile(self.archive, target)
@@ -166,6 +170,21 @@ class UpdaterTest(unittest.TestCase):
             shutil.copy2(stage / name, target)
         return stage
 
+    def init_marker(self):
+        marker = u.STATE / 'operations-init.json'
+        u.atomic(marker, {'id': self.job['id'], 'new_operations': ['kingsos-operations.path', 'kingsos-operations.timer']}, private=True)
+        return marker
+
+    def ready_heartbeat(self):
+        (u.OPERATIONS_STATE / 'summary.json').write_text(json.dumps({
+            'worker_ready': True, 'updated_at': u.datetime.now(u.timezone.utc).isoformat()}))
+
+    def worker_main(self):
+        # The root entry guard is mocked; the private marker retains the real
+        # test UID. Flock itself and all temporary file operations are real.
+        actual = os.geteuid()
+        with patch.object(u.os, 'geteuid', side_effect=[0, actual]): u.main()
+
     def test_success_preserves_firmware_and_saves_database(self):
         previous = os.umask(0o027)
         try:
@@ -194,6 +213,20 @@ class UpdaterTest(unittest.TestCase):
         for unit in u.RETIRED_RADIUS_UNITS:
             self.assertIn(['systemctl', 'disable', '--now', unit], self.commands)
         self.assertFalse(any(args[:2] == ['systemctl', 'enable'] and any('subscriber' in a or 'monitor' in a for a in args) for args in self.commands))
+
+    def test_new_source_directories_readable_under_restrictive_umask_existing_modes_unchanged(self):
+        public = u.APP / 'public'
+        public.mkdir()
+        public.chmod(0o711)
+        self.make_archive({'public/new/deep/icon.svg': '<svg></svg>'})
+        previous = os.umask(0o027)
+        try: u.perform(self.job)
+        finally: os.umask(previous)
+        self.assertEqual(self.status()['phase'], 'complete')
+        self.assertEqual(public.stat().st_mode & 0o777, 0o711)
+        for directory in (public / 'new', public / 'new/deep'):
+            self.assertEqual(directory.stat().st_mode & 0o777, 0o755)
+        self.assertEqual((public / 'new/deep/icon.svg').stat().st_mode & 0o777, 0o644)
 
     def test_failed_health_restores_source_dependencies_units_and_clears_guard(self):
         with patch.object(u, 'healthy', side_effect=[RuntimeError('unhealthy'), None]):
@@ -358,6 +391,8 @@ class UpdaterTest(unittest.TestCase):
         u.perform(self.job)
         self.assertEqual(self.status()['phase'], 'complete')
         self.assertFalse(any(args[:3] == ['systemctl', 'enable', '--now'] and any(a.startswith('kingsos-operations.') for a in args) for args in self.commands))
+        self.assertFalse((u.STATE / 'operations-init.json').exists())
+        self.assertNotIn(['systemctl', 'start', 'kingsos-operations.service'], self.commands)
 
     def test_only_new_operations_triggers_are_enabled(self):
         for unit in ('kingsos-operations.path', 'kingsos-operations.timer'):
@@ -367,6 +402,68 @@ class UpdaterTest(unittest.TestCase):
         self.assertEqual(self.status()['phase'], 'complete')
         for unit in ('kingsos-operations.path', 'kingsos-operations.timer'):
             self.assertIn(['systemctl', 'enable', '--now', unit], self.commands)
+        marker = u.STATE / 'operations-init.json'
+        self.assertEqual(marker.stat().st_mode & 0o777, 0o600)
+        self.assertNotIn(['systemctl', 'start', 'kingsos-operations.service'], self.commands)
+
+    @unittest.skipUnless(hasattr(u.fcntl, 'flock'), 'POSIX deployment flock required')
+    def test_first_operations_initialization_runs_only_after_deployment_flock_closes(self):
+        marker = self.init_marker()
+        original = u.run
+        def start(args, **kwargs):
+            if args == ['systemctl', 'start', 'kingsos-operations.service']:
+                with open(u.DEPLOYMENT_LOCK, 'a') as probe:
+                    u.fcntl.flock(probe, u.fcntl.LOCK_EX | u.fcntl.LOCK_NB)
+                self.ready_heartbeat()
+            return original(args, **kwargs)
+        with patch.object(u, 'run', side_effect=start): self.worker_main()
+        self.assertFalse(marker.exists())
+        self.assertEqual(self.commands.count(['systemctl', 'start', 'kingsos-operations.service']), 1)
+
+    @unittest.skipUnless(hasattr(u.fcntl, 'flock'), 'POSIX deployment flock required')
+    def test_pending_operations_initialization_survives_failure_and_retries_next_worker_start(self):
+        marker = self.init_marker()
+        original = u.run
+        attempts = []
+        def start(args, **kwargs):
+            if args == ['systemctl', 'start', 'kingsos-operations.service']:
+                with open(u.DEPLOYMENT_LOCK, 'a') as probe:
+                    u.fcntl.flock(probe, u.fcntl.LOCK_EX | u.fcntl.LOCK_NB)
+                attempts.append(True)
+                if len(attempts) == 1: raise RuntimeError('temporary broker start failure')
+                self.ready_heartbeat()
+            return original(args, **kwargs)
+        with patch.object(u, 'run', side_effect=start):
+            with self.assertRaisesRegex(RuntimeError, 'temporary broker'): self.worker_main()
+            self.assertTrue(marker.exists())
+            self.assertEqual(marker.stat().st_mode & 0o777, 0o600)
+            self.worker_main()
+        self.assertFalse(marker.exists())
+        self.assertEqual(len(attempts), 2)
+
+    def test_disabled_operations_trigger_is_not_started_by_pending_initialization(self):
+        marker = self.init_marker()
+        original = u.run
+        def disabled(args, **kwargs):
+            if args[:3] == ['systemctl', 'is-active', '--quiet']:
+                raise u.subprocess.CalledProcessError(3, args)
+            return original(args, **kwargs)
+        with patch.object(u, 'run', side_effect=disabled): u.initialize_operations()
+        self.assertTrue(marker.exists())
+        self.assertNotIn(['systemctl', 'start', 'kingsos-operations.service'], self.commands)
+        self.assertFalse(any(args[:2] == ['systemctl', 'enable'] for args in self.commands))
+
+    def test_no_fresh_heartbeat_keeps_initialization_marker_for_retry(self):
+        marker = self.init_marker()
+        (u.OPERATIONS_STATE / 'summary.json').write_text('{"worker_ready":true,"updated_at":"2001-01-01T00:00:00Z"}')
+        with self.assertRaisesRegex(RuntimeError, 'fresh ready heartbeat'): u.initialize_operations()
+        self.assertTrue(marker.exists())
+
+    def test_untrusted_pending_initialization_marker_cannot_start_services(self):
+        marker = self.init_marker()
+        marker.chmod(0o644)
+        with self.assertRaisesRegex(ValueError, 'Unsafe pending Operations'): u.initialize_operations()
+        self.assertNotIn(['systemctl', 'start', 'kingsos-operations.service'], self.commands)
 
     def test_paid_access_and_kernel_counters_are_protected(self):
         before = copy.deepcopy(self.snapshot)

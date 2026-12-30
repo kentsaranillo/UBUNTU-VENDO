@@ -27,6 +27,7 @@ STATE = Path('/var/lib/vendoos-updater')
 BACKUPS = Path('/var/backups/debian-vendoos')
 REQUESTS = Path('/run/debian-vendoos/update-requests')
 PROCESSING = Path('/run/debian-vendoos/update-processing')
+DEPLOYMENT_LOCK = Path('/run/vendoos-deployment.lock')
 UNITS = Path('/etc/systemd/system')
 SERVICES = ['debian-vendoos', 'vendo-access-sync', 'vendo-vlan-sync', 'vendo-multiwan']
 UNIT_FILES = [name + '.service' for name in SERVICES] + ['vendo-dnsmasq.service', 'vendo-update.service', 'vendo-update.path', 'vendo-remote.service', 'vendo-remote.path', 'vendo-remote.timer', 'vendo-network-monitor.service', 'vendo-acs-reconcile.service', 'vendo-streaming-dns.service', 'vendo-network.service', 'vendo-firewall.service', 'vendo-subscriber-worker.service', 'vendo-subscriber-engine.service', 'vendo-subscriber-install.service', 'vendo-restore.service', 'vendo-restore.path', 'kingsos-operations.service', 'kingsos-operations.path', 'kingsos-operations.timer']
@@ -489,14 +490,15 @@ def restore_radius(job):
         run(['systemctl', 'start' if state['active'] else 'stop', unit])
 
 
-def atomic(file, value):
+def atomic(file, value, private=False):
     temporary = file.with_suffix('.tmp')
     with open(temporary, 'w', encoding='utf8') as stream:
+        if private: os.fchmod(stream.fileno(), 0o600)
         json.dump(value, stream)
         stream.flush()
         os.fsync(stream.fileno())
-    os.chmod(temporary, 0o640)
-    os.chown(temporary, 0, grp.getgrnam('vendo').gr_gid)
+    os.chmod(temporary, 0o600 if private else 0o640)
+    os.chown(temporary, 0, 0 if private else grp.getgrnam('vendo').gr_gid)
     os.replace(temporary, file)
     directory = os.open(file.parent, os.O_RDONLY | os.O_DIRECTORY)
     try:
@@ -642,16 +644,50 @@ def finish_verified(job, recovery=False):
         if release.get('commit') != job['commit']: raise RuntimeError('Verified release identity changed; administrator review is required.')
         healthy(job['port'], job.get('restart_services'))
         verify_vendo(job['port'])
+    if job.get('new_operations'):
+        atomic(STATE / 'operations-init.json', {'id': job['id'], 'new_operations': job['new_operations']}, private=True)
     clear_pause(job)
     restore_timers(job)
     for unit in job.get('new_operations', []):
         if unit not in ('kingsos-operations.path', 'kingsos-operations.timer'): raise ValueError('Unexpected operations unit in recovery intent.')
         run(['systemctl', 'enable', '--now', unit])
-    if job.get('new_operations'): run(['systemctl', 'start', 'kingsos-operations.service'])
     report(job, 'complete', 100, 'Update installed; health, fresh worker and preservation checks passed.', version=job['version'], backup=job['database_backup'],
            changed_files=job['changed_files'], affected_services=job['affected_services'], restarted_services=job['restart_services'],
            preservation_verified=True, backup_validated='archive_read')
     remove_journal()
+
+
+def initialize_operations():
+    """Retry the first broker heartbeat only after the deployment flock closes."""
+    marker = STATE / 'operations-init.json'
+    try: info = marker.lstat()
+    except FileNotFoundError: return
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o600 or info.st_size > 4096:
+        raise ValueError('Unsafe pending Operations initialization marker; administrator review is required.')
+    pending = json.loads(marker.read_text())
+    units = pending.get('new_operations') if isinstance(pending, dict) else None
+    if not isinstance(units, list) or not 1 <= len(units) <= 2 or any(not isinstance(unit, str) for unit in units) or len(set(units)) != len(units) or any(unit not in ('kingsos-operations.path', 'kingsos-operations.timer') for unit in units) or not isinstance(pending.get('id'), str) or not re.fullmatch(r'[a-f0-9]{32}', pending['id']):
+        raise ValueError('Invalid pending Operations initialization marker; administrator review is required.')
+    # Do not override a subsequently disabled trigger. A later explicit updater
+    # run can retry the marker after the operator has enabled both triggers.
+    try: run(['systemctl', 'is-active', '--quiet', 'kingsos-operations.path', 'kingsos-operations.timer'], timeout=10)
+    except subprocess.CalledProcessError: return
+    started = time.time()
+    run(['systemctl', 'start', 'kingsos-operations.service'], timeout=120)
+    try:
+        summary = json.loads((OPERATIONS_STATE / 'summary.json').read_text())
+        updated = datetime.fromisoformat(str(summary.get('updated_at', '')).replace('Z', '+00:00'))
+        if updated.tzinfo is None: updated = updated.replace(tzinfo=timezone.utc)
+        if summary.get('worker_ready') is not True or updated.timestamp() < started:
+            raise ValueError()
+    except (OSError, ValueError, TypeError, AttributeError):
+        # A different root operation can win the flock between release and start.
+        # Keep the durable marker rather than claiming its no-op exit initialized.
+        raise RuntimeError('Operations initialization has no fresh ready heartbeat; it will retry.') from None
+    marker.unlink()
+    descriptor = os.open(STATE, os.O_RDONLY | os.O_DIRECTORY)
+    try: os.fsync(descriptor)
+    finally: os.close(descriptor)
 
 
 def healthy(port, services=None):
@@ -715,11 +751,27 @@ def save_source(stage, changed, retired, backup, dependency_change):
     return names, units
 
 
+def source_parent(directory):
+    directory.relative_to(APP)
+    missing, current = [], directory
+    while not current.exists():
+        if current.is_symlink(): raise ValueError('Source directories cannot be symbolic links.')
+        missing.append(current)
+        current = current.parent
+    if current.is_symlink() or not current.is_dir(): raise ValueError('Source parent must be a regular directory.')
+    for parent in reversed(missing):
+        parent.mkdir(mode=0o755)
+        parent.chmod(0o755)  # New source dirs must survive the root unit's 0027 umask.
+        descriptor = os.open(parent.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try: os.fsync(descriptor)
+        finally: os.close(descriptor)
+
+
 def publish_source(stage, changed, units, dependency_change):
     # Per-file overlay cannot delete local-only data, uploads, credentials or firmware.
     for name in changed:
         target = regular_source(APP, name)
-        target.parent.mkdir(parents=True, exist_ok=True)
+        source_parent(target.parent)
         descriptor, filename = tempfile.mkstemp(prefix='.kingsos-update-', dir=target.parent)
         os.close(descriptor)
         temporary = Path(filename)
@@ -973,7 +1025,7 @@ def perform(job):
 def main():
     if os.geteuid() != 0:
         raise SystemExit('Run through the root update service.')
-    with open('/run/vendoos-deployment.lock', 'a') as lock:
+    with open(DEPLOYMENT_LOCK, 'a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         recovery = STATE / 'recovery.json'
         if recovery.exists():
@@ -1012,6 +1064,7 @@ def main():
                 durable.unlink(missing_ok=True)
             finally:
                 request.unlink(missing_ok=True)
+    initialize_operations()
 
 
 if __name__ == '__main__':
