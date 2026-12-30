@@ -59,6 +59,7 @@ const files=[
   "system-incidents.test.js",
   "credit-reconciliation.test.js",
   "credit-reviews.test.js",
+  "credit-recoveries.test.js",
   "tr069-network-api.test.js",
   "tr069-network.test.js",
   "vlan-clients.test.js",

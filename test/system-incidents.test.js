@@ -13,6 +13,12 @@ test('a reviewed diagnostic resolves as a review; a real mismatch always wins',(
  let rows=observations({credits:{issues:[],reviewed}}).filter(r=>r.key==='credit:77');assert.equal(rows.length,1);assert.equal(rows[0].bad,false);assert.match(rows[0].cause,/diagnostic test reviewed/);assert.match(rows[0].action,/No customer time/);
  rows=observations({credits:{issues:[{session_id:77,cause:'Pulse/payment mismatch',action:'Review'}],reviewed}}).filter(r=>r.key==='credit:77');assert.equal(rows.length,1);assert.equal(rows[0].bad,true);assert.equal(rows[0].severity,'critical');
 });
+test('issued recovery remains pending time; a conflicting credit issue always wins',()=>{
+ const recoveries=[{session_id:23,state:'issued',seconds:600}];
+ let rows=observations({credits:{issues:[],recoveries}}).filter(r=>r.key==='credit:23');assert.equal(rows.length,1);assert.equal(rows[0].bad,false);assert.match(rows[0].cause,/recovery code ready/);assert.match(rows[0].action,/no time added yet/);
+ rows=observations({credits:{issues:[{session_id:23,cause:'Pulse/payment mismatch',action:'Review'}],recoveries}}).filter(r=>r.key==='credit:23');assert.equal(rows.length,1);assert(rows[0].bad);
+});
+
 test('incidents require repeated failures and recoveries, notify once and audit acknowledgement',async()=>{
  const pg=new PGlite(),db={query:(sql,args)=>pg.query(sql,args),all:async(sql,args)=>(await pg.query(sql,args)).rows,get:async(sql,args)=>(await pg.query(sql,args)).rows[0],transaction:async fn=>fn()};
  const events=[],i=createIncidents(db,{event:async(...args)=>events.push(args)});try{await i.initialize();const sample=bad=>[{key:'station:1',bad,severity:'warning',cause:'Station offline',action:'Check power'}];

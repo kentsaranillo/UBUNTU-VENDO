@@ -16,6 +16,7 @@ function observations({network,stations=[],hardware={},credits={issues:[]},pool=
  for(const issue of credits.issues||[])add('credit:'+issue.session_id,true,'critical',`Coin ${issue.session_id}: ${issue.cause}`,issue.action);
  const mismatches=new Set((credits.issues||[]).map(i=>Number(i.session_id)));
  for(const review of credits.reviewed||[])if(review.decision==='diagnostic_test'&&!mismatches.has(Number(review.session_id)))add('credit:'+review.session_id,false,'info',`Coin ${review.session_id}: diagnostic test reviewed`,'No customer time was added. Original financial records are retained.');
+ for(const recovery of credits.recoveries||[])if(!mismatches.has(Number(recovery.session_id)))add('credit:'+recovery.session_id,false,'info',`Coin ${recovery.session_id}: ${recovery.state==='issued'?'recovery code ready':'recovery redeemed'}`,recovery.state==='issued'?'One-use code prepared for the original device; no time added yet.':'Recovery credited once. Original financial records are retained.');
  return rows;
 }
 function createIncidents(db,{now=Date.now,event=async()=>{}}={}){

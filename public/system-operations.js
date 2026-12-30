@@ -25,7 +25,7 @@
    if(settings&&$('operationsSchedule').dataset.version!==JSON.stringify(settings)){for(const name of ['daily_bundle','weekly_drill','include_zerotier'])$('operationsSchedule').elements[name].checked=settings[name]===true;$('operationsSchedule').dataset.version=JSON.stringify(settings);}
    $('recoveryStatus').textContent='Last full bundle: '+(state.summary?.last_bundle_at?new Date(state.summary.last_bundle_at).toLocaleString():'Not run')+' · Last restore test: '+(state.summary?.last_drill_at?new Date(state.summary.last_drill_at).toLocaleString():'Not run');
   }
-  const credits=health?.credits;$('creditCheckSummary').textContent=credits?.sampled_at?`${credits.checked} sessions checked · ${credits.issues.length} need review${credits.reviewed?.length?` · ${credits.reviewed.length} reviewed diagnostic`:''} · ${new Date(credits.sampled_at).toLocaleTimeString()}`:'Collecting credit checks…';
+  const credits=health?.credits;$('creditCheckSummary').textContent=credits?.sampled_at?`${credits.checked} sessions checked · ${credits.issues.length} need review${credits.reviewed?.length?` · ${credits.reviewed.length} reviewed diagnostic`:''}${credits.recoveries?.length?` · ${credits.recoveries.length} recovery claim`:''} · ${new Date(credits.sampled_at).toLocaleTimeString()}`:'Collecting credit checks…';
   markup('creditIssues',credits?.issues?.length?credits.issues.map(r=>`<tr><td>${escape(r.client_mac)}</td><td>${escape(r.session_id)}</td><td>${escape(r.cause)}</td><td>${escape(r.action)}</td></tr>`).join(''):'<tr><td colspan="4">'+(credits?.sampled_at?'No unresolved credit mismatch in the checked sessions.':'Waiting for credit checks.')+'</td></tr>');
   renderIncidents();
  }

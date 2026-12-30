@@ -9,7 +9,7 @@ const number = value => {
 
 // Migration target for the financial paths. Not enabled in server.js until
 // every consumer and backup/restore path is PostgreSQL-compatible.
-function createPostgresFinance(db,{leaseSeconds=20,clock=()=>Date.now(),receipts=null}={}) {
+function createPostgresFinance(db,{leaseSeconds=20,clock=()=>Date.now(),receipts=null,recoveries=receipts?.recoveries||null}={}) {
   const iso = () => new Date(clock()).toISOString();
   const future = seconds => new Date(clock()+seconds*1000).toISOString();
   const integer = (value,min=1) => {
@@ -173,6 +173,10 @@ function createPostgresFinance(db,{leaseSeconds=20,clock=()=>Date.now(),receipts
       const normalized=code.trim().toUpperCase().replace(/\s/g,'');
       const hash=crypto.createHash('sha256').update(normalized).digest('hex');
       return db.transaction(async()=>{
+        if(require('./tools/credit-recoveries').reservedCode(normalized)){
+          if(!recoveries)fail('Recovery codes require administrator review.',400);
+          return recoveries.redeem({hash,zoneId,mac,ip},grant);
+        }
         const voucher=await db.get('SELECT * FROM vouchers WHERE code_hash=$1 FOR UPDATE',[hash]);
         if(!voucher||voucher.status!=='unused'||(voucher.expires_at&&Date.parse(voucher.expires_at)<=clock()))fail('Voucher is invalid, expired, or already used',400);
         const access=await grant(zoneId,mac,number(voucher.duration_seconds),voucher.rate_limit,ip);
