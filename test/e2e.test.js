@@ -646,7 +646,7 @@ test('complete Debian-native vendo flow', async () => {
   const allBackups=Array.from({length:1001},(_,i)=>'bulk-delete-'+('x'.repeat(70))+'-'+i+'.dump');
   for(const name of allBackups)fs.linkSync(path.join(backupDirectory,originalBackup),path.join(backupDirectory,name));
   // Full-selection validation happens before deletion, including beyond the
-  // old100-file and64KiB request limits.
+  // old 100-file and 64KiB request limits.
   result=await request('/api/admin/backups/delete-batch',{method:'POST',headers:auth,body:JSON.stringify({names:[...allBackups,'../outside.dump']})});assert.equal(result.response.status,400);assert(allBackups.every(name=>fs.existsSync(path.join(backupDirectory,name))));
   const deleteAllBody=JSON.stringify({names:[...allBackups,allBackups[0]]});assert(Buffer.byteLength(deleteAllBody)>64*1024);
   result=await request('/api/admin/backups/delete-batch',{method:'POST',headers:auth,body:deleteAllBody});assert.equal(result.response.status,200);assert.equal(result.body.deleted_count,1001);assert.deepEqual(result.body.deleted,allBackups);assert(allBackups.every(name=>!fs.existsSync(path.join(backupDirectory,name))));assert.deepEqual(fs.readFileSync(path.join(backupDirectory,originalBackup)),originalBytes);

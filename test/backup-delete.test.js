@@ -6,7 +6,7 @@ async function fixture(t){
  t.after(async()=>{assert.equal(path.dirname(path.resolve(directory)),parent);assert(path.basename(directory).startsWith('kingsos-backup-delete-'));await fs.promises.rm(directory,{recursive:true,force:true});});
  return {directory,write:async name=>{await fs.promises.writeFile(path.join(directory,name),'disposable fixture');return name;},exists:name=>fs.existsSync(path.join(directory,name))};
 }
-test('one request deletes more than1000 selected files; unselected backup remains',async t=>{
+test('one request deletes more than 1000 selected files; unselected backup remains',async t=>{
  const f=await fixture(t),names=Array.from({length:1201},(_,i)=>'selected-'+i+'.dump');await f.write('keep.dump');
  for(const name of names)await f.write(name);
  const result=await deleteBackups({directory:f.directory,names:[...names,names[0]]});assert.equal(result.deleted_count,1201);assert.deepEqual(result.deleted,names);assert(!result.error);assert(f.exists('keep.dump'));assert.equal((await fs.promises.readdir(f.directory)).length,1);

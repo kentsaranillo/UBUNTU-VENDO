@@ -34,6 +34,7 @@ async function main() {
   const portalAssets=createPortalAssets(PUBLIC_DIR);
   const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
   const BACKUP_DIR = path.resolve(process.env.BACKUP_DIR || path.join(ROOT, 'backups'));
+  const backupOperations = new Set();
   const RESTORE_REQUEST_DIR = '/run/debian-vendoos/restore-requests';
   const RESTORE_STATUS_DIR = '/run/debian-vendoos/restore-status';
   const PORTAL_UPLOAD_DIR = path.join(DATA_DIR, 'portal-assets');
@@ -4281,22 +4282,27 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       }
       if (method === 'POST' && pathname === '/api/admin/backups/delete-batch') {
         const body = await readBody(req, 8 * 1024 * 1024);
+        const names=Array.isArray(body?.names)?[...new Set(body.names)]:[];
+        if(names.some(name=>backupOperations.has(name)))return json(res,409,{error:'A selected backup is already in use. Wait for the current operation to finish.'});
+        names.forEach(name=>backupOperations.add(name));
+        try{
         const queuedNames = new Set();
         for (const directory of [RESTORE_REQUEST_DIR, path.join(path.dirname(RESTORE_REQUEST_DIR), 'restore-processing')]) {
           try {
-            for (const requestName of fs.readdirSync(directory).filter(file => file.endsWith('.request'))) {
+            for (const requestName of fs.readdirSync(directory).filter(file => file.endsWith('.request') || file.endsWith('.tmp'))) {
               try {
                 queuedNames.add(fs.readFileSync(path.join(directory, requestName), 'utf8').split(/\r?\n/, 1)[0]);
               } catch {}
             }
           } catch {}
         }
-        const result = await require('./tools/backup-delete').deleteBackups({directory:BACKUP_DIR,names:body.names,pendingNames:queuedNames});
+        const result = await require('./tools/backup-delete').deleteBackups({directory:BACKUP_DIR,names:body?.names,pendingNames:queuedNames});
         if(result.deleted_count){
           try{await event('warning','backup.batch_deleted',`Administrator deleted ${result.deleted_count} backup${result.deleted_count===1?'':'s'}`,{backups:result.deleted,partial:Boolean(result.error)});}
           catch{result.error='Backup files were deleted, but the audit entry could not be recorded.';}
         }
         return json(res,result.error?409:200,result);
+        }finally{names.forEach(name=>backupOperations.delete(name));}
       }
       const backupDownloadMatch = pathname.match(/^\/api\/admin\/backups\/download\/([^/]+)$/);
       if (method === 'GET' && backupDownloadMatch) {
@@ -4358,11 +4364,14 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         if (!name.endsWith('.dump')) return json(res, 400, {
           error: 'Historical SQLite backups cannot restore PostgreSQL. Select a PostgreSQL .dump backup.'
         });
+        if(backupOperations.has(name))return json(res,409,{error:'This backup is already in use. Wait for the current operation to finish.'});
+        backupOperations.add(name);
+        try{
         await db.command('/usr/bin/pg_restore', ['--list', real]);
         if (!fs.existsSync(RESTORE_REQUEST_DIR) || !fs.existsSync(RESTORE_STATUS_DIR)) return json(res, 503, {
           error: 'Admin restore service is not installed'
         });
-        if (fs.readdirSync(RESTORE_REQUEST_DIR).some(fileName => fileName.endsWith('.request'))) return json(res, 409, {
+        if (fs.readdirSync(RESTORE_REQUEST_DIR).some(fileName => fileName.endsWith('.request') || fileName.endsWith('.tmp'))) return json(res, 409, {
           error: 'A database restore is already queued'
         });
         const id = crypto.randomUUID().replace(/-/g, ''),
@@ -4397,6 +4406,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           }
         }, 700);
         return;
+        }finally{backupOperations.delete(name);}
       }
       if (method === 'GET' && pathname === '/api/admin/backups/restore-status') {
         const id = String(new URL(req.url, 'http://localhost').searchParams.get('id') || '');

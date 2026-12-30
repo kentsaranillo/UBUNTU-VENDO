@@ -20,7 +20,7 @@ const fixtures=count=>Array.from({length:count},(_,i)=>({name:'qa-backup-'+Strin
   await page.evaluate(()=>{refresh=async()=>{renderBackups(await api('/api/admin/backups'));return true;};switchTab('system');});
   await page.locator('#systemTab [data-section-key=backups]').click();await page.evaluate(()=>refresh());
   await page.locator('#selectAllBackups').check();accept=false;await page.locator('#deleteSelectedBackups').click();await page.waitForTimeout(40);assert.equal(writes.length,0);assert.equal(rows.length,1001);accept=true;
-  // Select all has no100-file cap: one confirmation and one request containing
+  // Select all has no 100-file cap: one confirmation and one request containing
   // every selected name. Polls and repeated clicks must not change that set.
   delay=true;const initial=rows.map(r=>r.name),beforeDialogs=dialogs;
   await page.locator('#deleteSelectedBackups').click();await page.waitForFunction(()=>backupDeleteBusy);
