@@ -35,7 +35,7 @@ ALLOWED = {'install.sh', 'server.js', 'system-updates.js', 'postgres-db.js', 'po
            'postgres-reads.js', 'postgres-schema.js', 'postgres-finance.js', 'postgres-store.js',
            'coin-updates.js', 'interface-telemetry.js', 'package.json', 'package-lock.json',
            'access-sync.js', 'multiwan-sync.js', 'vlan-sync.js', 'staff-portals.js',
-           'public', 'deploy', 'docs', 'tools', 'test', 'README.md', '.gitignore', '.gitattributes'}
+           'public', 'client', 'deploy', 'docs', 'tools', 'test', 'README.md', '.gitignore', '.gitattributes'}
 CORE_FILES = ('public/admin.html', 'public/admin.js', 'public/portal.html', 'public/portal.css', 'public/app.js', 'tools/retired-isp.js')
 RETIRED_RADIUS_UNITS = ('vendo-radius-worker.service', 'vendo-radius.service', 'vendo-radius-install.service')
 SNAPSHOT_UNITS = UNIT_FILES + list(RETIRED_RADIUS_UNITS)
@@ -219,16 +219,88 @@ def source_delta(stage, files):
                   or not source_equal(name, APP / name, stage / name))
 
 
+def production_dependency_signature(root):
+    """The locked npm --omit=dev tree, without release/build-only metadata.
+
+    Modern npm marks dev-only packages with dev=true. devOptional instead
+    includes a non-dev optional path, so omitting that record would be unsafe.
+    https://docs.npmjs.com/cli/v11/configuring-npm/package-lock-json/#packages
+    """
+    package = json.loads((root / 'package.json').read_text())
+    lock = json.loads((root / 'package-lock.json').read_text())
+    if not isinstance(package, dict) or not isinstance(lock, dict) or lock.get('lockfileVersion') not in (2, 3):
+        raise ValueError('Unsupported dependency lock format')
+    packages = lock.get('packages')
+    if not isinstance(packages, dict) or not isinstance(packages.get(''), dict):
+        raise ValueError('Missing locked root package')
+    declarations = ('dependencies', 'optionalDependencies', 'peerDependencies', 'peerDependenciesMeta')
+
+    def mapping(record, key):
+        value = record.get(key, {})
+        if not isinstance(value, dict): raise ValueError('Invalid dependency declaration')
+        if key != 'peerDependenciesMeta' and any(not isinstance(v, str) for v in value.values()):
+            raise ValueError('Invalid dependency specifier')
+        if key == 'peerDependenciesMeta' and any(not isinstance(v, dict) or
+                ('optional' in v and type(v['optional']) is not bool) for v in value.values()):
+            raise ValueError('Invalid optional peer classification')
+        return value
+
+    # Even two identically stale locks must not make a manifest mismatch a no-op.
+    if any(mapping(package, key) != mapping(packages[''], key) for key in declarations + ('devDependencies',)):
+        raise ValueError('Manifest and lock production declarations disagree')
+    root_keys = declarations + ('overrides', 'bundleDependencies', 'bundledDependencies', 'engines', 'os', 'cpu', 'libc', 'workspaces')
+    manifest = {key: mapping(package, key) if key in declarations else package.get(key) for key in root_keys}
+    locked_root = {key: mapping(packages[''], key) if key in declarations else packages[''].get(key)
+                   for key in root_keys if key != 'overrides'}
+    records = {}
+    for location, descriptor in packages.items():
+        if location == '': continue
+        if not isinstance(location, str) or not isinstance(descriptor, dict):
+            raise ValueError('Invalid locked package')
+        if any(key in descriptor and type(descriptor[key]) is not bool for key in ('dev', 'optional', 'devOptional', 'peer', 'link')):
+            raise ValueError('Invalid locked package classification')
+        if descriptor.get('dev') and not descriptor.get('devOptional'): continue
+        value = {key: item for key, item in descriptor.items()
+                 if key not in ('dev', 'devOptional', 'devDependencies', 'license', 'funding', 'deprecated', 'optional', 'peer')}
+        # Adding/removing a dev path to an unchanged production optional package
+        # changes optional <-> devOptional, but not the production installation.
+        value['optional'] = bool(descriptor.get('optional') or descriptor.get('devOptional'))
+        value['peer'] = bool(descriptor.get('peer'))
+        records[location] = value
+
+    def resolve(location, name):
+        if not isinstance(name, str) or not re.fullmatch(r'(?:@[^/\s]+/)?[^/\s]+', name) or name in ('.', '..'):
+            raise ValueError('Invalid package name')
+        parent = PurePosixPath(location)
+        while True:
+            if parent.name != 'node_modules':
+                candidate = (parent / 'node_modules' / name).as_posix()
+                if candidate in records: return records[candidate]
+            if parent == PurePosixPath('.'): return None
+            parent = parent.parent
+
+    # Missing or incorrectly dev-marked required production nodes fail closed.
+    # Optional dependencies/optional peers may legitimately be absent.
+    for location, descriptor in [('', packages[''])] + [(key, packages[key]) for key in records]:
+        optional = mapping(descriptor, 'optionalDependencies')
+        for name in mapping(descriptor, 'dependencies'):
+            if name not in optional and resolve(location, name) is None:
+                raise ValueError('Missing locked production dependency')
+        peer_meta = mapping(descriptor, 'peerDependenciesMeta')
+        for name in mapping(descriptor, 'peerDependencies'):
+            metadata = peer_meta.get(name, {})
+            if not isinstance(metadata, dict): raise ValueError('Invalid optional peer metadata')
+            if not metadata.get('optional') and resolve(location, name) is None:
+                raise ValueError('Missing locked production peer')
+        if descriptor.get('link') and descriptor.get('resolved') not in records:
+            raise ValueError('Missing locked production link target')
+    return manifest, locked_root, records
+
+
 def dependencies_changed(stage):
     if not (APP / 'node_modules').is_dir(): return True
-    def signature(root):
-        package = json.loads((root / 'package.json').read_text())
-        lock = json.loads((root / 'package-lock.json').read_text())
-        lock.pop('version', None)
-        if isinstance(lock.get('packages', {}).get(''), dict): lock['packages'][''].pop('version', None)
-        return ({key: package.get(key) for key in ('dependencies', 'optionalDependencies', 'overrides')}, lock)
-    try: return signature(APP) != signature(stage)
-    except (OSError, ValueError): return True
+    try: return production_dependency_signature(APP) != production_dependency_signature(stage)
+    except (OSError, ValueError, TypeError): return True
 
 
 def dependencies(root, entry, seen=None):
@@ -742,6 +814,29 @@ def healthy(port, services=None):
     raise RuntimeError('Controller health check failed.')
 
 
+def admin_asset_equal(expected, actual, headers):
+    """Allow only the server's bounded fresh-nonce substitution, not other edits."""
+    placeholder = b'__KINGSOS_EDITOR_NONCE__'
+    if placeholder not in expected: return actual == expected
+    pattern = br'<meta name="kingsos-editor-style-nonce" content="([A-Za-z0-9+/]{24})">'
+    nonces = re.findall(pattern, actual)
+    if len(nonces) != 1 or actual != expected.replace(placeholder, nonces[0]): return False
+    if any(len(headers.get_all(key, [])) != 1 for key in ('content-security-policy', 'cache-control')): return False
+    nonce = nonces[0].decode('ascii')
+    policy = {"default-src": ["'self'"], "img-src": ["'self'", 'data:'],
+              "style-src": ["'self'", "'nonce-" + nonce + "'"], "script-src": ["'self'"],
+              "connect-src": ["'self'"], "worker-src": ["'self'"],
+              "base-uri": ["'none'"], "frame-ancestors": ["'none'"]}
+    observed = {}
+    for directive in headers.get('content-security-policy', '').split(';'):
+        parts = directive.split()
+        if parts:
+            if parts[0] in observed: return False
+            observed[parts[0]] = parts[1:]
+    return (observed == policy and headers.get('cache-control', '').strip().lower() == 'no-store'
+            and headers.get('etag') is None and headers.get('last-modified') is None)
+
+
 def verify_vendo(port):
     """Verify core assets and retired read-only endpoints on the local service."""
     validate_core_assets(APP)
@@ -754,7 +849,9 @@ def verify_vendo(port):
         url = 'http://127.0.0.1:' + str(port) + route
         expected = (APP / filename).read_bytes()
         with opener.open(url, timeout=5) as response:
-            if response.status != 200 or response.geturl() != url or response.headers.get_content_type() != mime or response.read(len(expected) + 1) != expected:
+            actual = response.read(len(expected) + 1)
+            matches = admin_asset_equal(expected, actual, response.headers) if route == '/admin' else actual == expected
+            if response.status != 200 or response.geturl() != url or response.headers.get_content_type() != mime or not matches:
                 raise RuntimeError('Installed Vendo asset check failed: ' + route)
     with opener.open('http://127.0.0.1:' + str(port) + '/', timeout=5) as response:
         if response.status != 200 or response.headers.get_content_type() != 'text/html' or b'coinModal' not in response.read(1000000):

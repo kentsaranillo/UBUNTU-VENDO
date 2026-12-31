@@ -5,6 +5,7 @@ import copy
 import json
 import os
 from pathlib import Path
+from email.message import Message
 import shutil
 import tarfile
 import tempfile
@@ -20,6 +21,211 @@ for module in ('fcntl', 'grp', 'pwd'):
 spec = importlib.util.spec_from_file_location('updater', Path(__file__).resolve().parents[1] / 'deploy/debian/github-update.py')
 u = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(u)
+
+
+class DependencySignatureTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.old = Path(self.temp.name) / 'old'
+        self.stage = Path(self.temp.name) / 'stage'
+        self.old.mkdir(); self.stage.mkdir(); (self.old / 'node_modules').mkdir()
+        p = patch.object(u, 'APP', self.old); p.start(); self.addCleanup(p.stop)
+
+    def tree(self):
+        package = {'name': 'fixture', 'version': '1.0.0', 'dependencies': {'pg': '^8'},
+                   'devDependencies': {'builder': '^1'}, 'engines': {'node': '>=22'}}
+        lock = {'name': 'fixture', 'version': '1.0.0', 'lockfileVersion': 3, 'packages': {
+            '': copy.deepcopy(package),
+            'node_modules/pg': {'version': '8.0.0', 'resolved': 'https://fixture/pg.tgz', 'integrity': 'sha512-pg',
+                                'dependencies': {'child': '^1'}, 'optionalDependencies': {'optional': '^1'},
+                                'peerDependencies': {'peer': '^1', 'absent-peer': '^1'},
+                                'peerDependenciesMeta': {'absent-peer': {'optional': True}}},
+            'node_modules/child': {'version': '1.0.0', 'integrity': 'sha512-child'},
+            'node_modules/optional': {'version': '1.0.0', 'optional': True, 'integrity': 'sha512-opt'},
+            'node_modules/peer': {'version': '1.0.0', 'peer': True, 'integrity': 'sha512-peer'},
+            'node_modules/builder': {'version': '1.0.0', 'dev': True, 'dependencies': {'dev-child': '^1'}},
+            'node_modules/dev-child': {'version': '1.0.0', 'dev': True, 'optional': True}}}
+        return package, lock
+
+    def write(self, root, tree):
+        for filename, value in zip(('package.json', 'package-lock.json'), tree):
+            (root / filename).write_text(json.dumps(value))
+
+    def changed(self, original, staged):
+        self.write(self.old, original); self.write(self.stage, staged)
+        return u.dependencies_changed(self.stage)
+
+    def test_dev_only_add_remove_and_update_do_not_change_production_dependencies(self):
+        original = self.tree(); staged = copy.deepcopy(original)
+        staged[0]['devDependencies']['codemirror'] = '6.0.2'
+        staged[1]['packages']['']['devDependencies'] = copy.deepcopy(staged[0]['devDependencies'])
+        staged[1]['packages']['node_modules/codemirror'] = {'version': '6.0.2', 'dev': True, 'integrity': 'sha512-new', 'dependencies': {'dev-child': '^1'}}
+        staged[1]['packages']['node_modules/dev-child'].update(version='2.0.0', integrity='sha512-dev-update')
+        self.assertFalse(self.changed(original, staged))
+        self.assertFalse(self.changed(staged, original))
+        staged[1]['packages']['node_modules/builder'].update(resolved='https://fixture/new-dev.tgz', license='MIT')
+        self.assertFalse(self.changed(original, staged))
+
+    def test_version_and_legacy_lock_mirror_changes_do_not_change_production_tree(self):
+        original = self.tree(); staged = copy.deepcopy(original)
+        staged[0]['version'] = staged[1]['version'] = staged[1]['packages']['']['version'] = '2.0.0'
+        staged[1]['lockfileVersion'] = 2
+        staged[1]['dependencies'] = {'builder': {'version': 'changed legacy mirror', 'dev': True}}
+        self.assertFalse(self.changed(original, staged))
+
+    def test_shared_dev_optional_is_included_but_dev_path_alone_is_ignored(self):
+        original = self.tree(); staged = copy.deepcopy(original)
+        staged[0]['devDependencies']['optional'] = '^1'
+        staged[1]['packages']['']['devDependencies'] = copy.deepcopy(staged[0]['devDependencies'])
+        record = staged[1]['packages']['node_modules/optional']
+        record.pop('optional'); record['devOptional'] = True
+        self.assertFalse(self.changed(original, staged))
+        self.assertFalse(self.changed(staged, original))
+        record['dev'] = True  # Never drop a record that declares a non-dev optional path.
+        self.assertFalse(self.changed(original, staged))
+        record['integrity'] = 'sha512-production-optional-change'
+        self.assertTrue(self.changed(original, staged))
+
+    def test_transitive_production_identity_integrity_resolution_and_metadata_changes_are_detected(self):
+        original = self.tree()
+        for key, value in [('version', '2.0.0'), ('integrity', 'sha512-changed'), ('resolved', 'https://fixture/other.tgz'),
+                           ('optional', True), ('peer', True), ('engines', {'node': '>=24'}), ('os', ['linux']),
+                           ('cpu', ['arm64']), ('libc', ['glibc']), ('hasInstallScript', True), ('bin', {'child': 'cli.js'})]:
+            with self.subTest(key=key):
+                staged = copy.deepcopy(original); staged[1]['packages']['node_modules/child'][key] = value
+                self.assertTrue(self.changed(original, staged))
+        staged = copy.deepcopy(original)
+        staged[1]['packages']['node_modules/pg/node_modules/child'] = staged[1]['packages'].pop('node_modules/child')
+        self.assertTrue(self.changed(original, staged), 'Physical production resolution paths matter')
+
+    def test_production_optional_peer_declarations_and_overrides_are_not_ignored(self):
+        original = self.tree()
+        for field, value in [('optionalDependencies', {'extra': '^1'}), ('peerDependencies', {'peer': '^2'}),
+                             ('peerDependenciesMeta', {'peer': {'optional': True}}), ('overrides', {'child': '2.0.0'}),
+                             ('bundleDependencies', ['pg'])]:
+            with self.subTest(field=field):
+                staged = copy.deepcopy(original); staged[0][field] = value
+                if field != 'overrides': staged[1]['packages'][''][field] = copy.deepcopy(value)
+                self.assertTrue(self.changed(original, staged))
+        staged = copy.deepcopy(original)
+        staged[1]['packages']['node_modules/pg']['peerDependenciesMeta']['absent-peer']['optional'] = False
+        self.assertTrue(self.changed(original, staged))
+
+    def test_manifest_lock_mismatch_missing_required_nodes_and_malformed_metadata_fail_closed(self):
+        original = self.tree()
+        for field in ('dependencies', 'devDependencies'):
+            broken = copy.deepcopy(original); broken[0][field]['new'] = '^1'
+            self.assertTrue(self.changed(broken, broken), 'Identically invalid manifests must not compare as safe')
+        for mutation in ('missing-root', 'missing-child', 'dev-child', 'bad-flag', 'bad-peer-flag', 'old-lock', 'bad-packages'):
+            with self.subTest(mutation=mutation):
+                broken = copy.deepcopy(original)
+                if mutation == 'missing-root': broken[1]['packages'].pop('')
+                elif mutation == 'missing-child': broken[1]['packages'].pop('node_modules/child')
+                elif mutation == 'dev-child': broken[1]['packages']['node_modules/child']['dev'] = True
+                elif mutation == 'bad-flag': broken[1]['packages']['node_modules/child']['dev'] = 'false'
+                elif mutation == 'bad-peer-flag': broken[1]['packages']['node_modules/pg']['peerDependenciesMeta']['absent-peer']['optional'] = 'false'
+                elif mutation == 'old-lock': broken[1]['lockfileVersion'] = 1
+                else: broken[1]['packages'] = []
+                self.assertTrue(self.changed(broken, broken))
+        self.write(self.old, original); self.write(self.stage, original)
+        (self.stage / 'package-lock.json').write_text('not JSON')
+        self.assertTrue(u.dependencies_changed(self.stage))
+        self.write(self.stage, original); shutil.rmtree(self.old / 'node_modules')
+        self.assertTrue(u.dependencies_changed(self.stage))
+
+
+class AdminAssetVerificationTest(unittest.TestCase):
+    def sample(self, nonce='AbCdEfGhIjKlMnOpQrStUvWx'):
+        expected = b'<!doctype html><head><meta name="kingsos-editor-style-nonce" content="__KINGSOS_EDITOR_NONCE__"></head><body>Trusted admin</body>'
+        actual = expected.replace(b'__KINGSOS_EDITOR_NONCE__', nonce.encode())
+        headers = Message(); headers['content-type'] = 'text/html'
+        headers['content-security-policy'] = "default-src 'self'; img-src 'self' data:; style-src 'self' 'nonce-" + nonce + "'; script-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+        headers['cache-control'] = 'no-store'
+        return expected, actual, headers
+
+    def test_only_fresh_nonce_substitution_is_accepted(self):
+        for nonce in ('AbCdEfGhIjKlMnOpQrStUvWx', '1234567890+/abcdefghABCD'):
+            expected, actual, headers = self.sample(nonce)
+            self.assertTrue(u.admin_asset_equal(expected, actual, headers))
+        self.assertTrue(u.admin_asset_equal(b'old static admin', b'old static admin', Message()))
+        self.assertFalse(u.admin_asset_equal(b'old static admin', b'changed admin', Message()))
+
+    def test_changed_markup_invalid_nonce_extra_bytes_and_caching_headers_are_rejected(self):
+        expected, actual, headers = self.sample()
+        for bad in (actual.replace(b'Trusted admin', b'Injected admin'), actual + b' ', expected,
+                    actual.replace(b'AbCdEfGhIjKlMnOpQrStUvWx', b'bad-nonce'), actual.replace(b'</head>', b'<script>alert(1)</script></head>')):
+            self.assertFalse(u.admin_asset_equal(expected, bad, headers))
+        for key, value in [('etag', '"cached"'), ('last-modified', 'yesterday'), ('cache-control', 'public, max-age=3600'),
+                           ('content-security-policy', headers['content-security-policy'].replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")),
+                           ('content-security-policy', headers['content-security-policy'].replace('AbCdEfGhIjKlMnOpQrStUvWx', '1234567890+/abcdefghABCD'))]:
+            with self.subTest(key=key, value=value):
+                changed = copy.deepcopy(headers)
+                if key in changed: del changed[key]
+                changed[key] = value
+                self.assertFalse(u.admin_asset_equal(expected, actual, changed))
+        changed = copy.deepcopy(headers); changed['content-security-policy'] += "; script-src 'self'"
+        self.assertFalse(u.admin_asset_equal(expected, actual, changed))
+
+    def test_full_asset_guard_accepts_only_nonce_transformation_and_keeps_other_assets_exact(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder)
+            for name in u.CORE_FILES:
+                file = app / name; file.parent.mkdir(parents=True, exist_ok=True); file.write_text('trusted '+name)
+            expected, actual, headers = self.sample()
+            (app / 'public/admin.html').write_bytes(expected)
+            routes = {'/admin': ('public/admin.html', 'text/html'), '/assets/admin.js': ('public/admin.js', 'text/javascript'),
+                      '/assets/portal.css': ('public/portal.css', 'text/css'), '/assets/app.js': ('public/app.js', 'text/javascript')}
+            class Response:
+                status = 200
+                def __init__(self, url, body, mime, custom_headers=None):
+                    self.url, self.body = url, body
+                    self.headers = copy.deepcopy(custom_headers) if custom_headers else Message()
+                    if 'content-type' in self.headers: del self.headers['content-type']
+                    self.headers['content-type'] = mime
+                def geturl(self): return self.url
+                def read(self, size): return self.body[:size]
+                def __enter__(self): return self
+                def __exit__(self, *args): pass
+            corrupt = None
+            def open_fixture(url, **kwargs):
+                route = u.urlparse(url).path
+                if route in routes:
+                    filename, mime = routes[route]; body = actual if route == '/admin' else (app / filename).read_bytes()
+                    if route == corrupt: body += b'changed source'
+                    return Response(url, body, mime, headers if route == '/admin' else None)
+                if route == '/': return Response(url, b'<main id="coinModal"></main>', 'text/html')
+                raise u.urllib.error.HTTPError(url, 410, 'Gone', None, None)
+            opener = types.SimpleNamespace(open=open_fixture)
+            with patch.object(u, 'APP', app), patch.object(u.urllib.request, 'build_opener', return_value=opener):
+                u.verify_vendo(3080)
+                for corrupt in routes:
+                    with self.subTest(route=corrupt), self.assertRaisesRegex(RuntimeError, 'asset check failed'):
+                        u.verify_vendo(3080)
+
+
+class EditorSourceAllowlistTest(unittest.TestCase):
+    def test_fixed_client_sources_extract_without_restarting_runtime_services(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder); app = root / 'app'; stage = root / 'stage'; app.mkdir()
+            archive = root / 'source.tar.gz'; commit = 'a' * 40
+            files = {name: 'trusted fixture' for name in u.CORE_FILES}
+            files.update({'server.js': 'trusted controller', 'system-updates.js': 'trusted updater',
+                          'package-lock.json': '{}', 'deploy/debian/github-update.py': '# trusted updater',
+                          'client/portal-code-engine.js': '// authored engine', 'client/portal-code-format-worker.js': '// authored formatter',
+                          'untrusted-root/not-allowed.js': '// must remain excluded'})
+            files.update({'deploy/debian/'+unit: 'trusted unit' for unit in u.UNIT_FILES})
+            files.update({name: 'trusted operations fixture' for name in u.OPERATIONS_FILES})
+            with tarfile.open(archive, 'w:gz') as stream:
+                for name, text in files.items():
+                    member = tarfile.TarInfo('UBUNTU-VENDO-'+commit+'/'+name); body = text.encode(); member.size = len(body)
+                    stream.addfile(member, io.BytesIO(body))
+            with patch.object(u, 'APP', app):
+                extracted = u.extract(archive, stage, commit)
+                self.assertIn('client/portal-code-engine.js', extracted)
+                self.assertIn('client/portal-code-format-worker.js', extracted)
+                self.assertFalse((stage / 'untrusted-root').exists())
+                self.assertEqual(u.affected_services(stage, ['client/portal-code-engine.js', 'client/portal-code-format-worker.js']), [])
 
 
 class UpdaterTest(unittest.TestCase):
@@ -143,7 +349,7 @@ class UpdaterTest(unittest.TestCase):
     def make_archive(self, extra=None):
         files = {name: 'new code' for name in ['server.js', 'system-updates.js']}
         files['deploy/debian/github-update.py'] = '# new updater code'
-        files['package-lock.json'] = '{"name":"fixture","version":"0.5.9","packages":{"":{"version":"0.5.9"}}}'
+        files['package-lock.json'] = '{"name":"fixture","version":"0.5.9","lockfileVersion":3,"packages":{"":{"version":"0.5.9"}}}'
         files['package.json'] = '{"version":"0.5.9"}'
         files.update({name: 'new core asset' for name in u.CORE_FILES})
         files['deploy/debian/retired-isp-files.json'] = json.dumps(['erp/app.js', 'tools/isp-billing.js'])
@@ -273,7 +479,7 @@ class UpdaterTest(unittest.TestCase):
     def test_version_only_change_does_not_reinstall_dependencies(self):
         self.install_matching_source()
         (u.APP / 'package.json').write_text('{"version":"0.5.8"}')
-        (u.APP / 'package-lock.json').write_text('{"name":"fixture","version":"0.5.8","packages":{"":{"version":"0.5.8"}}}')
+        (u.APP / 'package-lock.json').write_text('{"name":"fixture","version":"0.5.8","lockfileVersion":3,"packages":{"":{"version":"0.5.8"}}}')
         u.perform(self.job)
         self.assertEqual(self.status()['phase'], 'complete')
         self.assertFalse(any(args[:2] == ['npm', 'ci'] for args in self.commands))
