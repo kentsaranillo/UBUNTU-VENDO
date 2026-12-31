@@ -83,6 +83,9 @@ async function fixture(browser){
   admin.token='fixture-editor-owner';admin.currentUser={id:1,username:'Fictional owner',role:'owner',read_only:false,write_scopes:['*'],modules:Object.keys(titles),can_manage_users:true};
   admin.settings={portal_theme:'lite',brand_name:'Fictional editor WiFi'};admin.data={machines:[]};showApp();applyRoleAccess();switchTab('system');
  });
+ // This manual-preview suite edits deliberately hostile export-only source.
+ // The dedicated live-preview suite covers automatic execution enabled.
+ await page.evaluate(()=>document.getElementById('pceLivePreview').checked=false);
  await page.locator('#systemTab [data-section-key="portal-code"]').click();
  await page.waitForFunction(()=>document.querySelector('#pceStatus').textContent.includes('Local starter'));
  return {page,context,calls,errors,external,unexpected,missing,designs,versions,templates,get active(){return copy(active);},failDraft(){staleDraft=true;},failActivation(){staleActivation=true;},cancelDiscard(){cancelDiscard=true;},holdTemplate(){let release,started;const promise=new Promise(resolve=>release=resolve),begin=new Promise(resolve=>started=resolve);templateGate={promise,started};return{release,started:begin};}};

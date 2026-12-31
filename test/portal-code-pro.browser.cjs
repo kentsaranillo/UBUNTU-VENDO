@@ -18,7 +18,7 @@ function protectedAdmin(raw,mode){
  return {html,csp:result.policy};
 }
 function deferred(){let resolve;const promise=new Promise(done=>resolve=done);return {promise,resolve};}
-async function fixture(browser,{nonceMode='valid',engineFailure=false,holdFormatter=false}={}){
+async function fixture(browser,{nonceMode='valid',engineFailure=false,holdFormatter=false,livePreview=true}={}){
  const requests=[],calls=[],errors=[],violations=[],external=[],unexpected=[],missing=[],rows=new Map();
  const active={theme:'lite',design_id:null,revision_id:null,fallback_theme:'lite',state_token:'a'.repeat(64)};
  const formatStarted=deferred(),formatRelease=deferred();let origin,context,nextId=1;
@@ -62,6 +62,7 @@ async function fixture(browser,{nonceMode='valid',engineFailure=false,holdFormat
   assert.equal(requests.some(row=>row.path.includes('/editor-dist/')),false,'No engine, manifest or formatter loads for the hidden editor');
   await page.evaluate(()=>{admin.token='fixture-editor-owner';admin.currentUser={id:1,username:'Fictional owner',role:'owner',read_only:false,write_scopes:['*'],modules:Object.keys(titles),can_manage_users:true};admin.settings={portal_theme:'lite',brand_name:'Fictional pro editor'};admin.data={machines:[]};showApp();applyRoleAccess();switchTab('system');});
   assert.equal(requests.some(row=>row.path.includes('/editor-dist/')),false,'Opening System does not load the code engine');
+  if(!livePreview)await page.evaluate(()=>document.getElementById('pceLivePreview').checked=false);
   const open=async()=>{await page.locator('#systemTab [data-section-key="portal-code"]').click();await page.waitForFunction(()=>document.querySelector('#pceDirty').textContent==='Local starter');};
   return {page,context,origin,requests,calls,errors,violations,external,unexpected,missing,rows,open,formatStarted:formatStarted.promise,releaseFormat:()=>formatRelease.resolve(),async close(){formatRelease.resolve();await context.close();await new Promise(resolve=>server.close(resolve));}};
  }catch(error){formatRelease.resolve();if(context)await context.close();await new Promise(resolve=>server.close(resolve));throw error;}
@@ -85,7 +86,7 @@ async function ready(f){await f.open();await f.page.locator('#portalCodePanel[da
 async function sourceMatchesPaint(page,value){const content=await language(page,value),paint=await content.locator('.cm-line').evaluateAll(lines=>lines.map(line=>line.textContent).join('\n'));assert.equal(paint,await textarea(page,value).inputValue(),'Canonical source and rendered '+value.toUpperCase()+' document agree');}
 async function clean(f){assert.deepEqual(f.errors,[]);assert.deepEqual(f.external,[]);assert.deepEqual(f.unexpected,[]);assert.deepEqual(f.missing,[]);assert.deepEqual(await f.page.evaluate(()=>window.__proCSP),[],'Strict production CSP permits editor styles without unsafe-inline');}
 async function format(page){await page.locator('[data-pce-pro="format"]').click();await page.waitForFunction(()=>!document.querySelector('[data-pce-pro="format"]').disabled);}
-async function fallback(browser,options){const f=await fixture(browser,options);try{
+async function fallback(browser,options){const f=await fixture(browser,{...options,livePreview:false});try{
  await f.open();await f.page.locator('#portalCodePanel[data-code-pro="fallback"]').waitFor();
  assert.equal(await f.page.locator('#pceHtml').isVisible(),true,'Native textarea remains usable');
  await f.page.locator('#pceHtml').fill('<main>Native editor still works</main>');await f.page.locator('[data-pce="save"]').click();await f.page.waitForFunction(()=>document.querySelector('#pceDirty').textContent==='Draft r1');
@@ -94,7 +95,7 @@ async function fallback(browser,options){const f=await fixture(browser,options);
  return {nativeSave:true,mode:options.nonceMode||'engine-failure'};
  }finally{await f.close();}}
 
-async function staleFormat(browser,kind){const f=await fixture(browser,{holdFormatter:true});try{
+async function staleFormat(browser,kind){const f=await fixture(browser,{holdFormatter:true,livePreview:false});try{
  await ready(f);const {page}=f,text=template.html;await replace(page,'html',text);await page.locator('[data-pce-pro="format"]').click();await f.formatStarted;
  let expected;
  if(kind==='text'){
@@ -111,7 +112,7 @@ async function staleFormat(browser,kind){const f=await fixture(browser,{holdForm
  assert.equal(f.calls.filter(call=>call.method!=='GET').length,kind==='save'?1:0);await clean(f);return {kind,staleResultIgnored:true};
  }finally{await f.close();}}
 
-async function immediateSessionFence(browser){const f=await fixture(browser,{holdFormatter:true});try{
+async function immediateSessionFence(browser){const f=await fixture(browser,{holdFormatter:true,livePreview:false});try{
  await ready(f);const {page}=f,source='<main><h1>Owner A unsaved</h1><p>Keep text until session clears</p></main>';await replace(page,'html',source);await page.locator('[data-pce-pro="format"]').click();await f.formatStarted;
  await page.evaluate(()=>{
   const request=window.requestAnimationFrame.bind(window),cancel=window.cancelAnimationFrame.bind(window),queued=new Map();let next=0;
@@ -130,7 +131,8 @@ async function immediateSessionFence(browser){const f=await fixture(browser,{hol
 async function main(){
  fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});
  try{
-  const results={},f=await fixture(browser);try{await ready(f);const {page}=f;
+  // Parser/error/undo tests pause automatic execution; the live-preview suite enables it.
+  const results={},f=await fixture(browser,{livePreview:false});try{await ready(f);const {page}=f;
    const nonce=await page.locator('meta[name="kingsos-editor-style-nonce"]').getAttribute('content');assert.match(nonce,/^[A-Za-z0-9+/]{24}$/);
    assert(await page.locator('style').evaluateAll((styles,nonce)=>styles.some(style=>style.nonce===nonce),nonce),'CodeMirror styles use the fresh permitted nonce');
    assert.equal(await page.locator('#pceHtml').isVisible(),false,'Canonical textarea is retained behind the enhanced editor');

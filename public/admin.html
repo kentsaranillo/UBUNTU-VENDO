@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=5">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.53.0" defer>
+<script src="/assets/admin.js?v=0.53.1" defer>
 </script>
 <script src="/assets/remote-access.js?v=2" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
@@ -51,11 +51,11 @@
 <link rel="stylesheet" href="/assets/hardware-info.css?v=2"><script src="/assets/hardware-info.js?v=2" defer></script>
 <link rel="stylesheet" href="/assets/portal-game-themes.css?v=2">
 
-<link rel="stylesheet" href="/assets/portal-code-editor.css?v=3">
+<link rel="stylesheet" href="/assets/portal-code-editor.css?v=4">
 <link rel="stylesheet" href="/assets/portal-code-pro.css?v=1">
 <link rel="stylesheet" href="/assets/portal-code-integration.css?v=1">
 <script src="/assets/portal-design-sdk.js?v=3" defer></script>
-<script src="/assets/portal-code-editor.js?v=3" defer></script>
+<script src="/assets/portal-code-editor.js?v=4" defer></script>
 <script src="/assets/portal-code-pro.js?v=1" defer></script>
 </head>
 <body class="admin-page">
@@ -950,7 +950,7 @@
       <label class="pce-sr" for="pceJs">Portal JavaScript source</label><textarea id="pceJs" class="pce-source" data-pce-source="js" role="tabpanel" aria-labelledby="pceTabJs" aria-describedby="pceKeys" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" hidden></textarea>
       <div class="pce-code-footer"><span id="pceLines">HTML · 0 lines</span><span id="pceCursor">Ln 1, Col 1</span><span id="pceKeys">Ctrl/Cmd+S: save · Ctrl/Cmd+Enter: preview · Esc: normal Tab navigation</span></div><p id="pceProStatus" class="pce-pro-status" role="status">Code tools load when this editor is open.</p>
     </section>
-    <section class="pce-preview" aria-label="Isolated portal preview"><div class="pce-preview-heading"><strong id="pcePreviewLabel">Preview not started</strong><div role="group" aria-label="Preview size"><button type="button" data-pce-size="mobile" aria-pressed="true">Mobile · 390</button><button type="button" data-pce-size="desktop" aria-pressed="false">Desktop · 1440</button></div></div><div id="pceStage" class="pce-stage"><div id="pceViewport" class="pce-viewport"><iframe id="pceFrame" title="Portal preview — sample data only" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div></div><p id="pceBindings" class="pce-bindings" role="status">Preview is isolated from customer APIs.</p></section>
+    <section class="pce-preview" aria-label="Isolated portal preview"><div class="pce-preview-heading"><strong id="pcePreviewLabel">Preview not started</strong><label class="pce-live"><input id="pceLivePreview" type="checkbox" checked>Live preview</label><div role="group" aria-label="Preview size"><button type="button" data-pce-size="mobile" aria-pressed="true">Mobile · 390</button><button type="button" data-pce-size="desktop" aria-pressed="false">Desktop · 1440</button></div></div><div id="pceStage" class="pce-stage"><div id="pceViewport" class="pce-viewport"><iframe id="pceFrame" title="Portal preview — sample data only" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div></div><p id="pceBindings" class="pce-bindings" role="status">Preview is isolated from customer APIs.</p></section>
   </div>
   <details class="pce-history"><summary>Published versions</summary><div class="pce-history-row"><label>Version<select id="pceVersion"><option value="">No published versions</option></select></label><button type="button" data-pce="preview-version">Preview version</button><button type="button" data-pce="restore">Restore draft</button><button type="button" data-pce="activate-version">Activate selected version</button><button type="button" class="pce-danger" data-pce="archive">Archive design</button></div><p id="pceVersionInfo">Published source is immutable. Restoring loads a local draft for review before saving.</p></details>
 </section>
