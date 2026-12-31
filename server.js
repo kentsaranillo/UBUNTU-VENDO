@@ -1315,10 +1315,12 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     }
   };
   const PORTAL_THEMES = new Set(Object.keys(PORTAL_THEME_PRESETS));
+  const portalDesigns=require('./tools/portal-designs').create({db,json,readBody,event,builtinThemes:PORTAL_THEMES});
+  await require('./tools/portal-designs').initialize(db);
   async function publicBranding() {
     const placeholders = PUBLIC_SETTING_KEYS.map(() => '?').join(',');
     const values = Object.fromEntries((await db.prepare(`SELECT key,value FROM settings WHERE key IN (${placeholders})`).all(...PUBLIC_SETTING_KEYS)).map(item => [item.key, item.value]));
-    if (!PORTAL_THEMES.has(values.portal_theme)) values.portal_theme = 'battle-royale';
+    if (values.portal_theme!=='custom-code'&&!PORTAL_THEMES.has(values.portal_theme)) values.portal_theme = 'battle-royale';
     if (!values.portal_logo_url) values.portal_logo_url = '/assets/defaults/vendo-logo.svg';
     if (!values.portal_banner_url) values.portal_banner_url = PORTAL_THEME_PRESETS[values.portal_theme]?.banner || '/assets/defaults/vendo-banner.webp';
     return values;
@@ -1958,7 +1960,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     if (pathname.startsWith('/api/admin/collections')) return 'collections';
     if (pathname.startsWith('/api/admin/network')) return 'network';
     if (pathname.startsWith('/api/admin/firmware')) return 'firmware';
-    if (pathname.startsWith('/api/admin/settings') || pathname.startsWith('/api/admin/portal-assets')) return 'settings';
+    if (pathname.startsWith('/api/admin/settings') || pathname.startsWith('/api/admin/portal-assets') || pathname.startsWith('/api/admin/portal-designs')) return 'settings';
     if (pathname.startsWith('/api/admin/campaigns') || pathname.startsWith('/api/admin/payments')) return 'settings';
     if (pathname.startsWith('/api/admin/backups')) return 'backups';
     if (pathname.startsWith('/api/admin/system')) return 'system';
@@ -2141,8 +2143,10 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       '.jpeg': 'image/jpeg',
       '.webp': 'image/webp',
       '.ico': 'image/x-icon',
-      '.mp3': 'audio/mpeg'
+      '.mp3': 'audio/mpeg',
+      '.woff': 'font/woff', '.woff2': 'font/woff2'
     };
+    if(['.woff','.woff2'].includes(ext)&&file.startsWith(path.join(PUBLIC_DIR,'fonts')+path.sep))res.setHeader('access-control-allow-origin','*');
     const accepts=String(req.headers['accept-encoding']||''),compressible=['.html','.css','.js','.svg'].includes(ext)&&stat.size>1024;
     const encoding=compressible?acceptedEncoding(accepts):'';
     const variant=portalTheme?portalAssets.variant(portalTheme):litePortal?'lite':'';
@@ -2290,11 +2294,23 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       }
       if (method === 'GET' && (pathname === '/' || pathname === '/portal')) {
         const savedTheme = (await db.prepare("SELECT value FROM settings WHERE key='portal_theme'").get())?.value;
-        const portalTheme=PORTAL_THEMES.has(savedTheme)?savedTheme:'battle-royale';
+        const requestedCustom=savedTheme==='custom-code'&&url.searchParams.get('standard')!=='1',custom=requestedCustom?await portalDesigns.activeSnapshot():null;
+        const portalTheme=url.searchParams.get('standard')==='1'||requestedCustom&&!custom?'lite':custom?'custom-code':PORTAL_THEMES.has(savedTheme)?savedTheme:'battle-royale';
         const litePortal=portalTheme==='lite';
         return sendFile(req, res, path.join(PUBLIC_DIR, 'portal.html'), {
           litePortal,portalTheme
         });
+      }
+      if(method==='GET'&&pathname==='/portal-code-preview'){
+        // Only this credential-free relay permits inline author scripts in its
+        // opaque descendant. The admin/controller keep their strict policies.
+        res.setHeader('content-security-policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
+        res.setHeader('referrer-policy','no-referrer');
+        return sendFile(req,res,path.join(PUBLIC_DIR,'portal-code-preview.html'));
+      }
+      if(method==='GET'&&pathname==='/api/public/portal-design'){
+        const design=await portalDesigns.activeSnapshot();
+        return json(res,200,{design:design?{id:design.design_id,revisionId:design.revision_id,version:design.version,name:design.name,html:design.html,css:design.css,js:design.js,hash:design.hash}:null});
       }
       if (method === 'GET' && pathname === '/admin') return sendFile(req, res, path.join(PUBLIC_DIR, 'admin.html'));
       if (method === 'GET' && ['/seller', '/collector'].includes(pathname)) return sendFile(req, res, path.join(PUBLIC_DIR, 'staff.html'));
@@ -2961,6 +2977,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       if(currentAdmin&&await subscriberApi(req,res,method,pathname,currentAdmin))return;
       if(currentAdmin&&await integrationApi.admin(req,res,method,pathname,currentAdmin))return;
       if(currentAdmin&&await stationRateProfiles.handle(req,res,method,pathname,currentAdmin))return;
+      if(currentAdmin&&await portalDesigns.handle(req,res,method,pathname,adminRoleProfile(currentAdmin)))return;
       if(currentAdmin&&await coinTraceApi(req,res,method,pathname,url))return;
       if(currentAdmin&&await networkOps.handle(req,res,method,pathname,url,currentAdmin))return;
       if(currentAdmin&&await tr069NetworkApi(req,res,method,pathname,currentAdmin))return;
@@ -4269,6 +4286,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       if (method === 'GET' && pathname === '/api/admin/settings') return json(res, 200, await settingsMap());
       if (method === 'POST' && pathname === '/api/admin/settings') {
         const body = await readBody(req);
+        if(Object.keys(body).some(key=>key.startsWith('portal_custom_')))return json(res,400,{error:'Manage published code portals in Code editor.'});
         const allowed = ['brand_name', 'currency', 'timezone', 'support_text', 'portal_tagline', 'portal_headline', 'portal_announcement', 'portal_theme', 'portal_primary_color', 'portal_accent_color', 'auto_pause_reconnect_enabled'];
         const colorKeys = new Set(['portal_primary_color', 'portal_accent_color']);
         const values = {};
@@ -4283,6 +4301,10 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
           });
           values[key] = value;
         }
+        const result=await db.transaction(async()=>{
+        await db.query('SELECT pg_advisory_xact_lock(76192024)');
+        const activeTheme=(await db.get("SELECT value FROM settings WHERE key='portal_theme'"))?.value;
+        if(activeTheme==='custom-code'&&Object.hasOwn(values,'portal_theme'))throw Object.assign(Error('Deactivate the code portal in Code editor before selecting a built-in theme.'),{status:409});
         const preset = PORTAL_THEME_PRESETS[values.portal_theme];
         if (preset) {
           if (!Object.hasOwn(values, 'portal_primary_color')) values.portal_primary_color = preset.primary;
@@ -4297,7 +4319,9 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         await event('info', 'branding.updated', 'Portal branding settings updated', {
           keys: Object.keys(values)
         });
-        return json(res, 200, await settingsMap());
+        return settingsMap();
+        });
+        return json(res, 200, result);
       }
       if (method === 'GET' && pathname === '/api/admin/backups') {
         const files = fs.existsSync(BACKUP_DIR) ? fs.readdirSync(BACKUP_DIR).filter(name => /\.(db|dump)$/.test(name)).map(name => {

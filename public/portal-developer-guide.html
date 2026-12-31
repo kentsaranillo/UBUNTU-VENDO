@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KingsOS portal developer guide</title><link rel="stylesheet" href="/assets/portal-developer-guide.css?v=1"></head><body><main>
+<h1>Build a KingsOS portal</h1>
+<p>Open <b>System → Code editor</b>. Choose New, edit HTML/CSS/JS and Preview. Save draft, Publish a version, then Activate when it is ready. Saving or publishing does not change the customer portal. Only the owner can publish, activate or deactivate.</p>
+<p>Use Export JSON to work in your own editor. Import JSON opens a new local draft; review and save it. Published versions are immutable. Restore draft loads an older source for editing; Activate selected version returns the live portal to that published version.</p>
+<h2>Required HTML bindings</h2><p>HTML is the body of your design. These bindings keep the normal KingsOS actions connected. CSS changes their appearance; the SDK supplies state and routes actions to the trusted controller.</p>
+<pre><code>&lt;h1 data-kingsos="brand-name"&gt;KingsOS WiFi&lt;/h1&gt;
+&lt;h2 data-kingsos="status"&gt;DISCONNECTED&lt;/h2&gt;
+&lt;strong data-kingsos="remaining"&gt;00d 00h 00m 00s&lt;/strong&gt;
+&lt;button data-kingsos-action="insert-coin"&gt;INSERT COIN&lt;/button&gt;
+&lt;button data-kingsos-action="pause"&gt;
+  &lt;span data-kingsos="pause-label"&gt;PAUSE&lt;/span&gt;
+&lt;/button&gt;
+&lt;button data-kingsos-action="rates"&gt;WIFI RATES&lt;/button&gt;
+&lt;form data-kingsos-form="voucher"&gt;
+  &lt;input name="code" aria-label="Voucher code" autocomplete="off" required&gt;
+  &lt;button type="submit"&gt;REDEEM&lt;/button&gt;
+&lt;/form&gt;
+&lt;p data-kingsos="notice" role="status"&gt;&lt;/p&gt;</code></pre>
+<p>Keep real controls at least 44px high, voucher input text at least 16px, and keep every action reachable on a small phone. The New starter already includes a compact layout. Test short portrait screens and landscape; longer content must be scrollable.</p>
+<h2>Optional state bindings</h2>
+<table><thead><tr><th>Attribute</th><th>Value</th></tr></thead><tbody>
+<tr><td>data-kingsos="headline" / "tagline"</td><td>Saved public branding text</td></tr>
+<tr><td>data-kingsos="points"</td><td>Current reward points</td></tr>
+<tr><td>data-kingsos="coin-amount" / "coin-time" / "coin-lease"</td><td>Coin session display values; the core coin dialog remains authoritative</td></tr>
+<tr><td>data-kingsos-src="logo" / "banner"</td><td>On an image, uses the gateway's public logo/banner</td></tr>
+<tr><td>data-kingsos="stations"</td><td>On a select, lists available stations and switches the selected station</td></tr>
+<tr><td>data-kingsos-action="rewards"</td><td>Opens the trusted reward dialog when rewards are configured</td></tr>
+</tbody></table>
+<h2>JavaScript API</h2><p>JavaScript is optional. Use the JS tab for behavior. Do not combine an automatic action binding with a second manual handler for that same click.</p>
+<pre><code>KingsOS.onState(state =&gt; {
+  // status: "none", "active" or "paused"
+  document.body.classList.toggle('online', state.status === 'active');
+});
+
+await KingsOS.insertCoin();
+await KingsOS.showRates();
+await KingsOS.pause();
+await KingsOS.resume();
+await KingsOS.redeemVoucher('YOUR-CODE');
+await KingsOS.showRewards();
+await KingsOS.selectStation(1);
+const state = KingsOS.getState();</code></pre>
+<p>Actions return promises and can fail. Show the error to the customer and let them retry. The SDK exposes remaining time, status, public branding, station choices, rates and reward totals. It never gives your code admin credentials, device identity keys, payment tokens or coin session tokens. There is no API for setting balances, adding time or accepting coin pulses.</p>
+<p>Coin, rate, payment and reward dialogs run in the trusted KingsOS controller. Voucher credit and paid access are still verified on the server. In the editor, actions are sample simulations only: preview never opens the physical coin slot, uses a voucher or deducts points.</p>
+<h2>Images, fonts and source limits</h2><p>Use gateway assets such as <code>/assets/portal-games/mythic-arena-banner.svg?v=1</code>, public media under <code>/assets/uploads/</code>, or small inline data images. Custom code runs in an opaque sandbox. External scripts/styles, ordinary remote network requests, forms navigating away, popups and admin access are restricted. Use the SDK instead of calling the API directly. Do not put passwords or private API keys in source: a published portal is public.</p>
+<p>Limits: HTML 128 KiB, CSS 96 KiB, JS 64 KiB; 256 KiB combined. Source is stored in PostgreSQL, not executed as server code. JSON export format:</p>
+<pre><code>{
+  "format": "kingsos.portal-design",
+  "version": 1,
+  "name": "My portal",
+  "html": "...",
+  "css": "...",
+  "js": "..."
+}</code></pre>
+<h2>Recovery</h2><p>The trusted <b>WiFi controls</b> button opens the standard controls. If a design fails to initialize, KingsOS keeps the standard portal available. An independent <a href="/portal?standard=1" target="_blank" rel="noopener noreferrer">standard portal URL</a> bypasses custom code without changing the selected theme. The owner can also choose Deactivate in Code editor or activate an older published version.</p>
+<p>When another developer saves or another owner changes activation, the editor reports a conflict and retains your text. Refresh the current version and review before trying again. A published draft never silently replaces a pinned active version.</p>
+</main></body></html>

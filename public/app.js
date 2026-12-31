@@ -49,7 +49,7 @@ function voucherFeedback(message, type = 'error') {
   state.voucherToastTimer = setTimeout(closeVoucherToast, success ? 6500 : 9000);
 }
 function openModal(id){const modal=$(id);modalOpener=document.activeElement&&document.activeElement!==document.body?document.activeElement:$(id==='coinModal'?'coinButton':'ratesButton');modal.classList.add('open');modal.setAttribute('aria-hidden','false');if(id==='coinModal'){setPortalState('coin');$('coinModalNotice').textContent='';}modal.querySelector('button').focus();document.querySelector('.portal-shell').setAttribute('aria-hidden','true');}
-function closeModal(id){const modal=$(id);if(!modal.classList.contains('open'))return;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');document.querySelector('.portal-shell').removeAttribute('aria-hidden');if(id==='coinModal'){renderAccess();$('coinButton').disabled=!selectedMachine();}const opener=modalOpener&&!modalOpener.disabled?modalOpener:$('ratesButton');opener.focus();modalOpener=null;}
+function closeModal(id){const modal=$(id);if(!modal.classList.contains('open'))return;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');document.querySelector('.portal-shell').removeAttribute('aria-hidden');if(id==='coinModal'){renderAccess();$('coinButton').disabled=!selectedMachine();}const opener=modalOpener&&!modalOpener.disabled?modalOpener:$('ratesButton');opener.focus();modalOpener=null;if(document.body.classList.contains('portal-custom-active'))window.dispatchEvent(new CustomEvent('kingsos:modal-closed'));}
 function selectedMachine() { return Number($('machineSelect').value || state.machineId || 0); }
 function validColor(value, fallback) { return /^#[0-9a-f]{6}$/i.test(String(value || '')) ? value : fallback; }
 const GAME_THEMES={
@@ -70,7 +70,7 @@ const PORTAL_THEME_COPY = {
 function themeCopy(){if(GAME_THEMES[state.portalTheme])return {active:'CONNECTED',ready:'DISCONNECTED',paused:'PAUSED',coin:'INSERT COIN',rates:'WIFI RATES',ratesDetail:'',voucher:'Voucher code',redeem:'REDEEM'};return PORTAL_THEME_COPY[state.portalTheme]||{active:'CONNECTED',ready:'READY TO CONNECT',paused:'TIME PAUSED',coin:'INSERT COIN / ADD TIME',coinDetail:'Add time by inserting coin',rates:'WIFI RATES',ratesDetail:'View available WiFi rates',voucher:'Enter voucher code',redeem:'REDEEM'}}
 function applyBranding(settings = {}) {
   const brand = settings.brand_name || 'KingsOS WiFi';
-  const theme = PORTAL_THEMES.includes(settings.portal_theme) ? settings.portal_theme : 'battle-royale';
+  const theme = settings.portal_theme==='custom-code'?'lite':PORTAL_THEMES.includes(settings.portal_theme) ? settings.portal_theme : 'battle-royale';
   const game=GAME_THEMES[theme];
   const primary = validColor(settings.portal_primary_color, game?.primary||'#ffa847');
   const accent = validColor(settings.portal_accent_color, game?.accent||'#70d5ff');
@@ -330,8 +330,8 @@ async function redeem(event) {
   input.setAttribute('aria-invalid','false');$('voucherError').hidden=true;button.disabled = true; button.textContent = 'CHECKING…'; notice(''); closeVoucherToast();
   try {
     const result = await api('/api/public/vouchers/redeem', { method: 'POST', body: JSON.stringify({ code }) });
-    state.access = result.access; input.value = ''; renderAccess();refreshLoyalty().catch(()=>{}); const added = duration(result.access?.remaining_seconds || 0); voucherFeedback(`${added} of internet time is now available.`, 'success'); notice('Voucher accepted. Time has been added.');
-  } catch (error) { voucherFeedback(error.message || 'Check the code and try again.'); notice(error.message, true); input.select(); }
+    state.access = result.access; input.value = ''; renderAccess();refreshLoyalty().catch(()=>{}); const added = duration(result.access?.remaining_seconds || 0); voucherFeedback(`${added} of internet time is now available.`, 'success'); notice('Voucher accepted. Time has been added.');return true;
+  } catch (error) { voucherFeedback(error.message || 'Check the code and try again.'); notice(error.message, true); input.select();return false; }
   finally { button.disabled = false; button.textContent = themeCopy().redeem; }
 }
 async function init() {
@@ -368,4 +368,19 @@ $('machineSelect').addEventListener('change', event => { state.machineId = Numbe
 document.querySelectorAll('.modal-close').forEach(button => button.addEventListener('click', () => button.closest('.modal').id === 'coinModal' ? cancelCoin() : closeModal(button.closest('.modal').id)));
 document.querySelectorAll('.modal').forEach(modal => modal.addEventListener('click', event => { if (event.target === modal) modal.id === 'coinModal' ? cancelCoin() : closeModal(modal.id); }));
 document.addEventListener('keydown',event=>{const modal=document.querySelector('.modal.open');if(!modal)return;if(event.key==='Escape'){event.preventDefault();modal.id==='coinModal'?cancelCoin():closeModal(modal.id);}if(event.key==='Tab'){const controls=[...modal.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href]')].filter(el=>el.offsetParent!==null);const first=controls[0],last=controls[controls.length-1];if(!first)return;if(event.shiftKey&&(document.activeElement===first||!modal.contains(document.activeElement))){event.preventDefault();last.focus();}else if(!event.shiftKey&&(document.activeElement===last||!modal.contains(document.activeElement))){event.preventDefault();first.focus();}}});
+// The isolated design receives presentation state, never identity/coin/payment
+// tokens. These methods reuse the existing trusted dialogs and API handlers.
+Object.defineProperty(window,'KingsOSDesignCore',{value:Object.freeze({
+ getState(){
+  const context=state.context||{},settings=context.settings||{},selected=selectedMachine(),rates=context.machine_rates?.[selected]||context.rates||[];const remaining=Math.max(0,Number(state.access?.remaining_seconds)||0),accessStatus=remaining>0&&state.access?.status==='active'?'active':remaining>0&&state.access?.status==='paused'?'paused':'none';
+  return {ready:Boolean(state.context),status:accessStatus,statusLabel:$('connectionStatus').textContent,remainingSeconds:remaining,paused:accessStatus==='paused',coinEnabled:Boolean(state.context)&&!$('coinButton').disabled&&!state.session,pauseEnabled:!$('pauseButton').disabled,coinActive:Boolean(state.session),coinAmountCentavos:Number(state.session?.amount_centavos)||0,coinCreditSeconds:Number(state.session?.credited_seconds)||0,coinLeaseSeconds:Math.max(0,Math.ceil((state.coinDeadline-Date.now())/1000))||0,notice:$('portalNotice').textContent||$('voucherError').textContent||'',brand:{name:settings.brand_name||'KingsOS',headline:settings.portal_headline||'',tagline:settings.portal_tagline||'',logoUrl:settings.portal_logo_url||'/assets/portal-lite-logo.svg',bannerUrl:settings.portal_banner_url||''},stations:(context.machines||[]).map(m=>({id:Number(m.id),name:String(m.name||'Station'),online:m.online!==false})),selectedStationId:selected,points:Number(context.loyalty?.points)||0,rates:rates.map(r=>({id:Number(r.id),name:String(r.name||''),priceCentavos:Number(r.price_centavos)||0,durationSeconds:Number(r.duration_seconds)||0,rateLimit:String(r.rate_limit||'')}))};
+ },
+ async insertCoin(){if($('coinButton').disabled||state.session)throw Error('This coin station is unavailable or busy.');await startCoin();if(!state.session)throw Error($('portalNotice').textContent||'The coin slot could not open.');return {opened:true};},
+ showRates(){$('ratesButton').click();return {opened:true};},
+ async pause(){if(state.access?.status==='paused')return {paused:true};if($('pauseButton').disabled)throw Error('There is no paid time to pause.');await pauseOrResume();if(state.access?.status!=='paused')throw Error($('portalNotice').textContent||'Time could not be paused.');return {paused:true};},
+ async resume(){if(state.access?.status==='active')return {resumed:true};if($('pauseButton').disabled)throw Error('There is no paid time to resume.');await pauseOrResume();if(state.access?.status!=='active')throw Error($('portalNotice').textContent||'Time could not be resumed.');return {resumed:true};},
+ async redeemVoucher(code){$('voucherCode').value=code;const accepted=await redeem({preventDefault(){}});if(!accepted)throw Error($('voucherError').textContent||'Voucher not accepted.');return {accepted:true};},
+ showRewards(){if(!state.context?.loyalty)throw Error('WiFi rewards are not configured.');$('loyaltyBalance').click();return {opened:true};},
+ selectStation(machineId){if(state.session)throw Error('Finish the coin session before changing stations.');if(!(state.context?.machines||[]).some(m=>Number(m.id)===machineId))throw Error('Choose an available station.');$('machineSelect').value=String(machineId);$('machineSelect').dispatchEvent(new Event('change',{bubbles:true}));return {selectedStationId:selectedMachine()};}
+}),writable:false,configurable:false});
 init();

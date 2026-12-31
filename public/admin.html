@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=5">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.51.1" defer>
+<script src="/assets/admin.js?v=0.52.0" defer>
 </script>
 <script src="/assets/remote-access.js?v=2" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
@@ -30,7 +30,7 @@
 <script src="/assets/modern-ui.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/overview-compact.css?v=1">
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=6">
-<script src="/assets/admin-workspace.js?v=13" defer></script>
+<script src="/assets/admin-workspace.js?v=14" defer></script>
 <link rel="stylesheet" href="/assets/network-ops.css?v=4"><script src="/assets/network-ops.js?v=10" defer></script><script src="/assets/network-customers.js?v=1" defer></script>
 <link rel="stylesheet" href="/assets/network-control-center.css?v=3"><script src="/assets/network-control-center.js?v=495" defer></script>
 <script src="/assets/admin-loyalty.js?v=1" defer></script>
@@ -50,6 +50,10 @@
 <link rel="stylesheet" href="/assets/hardware-info.css?v=2"><script src="/assets/hardware-info.js?v=2" defer></script>
 <link rel="stylesheet" href="/assets/portal-game-themes.css?v=2">
 
+<link rel="stylesheet" href="/assets/portal-code-editor.css?v=1">
+<link rel="stylesheet" href="/assets/portal-code-integration.css?v=1">
+<script src="/assets/portal-design-sdk.js?v=1" defer></script>
+<script src="/assets/portal-code-editor.js?v=1" defer></script>
 </head>
 <body class="admin-page">
 <section id="loginView" class="login-view"><div class="login-intro"><div class="brand-mark" aria-hidden="true">K</div><p class="eyebrow">KINGSLINK OPERATIONS</p><h2>Your network.<br>One clear view.</h2><p>Manage stations, track your network and keep daily operations moving from one place.</p><div class="login-features"><span>Live network</span><span>Vendo stations</span><span>Sales &amp; vouchers</span></div></div>
@@ -926,6 +930,26 @@
 </article>
 </section>
 <section id="systemTab" class="tab-panel">
+<section id="portalCodePanel" class="panel pce-panel" aria-labelledby="pceTitle">
+  <header class="pce-heading"><div><p class="eyebrow">CUSTOMER PORTAL</p><h2 id="pceTitle">Code editor</h2><p>Save a draft → publish a version → activate it. Preview uses sample data only.</p></div><a href="/assets/portal-developer-guide.html" target="_blank" rel="noopener noreferrer">Developer guide ↗</a></header>
+  <div class="pce-design-row"><label>Design<select id="pceDesign"><option value="">New local draft</option></select></label><label>Design name<input id="pceName" maxlength="80" autocomplete="off" placeholder="My WiFi portal"></label><button type="button" data-pce="refresh">Refresh</button></div>
+  <div class="pce-toolbar" role="group" aria-label="Design actions"><button type="button" data-pce="new">New</button><button type="button" data-pce="import">Import JSON</button><button type="button" data-pce="export">Export JSON</button><button type="button" data-pce="preview">Preview</button><button type="button" class="pce-primary" data-pce="save">Save draft</button><button type="button" data-pce="publish">Publish</button><button type="button" data-pce="activate">Activate</button><button type="button" data-pce="deactivate">Deactivate</button></div>
+  <input id="pceImport" type="file" accept="application/json,.json" hidden>
+  <div class="pce-feedback"><p id="pceStatus" role="status" aria-live="polite">Open this section to load designs.</p><span id="pceDirty">Not loaded</span></div>
+  <p id="pceActive" class="pce-active">Built-in portal active.</p>
+  <div class="pce-workspace">
+    <section class="pce-code" aria-label="Design source">
+      <div class="pce-code-heading"><div class="pce-tabs" role="tablist" aria-label="Source language"><button id="pceTabHtml" type="button" data-pce-tab="html" role="tab" aria-controls="pceHtml" aria-selected="true">HTML</button><button id="pceTabCss" type="button" data-pce-tab="css" role="tab" aria-controls="pceCss" aria-selected="false" tabindex="-1">CSS</button><button id="pceTabJs" type="button" data-pce-tab="js" role="tab" aria-controls="pceJs" aria-selected="false" tabindex="-1">JS</button></div><label class="pce-indent"><input id="pceIndent" type="checkbox">Tab inserts 2 spaces</label></div>
+      <label class="pce-sr" for="pceHtml">Portal HTML source</label><textarea id="pceHtml" class="pce-source" data-pce-source="html" role="tabpanel" aria-labelledby="pceTabHtml" aria-describedby="pceKeys" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea>
+      <label class="pce-sr" for="pceCss">Portal CSS source</label><textarea id="pceCss" class="pce-source" data-pce-source="css" role="tabpanel" aria-labelledby="pceTabCss" aria-describedby="pceKeys" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" hidden></textarea>
+      <label class="pce-sr" for="pceJs">Portal JavaScript source</label><textarea id="pceJs" class="pce-source" data-pce-source="js" role="tabpanel" aria-labelledby="pceTabJs" aria-describedby="pceKeys" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" hidden></textarea>
+      <div class="pce-code-footer"><span id="pceLines">HTML · 0 lines</span><span id="pceKeys">Ctrl/Cmd+S: save · Ctrl/Cmd+Enter: preview · Esc: normal Tab navigation</span></div>
+    </section>
+    <section class="pce-preview" aria-label="Isolated portal preview"><div class="pce-preview-heading"><strong id="pcePreviewLabel">Preview not started</strong><div role="group" aria-label="Preview size"><button type="button" data-pce-size="mobile" aria-pressed="true">Mobile · 390</button><button type="button" data-pce-size="desktop" aria-pressed="false">Desktop · 1440</button></div></div><div id="pceStage" class="pce-stage"><div id="pceViewport" class="pce-viewport"><iframe id="pceFrame" title="Portal preview — sample data only" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div></div><p id="pceBindings" class="pce-bindings" role="status">Preview is isolated from customer APIs.</p></section>
+  </div>
+  <details class="pce-history"><summary>Published versions</summary><div class="pce-history-row"><label>Version<select id="pceVersion"><option value="">No published versions</option></select></label><button type="button" data-pce="preview-version">Preview version</button><button type="button" data-pce="restore">Restore draft</button><button type="button" data-pce="activate-version">Activate selected version</button><button type="button" class="pce-danger" data-pce="archive">Archive design</button></div><p id="pceVersionInfo">Published source is immutable. Restoring loads a local draft for review before saving.</p></details>
+</section>
+
 <article id="operationsPanel" class="panel section-gap">
 <div class="panel-head"><h2>System tools</h2><span id="operationsWorker" class="badge">Checking…</span></div>
 <div class="table-actions"><button type="button" class="button primary" data-operation="test">Test system</button><button type="button" class="button secondary" data-operation="capacity">Capacity test</button></div>
@@ -1025,6 +1049,7 @@
 <span class="theme-thumbnail theme-thumbnail-game theme-thumbnail-counter-ops" aria-hidden="true"><img src="/assets/portal-games/counter-ops-banner.svg?v=1" alt="" width="300" height="180" loading="lazy"></span>
 <span class="theme-option-copy"><strong>Counter Ops</strong><small>CS2-inspired</small></span>
 </label>
+<label class="portal-theme-option portal-code-theme-option"><input type="radio" name="portal_theme" value="custom-code" disabled><span class="theme-thumbnail" aria-hidden="true">&lt;/&gt;</span><span class="theme-option-copy"><strong>Custom code</strong><small>Manage published designs in Code editor</small></span></label>
 
 
 
@@ -1079,6 +1104,7 @@
 </div>
 <div class="table-actions"><a class="button secondary compact" href="/portal" target="_blank" rel="noopener">Open portal</a></div>
 </div>
+<p id="portalCodeActiveNotice" class="notice" hidden>A custom design is active. Open Code editor to manage it or restore the built-in portal.</p>
 <div id="portalEditorPreview" class="portal-editor-preview promo-portal" data-access-state="ready" data-station-state="online">
 <div class="portal-shell">
 <div class="portal-card">

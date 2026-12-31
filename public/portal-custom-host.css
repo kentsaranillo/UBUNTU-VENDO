@@ -1,0 +1,11 @@
+body.portal-page.portal-custom-active{display:block!important;margin:0!important;padding:0!important;height:100vh!important;height:100svh!important;min-height:0!important;overflow:hidden!important;background:#f3f6fa!important}
+body.portal-page.portal-custom-active #portalMain{display:none!important}
+#kingsosCustomPortal{position:fixed;inset:0;z-index:0;width:100%;height:100%;border:0;background:#f3f6fa;visibility:hidden}
+body.portal-custom-active #kingsosCustomPortal{visibility:visible}
+#kingsosPortalTools{position:fixed;z-index:30;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));min-width:44px;min-height:44px;max-width:180px;padding:8px 12px;border:1px solid #6d7f95;border-radius:9px;background:#fff;color:#17334e;font:700 12px/1.2 Arial,sans-serif;box-shadow:0 2px 8px #10203326;cursor:pointer}
+body.portal-page.portal-custom-active.portal-custom-fallback #portalMain{display:flex!important}
+body.portal-page.portal-custom-active.portal-custom-fallback{height:auto!important;min-height:100vh!important;min-height:100svh!important;overflow-y:auto!important}
+body.portal-custom-fallback #kingsosCustomPortal{display:none!important}
+body.portal-custom-active .modal{z-index:60!important}
+body.portal-custom-active #voucherToast{z-index:90!important}
+#kingsosPortalTools:focus-visible{outline:3px solid #157e69;outline-offset:3px}

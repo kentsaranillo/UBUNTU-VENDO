@@ -38,6 +38,15 @@ Use **Network → WAN & Failover → Add WAN source** for DHCP, static IPv4 or P
 
 **Network → WAN & Failover** offers Sticky connections, PCC, per-device affinity, ECMP and failover. See [mode behavior and limitations](docs/MULTIWAN-MODES.md).
 
+## Portal code editor
+
+Developers can build customer portal designs in **System → Code editor** using
+HTML, CSS and JavaScript. Save drafts, test mobile/desktop previews, exchange
+JSON design files, and publish versioned designs. An Owner explicitly activates
+each published version; saving or publishing keeps the current portal unchanged.
+See the [portal developer guide](public/portal-developer-guide.html) for bindings,
+the KingsOS SDK and the standard-control recovery URL.
+
 ## Update an installed server
 
 Open **System → Updates**, click **Check for updates**, then **Update from GitHub**. Owner/Admin access is required. The updater uses this repository’s `main` branch, saves backups, reports progress and restores the previous application if startup fails. See [GitHub update details](docs/GITHUB-UPDATES.md).
