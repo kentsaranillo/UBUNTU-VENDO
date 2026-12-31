@@ -40,22 +40,24 @@ async function allowed(mac,wanted){for(let i=0;i<60;i++){if(run('/usr/sbin/nft',
  }
  // Authoring changes below also stay inside the private database and network.
  const source={name:'Private rehearsal design',html:'<main><h1 data-kingsos="status"></h1><p data-kingsos="remaining"></p><button data-kingsos-action="insert-coin">INSERT COIN</button><button data-kingsos-action="pause">PAUSE</button><button data-kingsos-action="rates">WIFI RATES</button><form data-kingsos-form="voucher"><input name="code"><button type="submit">REDEEM</button></form></main>',css:'body{background:#fff;color:#17334e}',js:'KingsOS.onState(function(state){document.body.dataset.access=state.status;});'};
+ await api('/api/admin/users',{username:'portal.owner.qa',password:env.ADMIN_PASSWORD,role:'owner'},auth);
+ const codeOwner=await api('/api/admin/login',{username:'portal.owner.qa',password:env.ADMIN_PASSWORD});assert.equal(codeOwner.user.role,'owner');const codeAuth={authorization:'Bearer '+codeOwner.token};
  const coinBefore=(await api('/api/admin/stations/coin-trace/'+session.id,undefined,auth)).session;
- let design=await api('/api/admin/portal-designs',source,auth),designId=design.design.id;
+ let design=await api('/api/admin/portal-designs',source,codeAuth),designId=design.design.id;
  assert.equal((await api('/api/public/portal-design')).design,null);
- design=await api('/api/admin/portal-designs/'+designId+'/publish',{draft_revision:design.design.draft_revision},auth);
+ design=await api('/api/admin/portal-designs/'+designId+'/publish',{draft_revision:design.design.draft_revision},codeAuth);
  const firstVersion=design.versions[0].id;
  assert.equal((await api('/api/public/branding')).portal_theme,'ad-showcase');assert.equal((await api('/api/public/portal-design')).design,null);
- design=await api('/api/admin/portal-designs/'+designId+'/activate',{revision_id:firstVersion,expected_active_token:design.active.state_token},auth);
+ design=await api('/api/admin/portal-designs/'+designId+'/activate',{revision_id:firstVersion,expected_active_token:design.active.state_token},codeAuth);
  assert.equal((await api('/api/public/portal-design')).design.html,source.html);
  const customPage=run('/usr/bin/curl',['-fsS','http://127.0.0.1:3080/portal']);assert(customPage.includes('portal-custom-host.js'));
  const recoveryPage=run('/usr/bin/curl',['-fsS','http://127.0.0.1:3080/portal?standard=1']);assert(recoveryPage.includes('portal-lite-mode'));assert(!recoveryPage.includes('portal-custom-host'));
  const wrapper=run('/usr/bin/curl',['-fsS','-D','-','http://127.0.0.1:3080/portal-code-preview']);assert(wrapper.includes("frame-src 'self'"));assert(wrapper.includes("frame-ancestors 'self'"));
  await api('/api/admin/settings',{portal_theme:'lite'},auth,undefined,{status:409});await api('/api/admin/settings',{portal_custom_revision_id:999},auth,undefined,{status:400});
- design=await api('/api/admin/portal-designs/'+designId,{...source,html:source.html+'<!-- draft two -->',draft_revision:design.design.draft_revision},auth,undefined,{method:'PUT'});
- design=await api('/api/admin/portal-designs/'+designId+'/publish',{draft_revision:design.design.draft_revision},auth);assert.equal(design.versions.length,2);assert.equal((await api('/api/public/portal-design')).design.revisionId,firstVersion);
- design=await api('/api/admin/portal-designs/deactivate',{expected_active_token:design.active.state_token},auth);assert.equal(design.active.theme,'ad-showcase');assert.equal((await api('/api/public/portal-design')).design,null);
- await api('/api/admin/portal-designs/'+designId,undefined,auth,undefined,{method:'DELETE'});assert.equal((await api('/api/admin/portal-designs/'+designId+'/versions/'+firstVersion,undefined,auth)).revision.html,source.html);
+ design=await api('/api/admin/portal-designs/'+designId,{...source,html:source.html+'<!-- draft two -->',draft_revision:design.design.draft_revision},codeAuth,undefined,{method:'PUT'});
+ design=await api('/api/admin/portal-designs/'+designId+'/publish',{draft_revision:design.design.draft_revision},codeAuth);assert.equal(design.versions.length,2);assert.equal((await api('/api/public/portal-design')).design.revisionId,firstVersion);
+ design=await api('/api/admin/portal-designs/deactivate',{expected_active_token:design.active.state_token},codeAuth);assert.equal(design.active.theme,'ad-showcase');assert.equal((await api('/api/public/portal-design')).design,null);
+ await api('/api/admin/portal-designs/'+designId,undefined,codeAuth,undefined,{method:'DELETE'});assert.equal((await api('/api/admin/portal-designs/'+designId+'/versions/'+firstVersion,undefined,codeAuth)).revision.html,source.html);
  const coinAfter=(await api('/api/admin/stations/coin-trace/'+session.id,undefined,auth)).session;
  for(const field of ['id','amount_centavos','credited_seconds','status','completed_at'])assert.deepEqual(coinAfter[field],coinBefore[field],'Design authoring changed coin settlement '+field);
  assert.match(access(clients[0].ns),/KINGSOS_ISOLATED_ACCESS_OK/);assert.match(access(clients[1].ns),/KINGSOS_ISOLATED_ACCESS_OK/);
