@@ -2,6 +2,9 @@
 const {createHash}=require('node:crypto');
 const BASE='/api/admin/portal-designs';
 const LIMITS=Object.freeze({html:128*1024,css:96*1024,js:64*1024,total:256*1024});
+// JSON escaping can expand valid source up to sixfold. Only source-writing
+// endpoints need this transport allowance; source byte limits still apply.
+const SOURCE_BODY_LIMIT=2*1024*1024;
 const ACTIVE_KEYS=['portal_theme','portal_custom_design_id','portal_custom_revision_id','portal_custom_fallback_theme'];
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const positive=value=>Number.isSafeInteger(value)&&value>0;
@@ -99,12 +102,12 @@ function create({db,json,readBody,event,builtinThemes=['lite','battle-royale','n
   }
   const id=match?routeId(match[1]):null,operation=match?.[2],versionId=match?.[3];
   if(!tail&&method==='POST'){
-   requireAccess(actor,'write');const body=source(await readBody(req));const result=await db.transaction(async()=>{const at=new Date().toISOString(),who=actorName(actor),row=await db.get('INSERT INTO portal_designs(name,html,css,js,created_at,created_by,updated_at,updated_by) VALUES($1,$2,$3,$4,$5,$6,$5,$6) RETURNING id',[body.name,body.html,body.css,body.js,at,who]);await audit('created','Portal design draft created',actor,{design_id:Number(row.id)});return detail(Number(row.id),actor);});json(res,201,result);return true;
+   requireAccess(actor,'write');const body=source(await readBody(req,SOURCE_BODY_LIMIT));const result=await db.transaction(async()=>{const at=new Date().toISOString(),who=actorName(actor),row=await db.get('INSERT INTO portal_designs(name,html,css,js,created_at,created_by,updated_at,updated_by) VALUES($1,$2,$3,$4,$5,$6,$5,$6) RETURNING id',[body.name,body.html,body.css,body.js,at,who]);await audit('created','Portal design draft created',actor,{design_id:Number(row.id)});return detail(Number(row.id),actor);});json(res,201,result);return true;
   }
   if(id&&!operation&&method==='GET'){json(res,200,await detail(id,actor));return true;}
   if(id&&operation==='versions'&&versionId&&method==='GET'){json(res,200,{revision:await revision(id,routeId(versionId))});return true;}
   if(id&&!operation&&method==='PUT'){
-   requireAccess(actor,'write');const raw=await readBody(req),body=source(raw,true);
+   requireAccess(actor,'write');const raw=await readBody(req,SOURCE_BODY_LIMIT),body=source(raw,true);
    const result=await db.transaction(async()=>{const old=await design(id,true);if(old.draft_revision!==raw.draft_revision)fail('This draft was edited elsewhere. Reload before saving.',409);await db.query('UPDATE portal_designs SET name=$2,html=$3,css=$4,js=$5,draft_revision=draft_revision+1,updated_at=$6,updated_by=$7 WHERE id=$1',[id,body.name,body.html,body.css,body.js,new Date().toISOString(),actorName(actor)]);await audit('saved','Portal design draft saved',actor,{design_id:id,draft_revision:old.draft_revision+1});return detail(id,actor);});json(res,200,result);return true;
   }
   if(id&&operation==='publish'&&!versionId&&method==='POST'){

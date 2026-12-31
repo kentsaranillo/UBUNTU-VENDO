@@ -592,7 +592,7 @@ test('complete Debian-native vendo flow', async () => {
   // Custom code uses its own drafts and immutable published versions. These
   // requests run only against this test process's dedicated PostgreSQL schema.
   let designReply=await request('/api/admin/portal-designs',{headers:auth});assert.equal(designReply.response.status,200);
-  const codeHtml='<main><h1 data-kingsos="status"></h1><span data-kingsos="remaining"></span><button data-kingsos-action="insert-coin">Coin</button><button data-kingsos-action="pause">Pause</button><button data-kingsos-action="rates">Rates</button><form data-kingsos-form="voucher"><input name="code"><button type="submit">Redeem</button></form></main>';
+  const codeHtml='<main><h1 data-kingsos="status"></h1><span data-kingsos="remaining"></span><button data-kingsos-action="insert-coin">Coin</button><button data-kingsos-action="pause">Pause</button><button data-kingsos-action="rates">Rates</button><form data-kingsos-form="voucher"><input name="code"><button type="submit">Redeem</button></form></main><!--'+'large source transport '.repeat(4000)+'-->';
   const designBody={name:'Isolated developer design',html:codeHtml,css:'body{background:#f5f8fb;color:#17344c}',js:'KingsOS.onState(function(state){document.body.dataset.testState=state.status;});'};
   designReply=await request('/api/admin/portal-designs',{method:'POST',headers:auth,body:JSON.stringify(designBody)});assert.equal(designReply.response.status,201);let codeDetail=designReply.body;const codeId=codeDetail.design.id;
   assert.equal((await request('/api/admin/portal-designs/'+codeId+'/publish',{method:'POST',headers:auth,body:JSON.stringify({draft_revision:codeDetail.design.draft_revision})})).response.status,403,'Admin can draft but only Owner can publish');
