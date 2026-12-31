@@ -183,6 +183,7 @@ async function preview(page){
   for(const width of [320,390,768,1440]){
    await page.setViewportSize({width,height:900});await page.locator('#portalCodePanel').scrollIntoViewIfNeeded();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'No horizontal overflow at '+width);
+   if(width<1024)for(const selector of ['#pceName','#pceDesign','#pceHtml'])assert(await page.locator(selector).evaluate(el=>parseFloat(getComputedStyle(el).fontSize))>=16,'Readable mobile input '+selector);
    for(const selector of ['#pceDesign','#pceName','[data-pce="save"]','[data-pce="preview"]']){
     const size=await page.locator(selector).boundingBox(),minimum=width<1024||selector.startsWith('[data-pce=')?44:32;
     assert(size.width>=44&&size.height>=minimum,selector+' usable target at '+width);
