@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const root=path.resolve(__dirname,'..'),output=path.join(root,'public','editor-dist');
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex').slice(0,12);
 async function bundle(entry,globalName){
- const result=await esbuild.build({absWorkingDir:root,entryPoints:[path.join(root,'client',entry+'.js')],bundle:true,write:false,metafile:true,format:'iife',...(globalName?{globalName}:{}),platform:'browser',target:['chrome90','firefox90','safari15'],minify:true,legalComments:'eof',charset:'utf8',logLevel:'warning'});
+ const result=await esbuild.build({absWorkingDir:root,absWorkingDir:root,entryPoints:[path.join(root,'client',entry+'.js')],bundle:true,write:false,metafile:true,format:'iife',...(globalName?{globalName}:{}),platform:'browser',target:['chrome90','firefox90','safari15'],minify:true,legalComments:'eof',charset:'utf8',logLevel:'warning'});
  const file=result.outputFiles[0].contents,name=entry+'.'+hash(file)+'.js';fs.writeFileSync(path.join(output,name),file);
  return {name,bytes:file.length,gzip:zlib.gzipSync(file).length,inputs:Object.keys(result.metafile.inputs)};
 }
@@ -19,7 +19,7 @@ function notices(inputs){
  }
  const text=['KingsOS portal code editor — bundled third-party notices','Locally bundled CodeMirror, Lezer and Prettier packages.\n'];
  for(const entry of [...packages.values()].sort((a,b)=>a.name.localeCompare(b.name)))text.push(entry.name+' '+entry.version+' ('+entry.license+')','='.repeat(72),entry.text,'');
- fs.writeFileSync(path.join(output,'THIRD_PARTY_NOTICES.txt'),text.join('\n')+'\n');
+ fs.writeFileSync(path.join(output,'THIRD_PARTY_NOTICES.txt'),text.join('\n').trimEnd()+'\n');
 }
 async function build(){
  fs.mkdirSync(output,{recursive:true});

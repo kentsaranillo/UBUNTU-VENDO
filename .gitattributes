@@ -3,3 +3,8 @@
 *.timer text eol=lf
 *.conf text eol=lf
 *.nft text eol=lf
+
+# Generated editor bundles contain significant whitespace in vendor string literals.
+public/editor-dist/*.js text eol=lf linguist-generated -whitespace
+public/editor-dist/*.json text eol=lf linguist-generated
+public/editor-dist/*.txt text eol=lf linguist-generated
