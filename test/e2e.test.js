@@ -592,9 +592,15 @@ test('complete Debian-native vendo flow', async () => {
   // Custom code uses its own drafts and immutable published versions. These
   // requests run only against this test process's dedicated PostgreSQL schema.
   let designReply=await request('/api/admin/portal-designs',{headers:auth});assert.equal(designReply.response.status,200);
-  const codeHtml='<main><h1 data-kingsos="status"></h1><span data-kingsos="remaining"></span><button data-kingsos-action="insert-coin">Coin</button><button data-kingsos-action="pause">Pause</button><button data-kingsos-action="rates">Rates</button><form data-kingsos-form="voucher"><input name="code"><button type="submit">Redeem</button></form></main><!--'+'large source transport '.repeat(4000)+'-->';
+  const codeHtml='<main><p>雪🙂</p><h1 data-kingsos="status"></h1><span data-kingsos="remaining"></span><button data-kingsos-action="insert-coin">Coin</button><button data-kingsos-action="pause">Pause</button><button data-kingsos-action="rates">Rates</button><form data-kingsos-form="voucher"><input name="code"><button type="submit">Redeem</button></form></main><!--'+'large source transport '.repeat(4000)+'-->';
   const designBody={name:'Isolated developer design',html:codeHtml,css:'body{background:#f5f8fb;color:#17344c}',js:'KingsOS.onState(function(state){document.body.dataset.testState=state.status;});'};
-  designReply=await request('/api/admin/portal-designs',{method:'POST',headers:auth,body:JSON.stringify(designBody)});assert.equal(designReply.response.status,201);let codeDetail=designReply.body;const codeId=codeDetail.design.id;
+  // Split both Unicode characters across separate HTTP writes. Source must be
+  // decoded once after reassembly, and exceed the generic 64 KiB API allowance.
+  designReply=await new Promise((resolve,reject)=>{
+    const body=Buffer.from(JSON.stringify(designBody)),marker=body.indexOf(Buffer.from('雪🙂'));assert(marker>0);assert(body.length>64*1024);
+    const req=http.request(new URL('/api/admin/portal-designs',base),{method:'POST',headers:{...auth,'content-type':'application/json','content-length':body.length}},response=>{const chunks=[];response.on('data',chunk=>chunks.push(chunk));response.on('end',()=>{try{resolve({response:{status:response.statusCode},body:JSON.parse(Buffer.concat(chunks).toString('utf8'))});}catch(error){reject(error);}});response.on('error',reject);});
+    req.on('error',reject);req.write(body.subarray(0,marker+1));setTimeout(()=>{req.write(body.subarray(marker+1,marker+4));setTimeout(()=>req.end(body.subarray(marker+4)),10);},10);
+  });assert.equal(designReply.response.status,201);let codeDetail=designReply.body;assert.equal(codeDetail.design.html,codeHtml);const codeId=codeDetail.design.id;
   assert.equal((await request('/api/admin/portal-designs/'+codeId+'/publish',{method:'POST',headers:auth,body:JSON.stringify({draft_revision:codeDetail.design.draft_revision})})).response.status,403,'Admin can draft but only Owner can publish');
   assert.equal((await request('/api/admin/users',{method:'POST',headers:auth,body:JSON.stringify({username:'portal.owner.qa',password:PASSWORD,role:'owner'})})).response.status,201);
   const codeOwner=await request('/api/admin/login',{method:'POST',body:JSON.stringify({username:'portal.owner.qa',password:PASSWORD})});assert.equal(codeOwner.body.user.role,'owner');const codeAuth={authorization:'Bearer '+codeOwner.body.token};

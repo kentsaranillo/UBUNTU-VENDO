@@ -779,20 +779,24 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
   function readBody(req, limit = 64 * 1024) {
     if(req.networkBody!==undefined)return Promise.resolve(req.networkBody);
     return new Promise((resolve, reject) => {
-      let data = '';
+      const chunks=[];let bytes=0,oversized=false;
       req.on('data', chunk => {
-        data += chunk;
-        if (data.length > limit) {
+        if(oversized)return;
+        const buffer=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);bytes+=buffer.length;
+        if (bytes > limit) {
+          oversized=true;chunks.length=0;
           reject(Object.assign(new Error('Request too large'), {
             status: 413
           }));
           req.destroy();
-        }
+        }else chunks.push(buffer);
       });
       req.on('end', () => {
-        if (!data) return resolve({});
+        if(oversized)return;
+        if (!bytes) return resolve({});
         try {
-          resolve(JSON.parse(data));
+          // Decode only after reassembly: a TCP chunk may split a UTF-8 code point.
+          resolve(JSON.parse(Buffer.concat(chunks,bytes).toString('utf8')));
         } catch {
           reject(Object.assign(new Error('Invalid JSON'), {
             status: 400
