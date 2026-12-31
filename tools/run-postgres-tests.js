@@ -34,6 +34,7 @@ const files=[
   "portal-assets.test.js",
   "portal-game-themes.test.js",
   "portal-designs.test.js",
+  "portal-templates.test.js",
   "postgres-finance.test.js",
   "postgres-import.test.js",
   "postgres-network.test.js",

@@ -18,7 +18,7 @@ async function fixture(){
   INSERT INTO coin_sessions VALUES(1,'open purchase');INSERT INTO coin_pulses VALUES(1,'credited evidence');
   INSERT INTO sales VALUES(1,'original financial receipt');INSERT INTO vouchers VALUES(1,'unused issued voucher');INSERT INTO collections VALUES(1,'cash balance');`);
  let failAudit=false;
- const api=designs.create({db,json:(res,status,body)=>Object.assign(res,{status,body}),readBody:async req=>req.body,event:async(level,type,message,details)=>{await db.query('INSERT INTO events(level,type,message,details_json) VALUES($1,$2,$3,$4)',[level,type,message,JSON.stringify(details)]);if(failAudit)throw Error('Fixture audit failure');},builtinThemes:new Set(['lite','neon','battle-royale','ad-showcase','custom-code'])});
+ const api=designs.create({db,json:(res,status,body)=>Object.assign(res,{status,body}),readBody:async req=>req.body,event:async(level,type,message,details)=>{await db.query('INSERT INTO events(level,type,message,details_json) VALUES($1,$2,$3,$4)',[level,type,message,JSON.stringify(details)]);if(failAudit)throw Error('Fixture audit failure');},builtinThemes:new Set(['lite','neon','battle-royale','ad-showcase','custom-code']),templates:require('../tools/portal-templates').create()});
  const request=async(method,path='',body,actor=OWNER)=>{const res={};res.handled=await api.handle({body},res,method,'/api/admin/portal-designs'+path,actor);return res;};
  const rows=async()=>{const result={};for(const table of ['machines','access_entitlements','coin_sessions','coin_pulses','sales','vouchers','collections'])result[table]=await db.all('SELECT * FROM '+table+' ORDER BY id');return result;};
  const settings=()=>db.all('SELECT * FROM settings ORDER BY key');
@@ -47,13 +47,22 @@ test('isolated developer portal drafts, immutable publication and explicit activ
   const list=(await f.request('GET','',undefined,VIEWER)).body;assert.equal(list.designs.length,1);assert.equal(list.designs[0].html,undefined);assert.equal(list.permissions.read,true);assert.equal(list.permissions.write,false);assert.equal(list.permissions.publish,false);assert.equal((await f.request('GET','/'+record.design.id)).body.design.js,record.design.js);assert.deepEqual(await f.settings(),beforeSettings);
   const events=await f.db.all('SELECT * FROM events');assert.equal(events.length,1);assert(!JSON.stringify(events).includes(record.design.js),'Audit contains metadata, not executable source');
  });
+ await t.test('template reads are side-effect free and saving a copy creates an independent design',async()=>{
+  await f.reset();const original=await f.create({name:'Original custom source'}),originalDetail=(await f.request('GET','/'+original.design.id)).body,oldSettings=await f.settings(),oldRecords=await f.rows(),oldEvents=await f.db.all('SELECT * FROM events');
+  const catalog=(await f.request('GET','',undefined,VIEWER)).body;assert.equal(catalog.templates.length,10);
+  for(const {id}of catalog.templates){const result=(await f.request('GET','/templates/'+id,undefined,VIEWER)).body;assert.equal(result.template.id,id);assert.equal(result.permissions.write,false);}
+  assert.deepEqual(await f.db.all('SELECT * FROM events'),oldEvents);assert.deepEqual(await f.settings(),oldSettings);assert.deepEqual(await f.rows(),oldRecords);assert.equal((await f.request('GET')).body.designs.length,1);
+  await rejects(f.request('POST','/templates/lite',{},OWNER),405);await rejects(f.request('GET','/templates/not-a-theme'),404);await rejects(f.request('GET','/templates/lite',undefined,null),403);
+  const source=(await f.request('GET','/templates/neon')).body.template,copy=await f.create(Object.fromEntries(['name','html','css','js'].map(k=>[k,k==='name'?source.name+' copy':source[k]])));
+  assert.notEqual(copy.design.id,original.design.id);assert.equal(copy.design.published_version,0);assert.deepEqual((await f.request('GET','/'+original.design.id)).body,originalDetail);assert.deepEqual(await f.settings(),oldSettings);assert.deepEqual(await f.rows(),oldRecords);
+ });
  await t.test('source limits count UTF-8 bytes, strict JSON types and valid IDs',async()=>{
   await f.reset();
   for(const body of [null,[],{},draft({name:3}),draft({name:'x'.repeat(81)}),draft({name:'bad\nname'}),draft({html:[]}),draft({css:{}}),draft({js:null}),draft({html:'\0'}),{...draft(),activate:true}])await rejects(f.request('POST','',body),400);
   for(const field of ['html','css','js'])await rejects(f.request('POST','',draft({[field]:'x'.repeat(designs.LIMITS[field]+1)})),413);
   await rejects(f.request('POST','',draft({html:'é'.repeat(65537)})),413);
   await rejects(f.request('POST','',draft({html:'h'.repeat(designs.LIMITS.html),css:'c'.repeat(designs.LIMITS.css),js:'j'.repeat(32769)})),413);
-  const exact=await f.create({html:'é'.repeat(65536),css:'c'.repeat(designs.LIMITS.css),js:'j'.repeat(32768)});assert.equal(exact.design.draft_revision,1);
+  const exact=await f.create({html:'é'.repeat(65536),css:'c'.repeat(designs.LIMITS.total-designs.LIMITS.html-32768),js:'j'.repeat(32768)});assert.equal(exact.design.draft_revision,1);
   for(const id of ['0','-1','01','1.2','9007199254740992','not-an-id'])await rejects(f.request('GET','/'+id),400);
   await rejects(f.request('GET','/999999'),404);await rejects(f.request('PATCH','/'+exact.design.id),405);
  });

@@ -592,6 +592,8 @@ test('complete Debian-native vendo flow', async () => {
   // Custom code uses its own drafts and immutable published versions. These
   // requests run only against this test process's dedicated PostgreSQL schema.
   let designReply=await request('/api/admin/portal-designs',{headers:auth});assert.equal(designReply.response.status,200);
+  assert.equal(designReply.body.templates.length,10);
+  const templateRead=await request('/api/admin/portal-designs/templates/block-world',{headers:auth});assert.equal(templateRead.response.status,200);assert.equal(templateRead.body.template.id,'block-world');assert.equal((await request('/api/admin/portal-designs',{headers:auth})).body.designs.length,0);
   const codeHtml='<main><p>雪🙂</p><h1 data-kingsos="status"></h1><span data-kingsos="remaining"></span><button data-kingsos-action="insert-coin">Coin</button><button data-kingsos-action="pause">Pause</button><button data-kingsos-action="rates">Rates</button><form data-kingsos-form="voucher"><input name="code"><button type="submit">Redeem</button></form></main><!--'+'large source transport '.repeat(4000)+'-->';
   const designBody={name:'Isolated developer design',html:codeHtml,css:'body{background:#f5f8fb;color:#17344c}',js:'KingsOS.onState(function(state){document.body.dataset.testState=state.status;});'};
   // Split both Unicode characters across separate HTTP writes. Source must be

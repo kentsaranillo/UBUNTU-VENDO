@@ -1,7 +1,7 @@
 'use strict';
 const {createHash}=require('node:crypto');
 const BASE='/api/admin/portal-designs';
-const LIMITS=Object.freeze({html:128*1024,css:96*1024,js:64*1024,total:256*1024});
+const LIMITS=Object.freeze({html:128*1024,css:128*1024,js:64*1024,total:256*1024});
 // JSON escaping can expand valid source up to sixfold. Only source-writing
 // endpoints need this transport allowance; source byte limits still apply.
 const SOURCE_BODY_LIMIT=2*1024*1024;
@@ -61,7 +61,7 @@ async function initialize(db){
   created_at TEXT NOT NULL,created_by TEXT NOT NULL,
   UNIQUE(design_id,version),UNIQUE(design_id,draft_revision),CHECK(version>0),CHECK(draft_revision>0))`);
 }
-function create({db,json,readBody,event,builtinThemes=['lite','battle-royale','neon','ad-showcase']}){
+function create({db,json,readBody,event,builtinThemes=['lite','battle-royale','neon','ad-showcase'],templates}){
  const builtins=new Set(builtinThemes instanceof Set||Array.isArray(builtinThemes)?builtinThemes:Object.keys(builtinThemes));builtins.delete('custom-code');
  const fallback=value=>builtins.has(value)?value:'lite',actorName=actor=>String(actor?.username||actor?.id||'unknown').slice(0,160);
  function permissions(actor){const owner=actor?.role==='owner',read=!!actor&&(owner||['admin','viewer','technician'].includes(actor.role))&&(!Array.isArray(actor.modules)||actor.modules.includes('system')||owner);const write=read&&!actor.read_only&&(owner||actor.role==='admin'&&(actor.write_scopes||[]).some(scope=>scope==='*'||scope==='settings'));return {read,write,publish:owner&&write,activate:owner&&write,deactivate:owner&&write,archive:write};}
@@ -89,12 +89,13 @@ function create({db,json,readBody,event,builtinThemes=['lite','battle-royale','n
  async function writeSettings(values){const at=new Date().toISOString();for(const [key,value]of Object.entries(values))await db.query('INSERT INTO settings(key,value,updated_at) VALUES($1,$2,$3) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at',[key,String(value),at]);}
  return {activeSnapshot,async handle(req,res,method,pathname,actor){
   if(pathname!==BASE&&!pathname.startsWith(BASE+'/'))return false;
-  const tail=pathname.slice(BASE.length),match=tail.match(/^\/([^/]+)(?:\/(publish|activate|versions)(?:\/([^/]+))?)?$/);
-  if(tail&&tail!=='/deactivate'&&!match)fail('Portal design route not found.',404);
+  const tail=pathname.slice(BASE.length),template=tail.match(/^\/templates\/([a-z0-9]+(?:-[a-z0-9]+)*)$/),match=tail.match(/^\/([^/]+)(?:\/(publish|activate|versions)(?:\/([^/]+))?)?$/);
+  if(tail&&tail!=='/deactivate'&&!match&&!template)fail('Portal design route not found.',404);
   requireAccess(actor,'read');
+  if(template){if(method!=='GET')fail('Method not allowed.',405);if(!templates)fail('Built-in portal theme not found.',404);json(res,200,{template:await templates.get(template[1]),permissions:permissions(actor)});return true;}
   if(!tail&&method==='GET'){
    const values=await settings(),active=activeInfo(values),valid=await activeSnapshot();
-   const designs=(await db.all('SELECT id,name,draft_revision,published_version,updated_at FROM portal_designs WHERE archived_at IS NULL ORDER BY updated_at DESC,id DESC')).map(row=>({...numberRow(row),is_active:!!valid&&valid.design_id===Number(row.id)}));json(res,200,{designs,active,permissions:permissions(actor)});return true;
+   const designs=(await db.all('SELECT id,name,draft_revision,published_version,updated_at FROM portal_designs WHERE archived_at IS NULL ORDER BY updated_at DESC,id DESC')).map(row=>({...numberRow(row),is_active:!!valid&&valid.design_id===Number(row.id)}));json(res,200,{designs,templates:templates?await templates.list():[],active,permissions:permissions(actor)});return true;
   }
   if(tail==='/deactivate'){
    if(method!=='POST')fail('Method not allowed.',405);requireAccess(actor,'deactivate');const body=object(await readBody(req),['expected_active_token']),expected=expectedToken(body);

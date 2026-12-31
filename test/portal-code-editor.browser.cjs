@@ -3,6 +3,7 @@
 // No listener, credentials, customer requests, settings writes or coin hardware.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright-core');
+const {create:createTemplates}=require('../tools/portal-templates');
 const root=path.resolve(__dirname,'..'),publicDir=path.join(root,'public'),origin='http://editor.test';
 const base='/api/admin/portal-designs',output=process.env.QA_OUTPUT||path.join(os.tmpdir(),'kingsos-portal-code-editor');
 // These are the server's /admin and trusted /portal-code-preview response policies.
@@ -13,8 +14,10 @@ const copy=value=>JSON.parse(JSON.stringify(value)),sourceKeys=['css','html','js
 async function fixture(browser){
  const context=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'}),page=await context.newPage();
  const calls=[],errors=[],external=[],unexpected=[],missing=[],designs=new Map(),versions=new Map();
- let nextDesign=1,nextVersion=11,staleDraft=false,staleActivation=false,active={theme:'lite',design_id:null,revision_id:null,fallback_theme:'lite',state_token:'a'.repeat(64)};
+ let nextDesign=1,nextVersion=11,staleDraft=false,staleActivation=false,cancelDiscard=false,templateGate=null,active={theme:'lite',design_id:null,revision_id:null,fallback_theme:'lite',state_token:'a'.repeat(64)};
  const permissions={read:true,write:true,publish:true,activate:true,deactivate:true,archive:true};
+ const templateFactory=createTemplates({publicDir,branding:async()=>({portal_theme:'lite',brand_name:'Fictional editor WiFi'})});
+ const templates=templateFactory.list();
  const detail=id=>({design:copy(designs.get(id)),versions:copy(versions.get(id)||[]),active:copy(active),permissions});
  const bodyOf=request=>request.method()==='GET'?null:request.postDataJSON();
  page.on('pageerror',error=>errors.push(error.message));
@@ -28,7 +31,11 @@ async function fixture(browser){
    if(url.pathname===base||url.pathname.startsWith(base+'/')){
     assert.equal(request.headers().authorization,'Bearer fixture-editor-owner');
     const match=url.pathname.slice(base.length).match(/^\/(\d+)(?:\/(publish|activate|versions)(?:\/(\d+))?)?$/),id=match&&Number(match[1]),operation=match&&match[2];
-    if(url.pathname===base&&method==='GET')data={designs:[...designs.values()].filter(row=>!row.archived).map(copy),active:copy(active),permissions};
+    if(url.pathname===base&&method==='GET')data={designs:[...designs.values()].filter(row=>!row.archived).map(copy),templates,active:copy(active),permissions};
+    else if(url.pathname.startsWith(base+'/templates/')&&method==='GET'){
+     if(templateGate){const gate=templateGate;templateGate=null;gate.started();await gate.promise;}
+     data={template:await templateFactory.get(decodeURIComponent(url.pathname.slice((base+'/templates/').length))),permissions};
+    }
     else if(url.pathname===base&&method==='POST'){
      assert.deepEqual(Object.keys(body).sort(),sourceKeys);const row={id:nextDesign++,draft_revision:1,...body};designs.set(row.id,row);versions.set(row.id,[]);data=detail(row.id);
     }else if(match&&designs.has(id)&&method==='GET'&&!operation)data=detail(id);
@@ -69,7 +76,7 @@ async function fixture(browser){
   if(!file||!file.startsWith(publicDir+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){missing.push(url.pathname);return route.fulfill({status:404,body:''});}
   return route.fulfill({path:file,headers});
  });
- page.on('dialog',dialog=>dialog.accept());
+ page.on('dialog',dialog=>{if(cancelDiscard&&dialog.message().startsWith('Discard')){cancelDiscard=false;return dialog.dismiss();}return dialog.accept();});
  await page.goto(origin+'/admin#system',{waitUntil:'networkidle'});
  assert.equal(calls.filter(call=>call.path.startsWith(base)).length,0,'Hidden editor must not fetch');
  await page.evaluate(()=>{
@@ -78,7 +85,7 @@ async function fixture(browser){
  });
  await page.locator('#systemTab [data-section-key="portal-code"]').click();
  await page.waitForFunction(()=>document.querySelector('#pceStatus').textContent.includes('Local starter'));
- return {page,context,calls,errors,external,unexpected,missing,designs,versions,get active(){return copy(active);},failDraft(){staleDraft=true;},failActivation(){staleActivation=true;}};
+ return {page,context,calls,errors,external,unexpected,missing,designs,versions,templates,get active(){return copy(active);},failDraft(){staleDraft=true;},failActivation(){staleActivation=true;},cancelDiscard(){cancelDiscard=true;},holdTemplate(){let release,started;const promise=new Promise(resolve=>release=resolve),begin=new Promise(resolve=>started=resolve);templateGate={promise,started};return{release,started:begin};}};
 }
 
 async function preview(page){
@@ -120,6 +127,13 @@ async function preview(page){
  try{
   const f=await fixture(browser),{page}=f;
   assert.match(await page.locator('#pceHtml').inputValue(),/data-kingsos="status"/);
+  assert.equal(f.templates.length,10);assert.equal(await page.locator('#pceTemplate optgroup[label="Built-in themes"] option').count(),10);
+  const writesBeforeBuiltin=f.calls.filter(call=>call.method!=='GET').length,activeBeforeBuiltin=f.active;
+  await page.locator('#pceTemplate').selectOption('builtin:lite');await page.locator('[data-pce="open-theme"]').click();
+  await page.waitForFunction(()=>document.querySelector('#pceStatus').textContent.startsWith('Theme opened as a local copy'));
+  assert.equal(await page.locator('#pceName').inputValue(),'Lite copy');assert.equal(await page.locator('#pceDesign').inputValue(),'');assert.equal(await page.locator('#pceDirty').innerText(),'Unsaved changes');
+  assert.equal(await page.locator('#pceVersion').inputValue(),'');assert.equal(await page.locator('[data-pce="publish"]').isDisabled(),true);
+  assert.equal(f.calls.filter(call=>call.method!=='GET').length,writesBeforeBuiltin,'Opening a built-in is GET only');assert.deepEqual(f.active,activeBeforeBuiltin);
   await preview(page);
   assert.equal(f.calls.some(call=>call.path.startsWith('/api/public/')),false);
   await page.screenshot({path:path.join(output,'editor-starter-1440.png'),fullPage:true});
@@ -169,9 +183,26 @@ async function preview(page){
   assert.equal((await page.locator('#pceCss').inputValue()).startsWith('  '),true);await page.locator('#pceCss').press('Escape');assert.equal(await page.locator('#pceIndent').isChecked(),false);
   await page.locator('#pceCss').press('Tab');assert.equal(await page.locator('#pceCss').evaluate(element=>element===document.activeElement),false,'Escape restores normal Tab navigation');
 
+  const originalCustom=copy(f.designs.get(2));await page.locator('#pceTemplate').selectOption('custom:2');
+  const beforeCancelledCopy=f.calls.length,pendingCSS=await page.locator('#pceCss').inputValue();f.cancelDiscard();await page.locator('[data-pce="open-theme"]').click();
+  assert.equal(f.calls.length,beforeCancelledCopy,'Unsaved cancel happens before any GET');assert.equal(await page.locator('#pceCss').inputValue(),pendingCSS);
+  const beforeCustomCopy=f.calls.filter(call=>call.method!=='GET').length,activeBeforeCustom=f.active;
+  await page.locator('[data-pce="open-theme"]').click();await page.waitForFunction(()=>document.querySelector('#pceStatus').textContent.startsWith('Theme opened as a local copy'));
+  assert.equal(await page.locator('#pceName').inputValue(),originalCustom.name.slice(0,75).trimEnd()+' copy');assert.equal(await page.locator('#pceDesign').inputValue(),'');
+  assert.equal(await page.locator('#pceCss').inputValue(),originalCustom.css);assert.equal(f.calls.filter(call=>call.method!=='GET').length,beforeCustomCopy);assert.deepEqual(f.designs.get(2),originalCustom);assert.deepEqual(f.active,activeBeforeCustom);
+  await page.locator('[data-pce="save"]').click();await page.waitForFunction(()=>document.querySelector('#pceDesign').value==='3');
+  assert.deepEqual(f.designs.get(2),originalCustom,'Saving a copied custom theme never updates its original');assert.equal(f.versions.get(3).length,0);assert.deepEqual(f.active,activeBeforeCustom);
+  const copyRequest=f.calls.filter(call=>call.method==='POST'&&call.path===base).at(-1);assert.equal(copyRequest.body.name,originalCustom.name.slice(0,75).trimEnd()+' copy');
+
+  // A late GET cannot replace the current draft after navigating away.
+  const beforeDelayedName=await page.locator('#pceName').inputValue(),gate=f.holdTemplate();await page.locator('#pceTemplate').selectOption('builtin:neon');
+  await page.locator('[data-pce="open-theme"]').click();await gate.started;assert.equal(await page.locator('#pceTemplate').isDisabled(),true);
+  await page.locator('#systemTab [data-section-key="general"]').click();gate.release();await page.waitForFunction(()=>document.querySelector('#portalCodePanel').getAttribute('aria-busy')==='false');
+  assert.equal(await page.locator('#pceName').inputValue(),beforeDelayedName);await page.locator('#systemTab [data-section-key="portal-code"]').click();
+
   // Import accepts source only; authorization, stored IDs and active pointers
   // from an exported or malicious file must never become editor state.
-  const imported={format:'kingsos.portal-design',version:1,name:'Imported local',html:'<textarea></textarea><script>parent.document.body.dataset.untrusted="yes"</script>',css:'body{color:navy}',js:'/* local imported source */',id:99,draft_revision:99,token:'must-not-export',state_token:'f'.repeat(64),permissions:{publish:true},active:{theme:'custom-code'}};
+  const imported={format:'kingsos.portal-design',version:1,name:'Imported local',html:'<textarea></textarea><script>parent.document.body.dataset.untrusted="yes"</script>',css:'body{color:navy}/*'+'x'.repeat(100*1024)+'*/',js:'/* local imported source */',id:99,draft_revision:99,token:'must-not-export',state_token:'f'.repeat(64),permissions:{publish:true},active:{theme:'custom-code'}};
   const callsBeforeImport=f.calls.length;await page.locator('#pceImport').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(imported))});
   await page.waitForFunction(()=>document.querySelector('#pceStatus').textContent.startsWith('Imported locally'));
   assert.equal(f.calls.length,callsBeforeImport);assert.equal(await page.locator('#pceHtml').inputValue(),imported.html);assert.equal(await page.locator('body').getAttribute('data-untrusted'),null);
@@ -183,9 +214,9 @@ async function preview(page){
   for(const width of [320,390,768,1440]){
    await page.setViewportSize({width,height:900});await page.locator('#portalCodePanel').scrollIntoViewIfNeeded();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'No horizontal overflow at '+width);
-   if(width<1024)for(const selector of ['#pceName','#pceDesign','#pceHtml'])assert(await page.locator(selector).evaluate(el=>parseFloat(getComputedStyle(el).fontSize))>=16,'Readable mobile input '+selector);
-   for(const selector of ['#pceDesign','#pceName','[data-pce="save"]','[data-pce="preview"]']){
-    const size=await page.locator(selector).boundingBox(),minimum=width<1024||selector.startsWith('[data-pce=')?44:32;
+   if(width<1024)for(const selector of ['#pceTemplate','#pceName','#pceDesign','#pceHtml'])assert(await page.locator(selector).evaluate(el=>parseFloat(getComputedStyle(el).fontSize))>=16,'Readable mobile input '+selector);
+   for(const selector of ['#pceTemplate','[data-pce="open-theme"]','#pceDesign','#pceName','[data-pce="save"]','[data-pce="preview"]']){
+    const size=await page.locator(selector).boundingBox(),minimum=width<1024||selector==='#pceTemplate'||selector.startsWith('[data-pce=')?44:32;
     assert(size.width>=44&&size.height>=minimum,selector+' usable target at '+width);
    }
    await page.screenshot({path:path.join(output,'editor-'+width+'.png'),fullPage:true});
@@ -197,6 +228,7 @@ async function preview(page){
   await page.evaluate(()=>{admin.currentUser.read_only=true;window.dispatchEvent(new Event('vendo:admin-session'));});
   await page.waitForFunction(()=>document.querySelector('#pceHtml').readOnly);
   assert.equal(await page.locator('[data-pce="save"]').isDisabled(),true);assert.equal(await page.locator('[data-pce="publish"]').isDisabled(),true);
+  assert.equal(await page.locator('#pceTemplate').isDisabled(),true);assert.equal(await page.locator('[data-pce="open-theme"]').isDisabled(),true);
   await page.evaluate(()=>{admin.currentUser.read_only=false;window.dispatchEvent(new Event('vendo:admin-session'));});
   await page.waitForFunction(()=>!document.querySelector('#pceHtml').readOnly&&!document.querySelector('[data-pce="save"]').disabled);
   await page.locator('[data-pce-tab="html"]').click();await page.locator('#pceHtml').fill('<p>Unsaved owner source before role downgrade</p>');
@@ -207,7 +239,7 @@ async function preview(page){
 
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.external,[]);assert.deepEqual(f.unexpected,[]);assert.deepEqual(f.missing,[]);
   assert.equal(f.calls.some(call=>call.path.startsWith('/api/public/')),false);assert.equal(f.calls.some(call=>call.path==='/api/admin/settings'&&call.method!=='GET'),false);
-  console.log(JSON.stringify({pass:true,actualAdmin:true,strictAdminCSP:true,trustedPreview:true,numericIds:true,publishDoesNotActivate:true,activationCAS:true,staleSourceRetained:true,deactivateRetainedPinArchive:true,historyRetained:true,importLocalOnly:true,exportSourceOnly:true,keyboard:true,readOnly:true,sameTokenDowngrade:true,hiddenNoFetch:true,noCustomerAPI:true,widths:[320,390,768,1440]}));
+  console.log(JSON.stringify({pass:true,actualAdmin:true,strictAdminCSP:true,trustedPreview:true,builtinCopyGetOnly:true,customCopyCreatesNew:true,unsavedCopyCancel:true,lateCopyIgnored:true,css128KiB:true,numericIds:true,publishDoesNotActivate:true,activationCAS:true,staleSourceRetained:true,deactivateRetainedPinArchive:true,historyRetained:true,importLocalOnly:true,exportSourceOnly:true,keyboard:true,readOnly:true,sameTokenDowngrade:true,hiddenNoFetch:true,noCustomerAPI:true,widths:[320,390,768,1440]}));
   await f.context.close();
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

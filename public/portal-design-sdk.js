@@ -1,7 +1,7 @@
 /* KingsOS design SDK. Author code belongs only in an opaque sandbox. */
 'use strict';
 (function(global){
- const LIMITS={html:128*1024,css:96*1024,js:64*1024,total:256*1024};
+ const LIMITS={html:128*1024,css:128*1024,js:64*1024,total:256*1024};
  function source(value){
   if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Enter HTML, CSS and JavaScript source.');
   const result={};let total=0;

@@ -16,6 +16,9 @@
 #portalCodePanel .pce-primary:hover:not(:disabled){background:#12569d;color:#fff}
 #portalCodePanel .pce-danger{color:var(--danger,#a82b37)}
 #portalCodePanel .pce-design-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}
+#portalCodePanel .pce-template-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:end;margin-bottom:10px}
+body.admin-page #adminApp #adminMain #portalCodePanel .pce-template-row select{min-height:44px}
+#portalCodePanel .pce-template-row>p,#portalCodePanel .pce-template-row>small{grid-column:1/-1;margin:0;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
 #portalCodePanel .pce-toolbar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 #portalCodePanel .pce-toolbar button{flex:0 1 auto}
 #portalCodePanel .pce-feedback{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;font-size:12px;min-height:28px}

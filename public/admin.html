@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="/assets/portal-neon.css?v=3">
 <link rel="stylesheet" href="/assets/portal-ad-showcase.css?v=5">
 <link rel="stylesheet" href="/assets/portal-lite.css?v=9">
-<script src="/assets/admin.js?v=0.52.0" defer>
+<script src="/assets/admin.js?v=0.53.0" defer>
 </script>
 <script src="/assets/remote-access.js?v=2" defer></script>
 <script src="/assets/system-updates.js?v=1" defer></script>
@@ -50,10 +50,10 @@
 <link rel="stylesheet" href="/assets/hardware-info.css?v=2"><script src="/assets/hardware-info.js?v=2" defer></script>
 <link rel="stylesheet" href="/assets/portal-game-themes.css?v=2">
 
-<link rel="stylesheet" href="/assets/portal-code-editor.css?v=1">
+<link rel="stylesheet" href="/assets/portal-code-editor.css?v=2">
 <link rel="stylesheet" href="/assets/portal-code-integration.css?v=1">
-<script src="/assets/portal-design-sdk.js?v=1" defer></script>
-<script src="/assets/portal-code-editor.js?v=1" defer></script>
+<script src="/assets/portal-design-sdk.js?v=2" defer></script>
+<script src="/assets/portal-code-editor.js?v=2" defer></script>
 </head>
 <body class="admin-page">
 <section id="loginView" class="login-view"><div class="login-intro"><div class="brand-mark" aria-hidden="true">K</div><p class="eyebrow">KINGSLINK OPERATIONS</p><h2>Your network.<br>One clear view.</h2><p>Manage stations, track your network and keep daily operations moving from one place.</p><div class="login-features"><span>Live network</span><span>Vendo stations</span><span>Sales &amp; vouchers</span></div></div>
@@ -932,6 +932,7 @@
 <section id="systemTab" class="tab-panel">
 <section id="portalCodePanel" class="panel pce-panel" aria-labelledby="pceTitle">
   <header class="pce-heading"><div><p class="eyebrow">CUSTOMER PORTAL</p><h2 id="pceTitle">Code editor</h2><p>Save a draft → publish a version → activate it. Preview uses sample data only.</p></div><a href="/assets/portal-developer-guide.html" target="_blank" rel="noopener noreferrer">Developer guide ↗</a></header>
+  <div class="pce-template-row"><label>Start from theme<select id="pceTemplate"><option value="">Choose an existing theme</option></select></label><button type="button" data-pce="open-theme">Open as copy</button></div>
   <div class="pce-design-row"><label>Design<select id="pceDesign"><option value="">New local draft</option></select></label><label>Design name<input id="pceName" maxlength="80" autocomplete="off" placeholder="My WiFi portal"></label><button type="button" data-pce="refresh">Refresh</button></div>
   <div class="pce-toolbar" role="group" aria-label="Design actions"><button type="button" data-pce="new">New</button><button type="button" data-pce="import">Import JSON</button><button type="button" data-pce="export">Export JSON</button><button type="button" data-pce="preview">Preview</button><button type="button" class="pce-primary" data-pce="save">Save draft</button><button type="button" data-pce="publish">Publish</button><button type="button" data-pce="activate">Activate</button><button type="button" data-pce="deactivate">Deactivate</button></div>
   <input id="pceImport" type="file" accept="application/json,.json" hidden>

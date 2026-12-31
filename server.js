@@ -1319,7 +1319,8 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     }
   };
   const PORTAL_THEMES = new Set(Object.keys(PORTAL_THEME_PRESETS));
-  const portalDesigns=require('./tools/portal-designs').create({db,json,readBody,event,builtinThemes:PORTAL_THEMES});
+  const portalTemplates=require('./tools/portal-templates').create({publicDir:PUBLIC_DIR,presets:PORTAL_THEME_PRESETS,branding:publicBranding});
+  const portalDesigns=require('./tools/portal-designs').create({db,json,readBody,event,builtinThemes:PORTAL_THEMES,templates:portalTemplates});
   await require('./tools/portal-designs').initialize(db);
   async function publicBranding() {
     const placeholders = PUBLIC_SETTING_KEYS.map(() => '?').join(',');
