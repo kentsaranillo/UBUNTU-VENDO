@@ -41,7 +41,8 @@ Use **Network → WAN & Failover → Add WAN source** for DHCP, static IPv4 or P
 ## Portal code editor
 
 Developers can build customer portal designs in **System → Code editor** using
-HTML, CSS and JavaScript. Save drafts, test mobile/desktop previews, exchange
+HTML, CSS and JavaScript, with syntax highlighting, folding, search/replace,
+completion, local formatting and full-screen editing. Save drafts, test mobile/desktop previews, exchange
 JSON design files, and publish versioned designs. An Owner explicitly activates
 each published version; saving or publishing keeps the current portal unchanged.
 Choose **Start from theme → Open as copy** to open any built-in or saved custom

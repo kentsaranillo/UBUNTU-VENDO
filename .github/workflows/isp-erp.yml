@@ -34,6 +34,8 @@ jobs:
           npx playwright-core install --with-deps chromium
       - name: Verify approved layouts, permissions and station tools
         run: |
+          npm run build:portal-editor
+          git diff --exit-code -- public/editor-dist
           node tools/run-browser-tests.js
 
   postgres-linux:

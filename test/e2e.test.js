@@ -589,6 +589,11 @@ test('complete Debian-native vendo flow', async () => {
   }
   result=await request('/api/admin/settings',{method:'POST',headers:auth,body:JSON.stringify({portal_theme:'neon'})});assert.equal(result.response.status,200);
 
+  const adminPage1=await request('/admin'),adminPage2=await request('/admin',{headers:{'if-none-match':'"old-admin-page"','if-modified-since':'Wed, 01 Jan 2025 00:00:00 GMT'}});
+  const styleNonce1=adminPage1.body.match(/name="kingsos-editor-style-nonce" content="([^"]+)"/)[1],styleNonce2=adminPage2.body.match(/name="kingsos-editor-style-nonce" content="([^"]+)"/)[1];
+  assert.notEqual(styleNonce1,styleNonce2);assert(adminPage1.response.headers.get('content-security-policy').includes("'nonce-"+styleNonce1+"'"));assert.equal(adminPage2.response.status,200);assert.equal(adminPage2.response.headers.get('cache-control'),'no-store');assert.equal(adminPage2.response.headers.get('etag'),null);
+  const adminHead=await request('/admin',{method:'HEAD'});assert.equal(adminHead.response.status,200);assert.equal(adminHead.body,'');assert.equal(adminHead.response.headers.get('cache-control'),'no-store');
+
   // Custom code uses its own drafts and immutable published versions. These
   // requests run only against this test process's dedicated PostgreSQL schema.
   let designReply=await request('/api/admin/portal-designs',{headers:auth});assert.equal(designReply.response.status,200);

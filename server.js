@@ -2128,7 +2128,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     return false;
   }
   function sendFile(req, res, file, {
-    litePortal = false, portalTheme = null
+    litePortal = false, portalTheme = null, adminPage = false
   } = {}) {
     if (!fs.existsSync(file)) return json(res, 404, {
       error: 'Not found'
@@ -2149,11 +2149,20 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       '.webp': 'image/webp',
       '.ico': 'image/x-icon',
       '.mp3': 'audio/mpeg',
-      '.woff': 'font/woff', '.woff2': 'font/woff2'
+      '.woff': 'font/woff', '.woff2': 'font/woff2',
+      '.json': 'application/json; charset=utf-8', '.txt': 'text/plain; charset=utf-8'
     };
     if(['.woff','.woff2'].includes(ext)&&file.startsWith(path.join(PUBLIC_DIR,'fonts')+path.sep))res.setHeader('access-control-allow-origin','*');
     const accepts=String(req.headers['accept-encoding']||''),compressible=['.html','.css','.js','.svg'].includes(ext)&&stat.size>1024;
     const encoding=compressible?acceptedEncoding(accepts):'';
+    if(adminPage){
+      // Editor styles use a fresh per-document nonce. Never cache a transformed
+      // admin document or reuse a conditional response with a different nonce.
+      const page=require('./tools/admin-page').createAdminPage(fs.readFileSync(file,'utf8'));
+      const source=Buffer.from(page.html),data=encoding==='br'?zlib.brotliCompressSync(source,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:4}}):encoding==='gzip'?zlib.gzipSync(source,{level:6}):source;
+      res.writeHead(200,{'content-type':types[ext],'content-length':data.length,'content-security-policy':page.policy,'cache-control':'no-store',vary:'Accept-Encoding',...(encoding?{'content-encoding':encoding}:{})});
+      return res.end(req.method==='HEAD'?undefined:data);
+    }
     const variant=portalTheme?portalAssets.variant(portalTheme):litePortal?'lite':'';
     const etag=`"${stat.size.toString(16)}-${Math.trunc(stat.mtimeMs).toString(16)}-${variant}-${encoding||'identity'}"`;
     const requestUrl=new URL(req.url,'http://localhost');
@@ -2317,7 +2326,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
         const design=await portalDesigns.activeSnapshot();
         return json(res,200,{design:design?{id:design.design_id,revisionId:design.revision_id,version:design.version,name:design.name,html:design.html,css:design.css,js:design.js,hash:design.hash}:null});
       }
-      if (method === 'GET' && pathname === '/admin') return sendFile(req, res, path.join(PUBLIC_DIR, 'admin.html'));
+      if (['GET','HEAD'].includes(method) && pathname === '/admin') return sendFile(req, res, path.join(PUBLIC_DIR, 'admin.html'),{adminPage:true});
       if (method === 'GET' && ['/seller', '/collector'].includes(pathname)) return sendFile(req, res, path.join(PUBLIC_DIR, 'staff.html'));
       if (method === 'GET' && pathname.startsWith('/assets/')) {
         const relative = pathname.slice('/assets/'.length);

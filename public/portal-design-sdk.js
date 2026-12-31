@@ -1,12 +1,12 @@
 /* KingsOS design SDK. Author code belongs only in an opaque sandbox. */
 'use strict';
 (function(global){
- const LIMITS={html:128*1024,css:128*1024,js:64*1024,total:256*1024};
+ const LIMITS={html:128*1024,css:256*1024,js:64*1024,total:384*1024};
  function source(value){
   if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Enter HTML, CSS and JavaScript source.');
   const result={};let total=0;
   for(const key of ['html','css','js']){const text=value[key]===undefined?'':value[key];if(typeof text!=='string')throw Error(key+' must be text.');const size=new TextEncoder().encode(text).length;if(size>LIMITS[key])throw Error(key.toUpperCase()+' is too large.');total+=size;result[key]=text;}
-  if(total>LIMITS.total)throw Error('The design exceeds 256 KiB.');return result;
+  if(total>LIMITS.total)throw Error('The design exceeds 384 KiB.');return result;
  }
  function validChannel(channel){return typeof channel==='string'&&/^[a-zA-Z0-9_-]{16,128}$/.test(channel);}
  function originOf(value){const u=new URL(value);if(!['http:','https:'].includes(u.protocol)||u.username||u.password)throw Error('Invalid portal origin.');return u.origin;}

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "engine": "portal-code-engine.085fa7bd9070.js",
+  "formatter": "portal-code-format-worker.0649b73acd4d.js",
+  "bytes": {
+    "engine": 561143,
+    "formatter": 968655
+  },
+  "gzip": {
+    "engine": 193197,
+    "formatter": 276334
+  },
+  "id": "73a7ecd7f1b8"
+}

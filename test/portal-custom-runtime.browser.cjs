@@ -178,7 +178,15 @@ async function run() {
 
     await author.locator('[data-kingsos-action=rates]').click();
     await page.locator('#ratesModal.open').waitFor();
-    check('rates open a trusted parent dialog and make author frame inert', await page.locator('#kingsosCustomPortal').evaluate(element => element.inert));
+    // The controller opens synchronously; the host applies its isolation in
+    // the observed animation frame. Wait for that real state, not an arbitrary
+    // delay or the modal's class alone (which races on a fast CI browser).
+    await page.waitForFunction(() => {
+      const frame = document.getElementById('kingsosCustomPortal');
+      return document.getElementById('ratesModal').classList.contains('open') && frame.inert && frame.tabIndex === -1 && frame.getAttribute('aria-hidden') === 'true';
+    });
+    const modalFrame = await page.locator('#kingsosCustomPortal').evaluate(element => ({inert: element.inert, tabIndex: element.tabIndex, ariaHidden: element.getAttribute('aria-hidden')}));
+    check('rates open a trusted parent dialog and make author frame inert', modalFrame.inert && modalFrame.tabIndex === -1 && modalFrame.ariaHidden === 'true', modalFrame);
     const beforeModalAction = fixture.calls.length;
     const deniedInModal = await author.evaluate(async () => {try {await KingsOS.redeemVoucher('GOOD-FIXTURE'); return false;} catch {return true;}});
     check('author cannot invoke a payment action while trusted dialog is open', deniedInModal && fixture.calls.length === beforeModalAction);

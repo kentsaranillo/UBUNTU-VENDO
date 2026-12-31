@@ -1,10 +1,10 @@
 'use strict';
 const {createHash}=require('node:crypto');
 const BASE='/api/admin/portal-designs';
-const LIMITS=Object.freeze({html:128*1024,css:128*1024,js:64*1024,total:256*1024});
+const LIMITS=Object.freeze({html:128*1024,css:256*1024,js:64*1024,total:384*1024});
 // JSON escaping can expand valid source up to sixfold. Only source-writing
 // endpoints need this transport allowance; source byte limits still apply.
-const SOURCE_BODY_LIMIT=2*1024*1024;
+const SOURCE_BODY_LIMIT=3*1024*1024;
 const ACTIVE_KEYS=['portal_theme','portal_custom_design_id','portal_custom_revision_id','portal_custom_fallback_theme'];
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const positive=value=>Number.isSafeInteger(value)&&value>0;
@@ -20,7 +20,7 @@ function source(body,editing=false){
  if(typeof body.name!=='string')fail('A design name is required.');const name=body.name.trim();
  if(!name||Array.from(name).length>80||/[\u0000-\u001f\u007f]/.test(name))fail('Enter a design name of up to 80 characters.');
  let total=0;for(const key of ['html','css','js']){if(typeof body[key]!=='string'||body[key].includes('\0'))fail(`${key.toUpperCase()} must be a string without null characters.`);const bytes=Buffer.byteLength(body[key],'utf8');if(bytes>LIMITS[key])fail(`${key.toUpperCase()} exceeds its source limit.`,413);total+=bytes;}
- if(total>LIMITS.total)fail('Combined design source exceeds 256 KiB.',413);
+ if(total>LIMITS.total)fail('Combined design source exceeds 384 KiB.',413);
  if(editing&&!positive(body.draft_revision))fail('A valid draft_revision is required.');
  return {name,html:body.html,css:body.css,js:body.js};
 }
