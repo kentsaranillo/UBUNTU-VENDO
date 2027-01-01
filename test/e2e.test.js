@@ -413,6 +413,12 @@ test('voucher redemption never applies a VLAN restriction', () => {
 
 test('complete Debian-native vendo flow', async () => {
   let result=await request('/health');assert.equal(result.response.status,200);assert.equal(result.body.ok,true);
+  for(const method of ['GET','HEAD']){
+    result=await request('/favicon.ico?from=portal',{method,redirect:'manual'});
+    assert.equal(result.response.status,204);assert.equal(result.body,'');
+    assert.equal(result.response.headers.get('location'),null);
+    assert.equal(result.response.headers.get('cache-control'),'public, max-age=86400');
+  }
   result=await request('/portal');assert.equal(result.response.status,200);assert.match(result.body,/insertCoinAudio/);
   assert.equal((result.body.match(/<link rel="stylesheet"/g)||[]).length,1);assert.equal((result.body.match(/<script src=/g)||[]).length,1);assert.equal(result.response.headers.get('vary'),'Accept-Encoding');
   result=await request('/api/captive');assert.equal(result.response.headers.get('content-type'),'application/captive+json');assert.equal(result.response.headers.get('cache-control'),'no-store');assert.equal(result.body.captive,true);assert.equal('seconds-remaining' in result.body,false);

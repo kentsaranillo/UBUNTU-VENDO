@@ -2207,6 +2207,12 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
       const pathname = decodeURIComponent(url.pathname);
       const method = req.method || 'GET';
+      // Browsers request this automatically. Do not send an icon lookup through
+      // customer discovery, maintenance or the captive portal redirect.
+      if (['GET', 'HEAD'].includes(method) && pathname === '/favicon.ico') {
+        res.writeHead(204, {'cache-control': 'public, max-age=86400'});
+        return res.end();
+      }
       const maintenancePause=fs.existsSync(path.join(DATA_DIR,'postgres-cutover.pause'));
       const maintenanceRead=['GET','HEAD'].includes(method)&&['/health','/api/admin/system/updates','/api/admin/system/operations','/api/captive','/api/public/branding'].includes(pathname);
       if(maintenancePause&&(!['GET','HEAD'].includes(method)||pathname.startsWith('/api/')&&!maintenanceRead)){res.setHeader('Retry-After','3');return json(res, 503, {
