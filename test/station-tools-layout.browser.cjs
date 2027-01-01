@@ -35,6 +35,8 @@ const observed=Array.from({length:62},(_,i)=>({id:162-i,machine_id:i%3+1,machine
    failTrace=true;await p.locator('#coinTraceSearch').fill('missing');await p.locator('#coinTraceMessage').getByText('Trace unavailable').waitFor();assert.match(await p.locator('#coinTraceBody').textContent(),/Unable to load/);assert(!await p.locator('#coinTraceNext').isEnabled());
    failTrace=false;await p.locator('#coinTraceRefresh').click();await p.locator('#coinTraceBody').getByText('No matching coin sessions.').waitFor();
    await p.evaluate(()=>switchTab('rates'));await p.locator('#ratesTab [data-section-key=profiles]').click();await p.locator('#rateProfilesList .ks-profile-card').nth(2).waitFor();
+   // Profile cards render before the layout's scheduled summary refresh.
+   await p.waitForFunction(()=>$('ks2ProfileMeta')?.textContent.includes('3 profiles · 3 stations'));
    assert.equal(await p.locator('#ks2Stats-rates').isVisible(),false);assert.match(await p.locator('#ks2ProfileMeta').textContent(),/3 profiles · 3 stations/);
    assert.equal(await p.locator('#rateProfilesList .ks-profile-card.assigned').count(),1);assert.equal(await p.locator('#rateProfilesList .ks-profile-card.needs-reapply').count(),1);
    assert.equal(await p.locator('#rateProfilesList .ks-profile-rates>div').evaluateAll(rows=>rows.every(r=>r.getBoundingClientRect().height<=36)),true,'Rate rows stay compact');
