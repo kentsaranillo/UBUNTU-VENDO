@@ -9,6 +9,10 @@ test('HTTP portal renders one stylesheet and one compatible script per theme',()
 test('compression honors disabled encodings and quality values',()=>{
  assert.equal(acceptedEncoding('gzip, deflate'),'gzip');assert.equal(acceptedEncoding('br;q=0, gzip;q=1'),'gzip');assert.equal(acceptedEncoding('gzip;q=0, br;q=0'),'');assert.equal(acceptedEncoding('gzip;q=1, br;q=0.5'),'gzip');assert.equal(acceptedEncoding('br,gzip'),'br');
 });
+test('decorative art does not preload ahead of portal scripts and access readiness',()=>{
+ const root=path.join(__dirname,'../public'),assets=createPortalAssets(root),source=fs.readFileSync(path.join(root,'portal.html'),'utf8');
+ for(const theme of ['lite','custom-code','ad-showcase','mythic-arena','strike-zone','block-world','spike-protocol','ancient-clash','counter-ops'])assert(!assets.render(source,theme).includes('rel="preload"'));
+});
 test('captive state omits paid-session hints; active remaining time is a nonnegative integer',()=>{
  assert.deepEqual(captivePayload({status:'paused',remaining_seconds:50},'http://10.0.0.1/'),{captive:true,'user-portal-url':'http://10.0.0.1/'});
  const active=captivePayload({status:'active',remaining_seconds:62.8},'http://10.0.0.1/');assert.equal(active['seconds-remaining'],62);assert.equal(active.captive,false);

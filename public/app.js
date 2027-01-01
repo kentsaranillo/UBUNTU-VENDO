@@ -1,7 +1,8 @@
 'use strict';
 
 const $ = id => document.getElementById(id);
-const state = { context: null, access: null, machineId: null, session: null, timer: null, accessTimer: null, voucherToastTimer: null, lastCoinAmount: 0, soundContext: null, insertSoundTimer: null, coinStream: null, coinCountdown: null, coinDeadline: 0 };
+const PORTAL_MEDIA = typeof __KINGSOS_PORTAL_MEDIA__ === 'object' ? __KINGSOS_PORTAL_MEDIA__ : {banners:{}};
+const state = { context: null, access: null, accessAnchor: null, accessEpoch: 0, accessRead: null, accessPaintStatus: null, machineId: null, session: null, timer: null, accessTimer: null, voucherToastTimer: null, lastCoinAmount: 0, soundContext: null, insertSoundTimer: null, coinStream: null, coinCountdown: null, coinDeadline: 0 };
 
 function safePortalStorage(name){const memory={};return{getItem(key){try{return window[name].getItem(key)||memory[key]||null;}catch{return memory[key]||null;}},setItem(key,value){memory[key]=String(value);try{window[name].setItem(key,String(value));}catch{}},removeItem(key){delete memory[key];try{window[name].removeItem(key);}catch{}}};}
 const localStore=safePortalStorage('localStorage'),sessionStore=safePortalStorage('sessionStorage');
@@ -11,6 +12,39 @@ function portalRequest(url,options){
  return new Promise((resolve,reject)=>{const request=new XMLHttpRequest();request.open(options.method||'GET',url,true);request.timeout=20000;Object.keys(options.headers||{}).forEach(key=>request.setRequestHeader(key,options.headers[key]));request.onload=()=>resolve({ok:request.status>=200&&request.status<300,status:request.status,json:()=>{try{return Promise.resolve(JSON.parse(request.responseText));}catch(error){return Promise.reject(error);}}});request.onerror=()=>reject(Error('Connection interrupted. Check your Wi-Fi connection.'));request.ontimeout=()=>reject(Error('Response delayed. Check your remaining time before trying again.'));request.onabort=()=>reject(Object.assign(Error('Request cancelled'),{name:'AbortError'}));if(options.signal)options.signal.addEventListener('abort',()=>request.abort());request.send(options.body||null);});
 }
 function portalText(element,text){if(element.textContent!==text)element.textContent=text;}
+function portalAttribute(element,name,value){const text=String(value);if(element.getAttribute(name)!==text)element.setAttribute(name,text);}
+function accessClock(){return {wall:Date.now(),mono:typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():null};}
+function accessElapsed(start,end=accessClock()){
+  if(!start)return 0;
+  // Wall time catches suspended tabs/OS sleep; monotonic time prevents a clock
+  // adjustment backwards from adding displayed paid time.
+  return Math.max(0,end.wall-start.wall,start.mono!==null&&end.mono!==null?end.mono-start.mono:0);
+}
+function invalidateAccessRead(){
+  state.accessEpoch++;
+  const pending=state.accessRead;state.accessRead=null;
+  if(pending?.controller)pending.controller.abort();
+}
+function setAccess(value,requestStarted=null,ownRead=null){
+  const received=accessClock(),seconds=Math.max(0,Number(value?.remaining_seconds)||0);
+  state.access=value||null;
+  state.accessAnchor={...received,elapsed:0,seconds:Math.max(0,seconds-(value?.status==='active'?accessElapsed(requestStarted,received)/1000:0))};
+  state.accessEpoch++;
+  if(state.accessRead&&state.accessRead!==ownRead){const pending=state.accessRead;state.accessRead=null;pending.controller?.abort();}
+}
+function accessRemainingSeconds(){
+  if(!state.accessAnchor)return 0;
+  const elapsed=state.access?.status==='active'?Math.max(state.accessAnchor.elapsed,accessElapsed(state.accessAnchor)/1000):0;
+  if(state.access?.status==='active')state.accessAnchor.elapsed=elapsed;
+  return Math.max(0,Math.ceil(state.accessAnchor.seconds-elapsed));
+}
+function tickAccess(){
+  if(document.visibilityState==='hidden'||state.access?.status!=='active')return;
+  const seconds=accessRemainingSeconds();
+  if(seconds>0){renderDuration($('remainingTime'),seconds);return;}
+  if(state.accessPaintStatus!=='none')renderAccess();
+  refreshAccess();
+}
 let modalOpener=null;
 async function api(url, options = {}) {
   const deviceKey = localStore.getItem('vendo_device_key') || '';
@@ -33,12 +67,12 @@ function clockDuration(seconds) {
 }
 function renderDuration(element, seconds) {
   const parts = durationParts(seconds);
-  element.textContent = clockDuration(seconds);
-  element.setAttribute('aria-label', `${parts[0][0]} days, ${parts[1][0]} hours, ${parts[2][0]} minutes, ${parts[3][0]} seconds remaining`);
+  portalText(element,clockDuration(seconds));
+  portalAttribute(element,'aria-label',`${parts[0][0]} days, ${parts[1][0]} hours, ${parts[2][0]} minutes, ${parts[3][0]} seconds remaining`);
 }
 function setPortalState(accessState) {
   const allowed = new Set(['ready', 'active', 'paused', 'offline', 'coin']);
-  document.body.dataset.accessState = allowed.has(accessState) ? accessState : 'ready';
+  portalAttribute(document.body,'data-access-state',allowed.has(accessState) ? accessState : 'ready');
 }
 function notice(message, isError = false) { $('portalNotice').textContent = message || '';$('portalNotice').dataset.error=String(isError);document.body.classList.toggle('portal-has-notice',Boolean(message));document.body.classList.toggle('portal-has-error',Boolean(message)&&isError);if(isError&&$('coinModal').classList.contains('open'))$('coinModalNotice').textContent=message||''; $('portalNotice').style.color = isError ? 'var(--danger)' : 'var(--brand-dark)'; }
 function closeVoucherToast() { clearTimeout(state.voucherToastTimer); const toast = $('voucherToast'); toast.classList.remove('show'); setTimeout(() => { if (!toast.classList.contains('show')) toast.hidden = true; }, 180); }
@@ -118,8 +152,14 @@ function applyBranding(settings = {}) {
   const banner = theme === 'lite' ? '' : settings.portal_banner_url || (game?'/assets/portal-games/'+theme+'-banner.svg?v=1':'');
   $('portalBanner').classList.remove('hidden');
   $('portalBannerImage').hidden = !banner;
-  if (banner) { $('portalBannerImage').src = banner; $('portalBannerImage').alt = ''; }
-  else { $('portalBannerImage').removeAttribute('src'); $('portalBannerImage').alt = ''; }
+  const bannerSource = $('portalBannerSource'), bannerImage = $('portalBannerImage'), optimized = PORTAL_MEDIA.banners?.[banner];
+  if (bannerSource) {
+    if (optimized) { bannerSource.type = optimized.type; bannerSource.srcset = optimized.src; }
+    else bannerSource.removeAttribute('srcset');
+  }
+  bannerImage.onerror = optimized && bannerSource ? () => { bannerImage.onerror = null; bannerSource.removeAttribute('srcset'); bannerImage.src = banner; } : null;
+  if (banner) { bannerImage.src = banner; bannerImage.alt = ''; }
+  else { bannerImage.removeAttribute('src'); bannerImage.alt = ''; }
   $('insertCoinAudio').src = settings.portal_insert_sound_url || '';
   $('coinReceivedAudio').src = settings.portal_coin_sound_url || '';
   const copy=themeCopy(),coinCopy=$('coinButton').querySelector('.action-copy'),rateCopy=$('ratesButton').querySelector('.action-copy');
@@ -155,7 +195,7 @@ function pendingReward(){try{const p=JSON.parse(sessionStore.getItem('vendo_rewa
 function rewardOptions(){const rows=[...(state.context?.loyalty?.rewards||[])],pending=pendingReward();if(pending&&!rows.some(r=>r.id===pending.reward_id))rows.unshift({id:pending.reward_id,name:'Pending reward',points:pending.expected_points,duration_seconds:pending.expected_seconds});return rows;}
 function renderLoyalty(){const loyalty=state.context?.loyalty,pending=pendingReward();document.body.classList.toggle('portal-has-rewards',Boolean(loyalty)&&!(GAME_THEMES[state.portalTheme]&&!Number(loyalty.points)&&!loyalty.rewards?.length&&!pending));if(!loyalty)return;if(GAME_THEMES[state.portalTheme]&&!Number(loyalty.points)&&!loyalty.rewards?.length&&!pending){$('loyaltyBalance').hidden=true;return;}$('loyaltyBalance').hidden=false;$('loyaltyBalance').innerHTML='<button type="button" class="loyalty-redeem">REWARDS · '+(Number(loyalty.points)||0)+' PTS</button>';$('rewardsBalance').textContent=(Number(loyalty.points)||0)+' points available';$('rewardsList').innerHTML=rewardOptions().map(r=>'<div class="reward-option"><div><strong>'+escapeHtml(r.name)+'</strong><span>'+r.points+' points → '+duration(r.duration_seconds)+'</span></div><button type="button" class="button primary" data-reward-id="'+escapeHtml(r.id)+'" '+(rewardBusy||pending&&pending.reward_id!==r.id||!pending&&loyalty.points<r.points?'disabled':'')+'>'+ (pending?.reward_id===r.id?'CHECK REDEMPTION':loyalty.points<r.points?'Need '+(r.points-loyalty.points)+' pts':'REDEEM')+'</button></div>').join('')||'<p>No rewards are available. Ask the operator to configure points rewards.</p>';}
 async function refreshLoyalty(){const loyalty=await api('/api/public/loyalty');state.context.loyalty=loyalty;renderAccess();renderLoyalty();return loyalty;}
-async function claimReward(id){if(rewardBusy)return;const reward=rewardOptions().find(r=>r.id===id);if(!reward)return;rewardBusy=true;renderLoyalty();$('rewardsMessage').textContent='Redeeming…';try{let pending;try{pending=JSON.parse(sessionStore.getItem('vendo_reward_request')||'null');}catch{}if(pending&&pending.reward_id!==id)throw Error('Retry your pending reward before selecting another one.');if(!pending){const request_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');pending={request_id,reward_id:id,identity_id:state.context.identity_id,expected_points:reward.points,expected_seconds:reward.duration_seconds};sessionStore.setItem('vendo_reward_request',JSON.stringify(pending));}const result=await api('/api/public/loyalty/redeem',{method:'POST',body:JSON.stringify(pending)});sessionStore.removeItem('vendo_reward_request');state.access=result.access;state.context.loyalty={...state.context.loyalty,...result};renderAccess();$('rewardsMessage').textContent=duration(result.credited_seconds)+' added for '+result.points_spent+' points.';notice('Reward time added.');}catch(error){if(error.status===400||error.status===409){sessionStore.removeItem('vendo_reward_request');await refreshLoyalty().catch(()=>{});}$('rewardsMessage').textContent=error.message;}finally{rewardBusy=false;renderLoyalty();}}
+async function claimReward(id){if(rewardBusy)return;const reward=rewardOptions().find(r=>r.id===id);if(!reward)return;rewardBusy=true;renderLoyalty();$('rewardsMessage').textContent='Redeeming…';try{let pending;try{pending=JSON.parse(sessionStore.getItem('vendo_reward_request')||'null');}catch{}if(pending&&pending.reward_id!==id)throw Error('Retry your pending reward before selecting another one.');if(!pending){const request_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');pending={request_id,reward_id:id,identity_id:state.context.identity_id,expected_points:reward.points,expected_seconds:reward.duration_seconds};sessionStore.setItem('vendo_reward_request',JSON.stringify(pending));}const result=await api('/api/public/loyalty/redeem',{method:'POST',body:JSON.stringify(pending)});sessionStore.removeItem('vendo_reward_request');setAccess(result.access);state.context.loyalty={...state.context.loyalty,...result};renderAccess();$('rewardsMessage').textContent=duration(result.credited_seconds)+' added for '+result.points_spent+' points.';notice('Reward time added.');}catch(error){if(error.status===400||error.status===409){sessionStore.removeItem('vendo_reward_request');await refreshLoyalty().catch(()=>{});}$('rewardsMessage').textContent=error.message;}finally{rewardBusy=false;renderLoyalty();}}
 async function startCheckout(rateId) {
   const button=document.querySelector(`[data-checkout-rate="${Number(rateId)}"]`);if(button)button.disabled=true;
   try { const result=await api('/api/public/payments/checkout',{method:'POST',body:JSON.stringify({rate_id:Number(rateId),machine_id:selectedMachine()})});sessionStore.setItem('vendo_pending_payment',JSON.stringify({orderId:result.order_id,token:result.token}));window.location.assign(result.checkout_url); }
@@ -168,9 +208,9 @@ async function resumePaymentReturn() {
   for(let attempt=0;attempt<90;attempt++){
     try {
       const result=await api(`/api/public/payments/orders/${encodeURIComponent(orderId)}?token=${encodeURIComponent(token)}`),order=result.order;
-      if(order.status==='redeemed'){sessionStore.removeItem('vendo_pending_payment');await refreshAccess();notice('Payment confirmed. Your WiFi time is active.');return;}
+      if(order.status==='redeemed'){sessionStore.removeItem('vendo_pending_payment');await refreshAccess({force:true});notice('Payment confirmed. Your WiFi time is active.');return;}
       if(order.status==='fulfilled'&&order.voucher_code){
-        const redeemed=await api('/api/public/vouchers/redeem',{method:'POST',body:JSON.stringify({code:order.voucher_code})});sessionStore.removeItem('vendo_pending_payment');state.access=redeemed.access;renderAccess();notice('Payment confirmed. Your WiFi time is active.');return;
+        const redeemed=await api('/api/public/vouchers/redeem',{method:'POST',body:JSON.stringify({code:order.voucher_code})});sessionStore.removeItem('vendo_pending_payment');setAccess(redeemed.access);renderAccess();notice('Payment confirmed. Your WiFi time is active.');return;
       }
       if(['cancelled','failed','expired'].includes(order.status)){sessionStore.removeItem('vendo_pending_payment');notice('This checkout did not complete. You can choose a WiFi plan and try again.',true);return;}
     } catch(error){notice(error.message,true);return;}
@@ -180,26 +220,28 @@ async function resumePaymentReturn() {
 }
 function renderAccess() {
   const access = state.access || { status: 'none', remaining_seconds: 0 };
-  const active = access.status === 'active' && access.remaining_seconds > 0;
-  const paused = access.status === 'paused' && access.remaining_seconds > 0;
+  const seconds=accessRemainingSeconds();
+  const active = access.status === 'active' && seconds > 0;
+  const paused = access.status === 'paused' && seconds > 0;
+  state.accessPaintStatus=active?'active':paused?'paused':'none';
   const copy=themeCopy();
   setPortalState(active ? 'active' : paused ? 'paused' : state.context?.machines?.length ? 'ready' : 'offline');
   portalText($('connectionStatus'), active ? copy.active : paused ? copy.paused : copy.ready);
-  $('statusIcon').textContent = active ? '✓' : paused ? 'Ⅱ' : '⌁';
+  portalText($('statusIcon'),active ? '✓' : paused ? 'Ⅱ' : '⌁');
   const remaining = $('remainingTime');
-  $('creditLabel').textContent = 'REMAINING TIME';
-  renderDuration(remaining, access.remaining_seconds);
+  portalText($('creditLabel'),'REMAINING TIME');
+  renderDuration(remaining, seconds);
   if (state.portalTheme === 'lite') {
-    $('liteDevice').textContent = [
+    portalText($('liteDevice'),[
       state.context?.client_mac && 'MAC: ' + state.context.client_mac.toUpperCase(),
       state.context?.client_ip && 'IP: ' + state.context.client_ip
-    ].filter(Boolean).join(' | ');
-    $('liteBalance').textContent = 'COINS: ' + money(state.session?.amount_centavos || 0) + ' | POINTS: ' + (Number(state.context?.loyalty?.points) || 0);
+    ].filter(Boolean).join(' | '));
+    portalText($('liteBalance'),'COINS: ' + money(state.session?.amount_centavos || 0) + ' | POINTS: ' + (Number(state.context?.loyalty?.points) || 0));
   }
-  $('commandStatusDetail').textContent = active ? 'You are now online' : paused ? 'Your time is safely paused' : 'Insert coins or redeem a voucher';
-  $('expiryText').textContent = active && access.expires_at ? `Expires ${new Date(access.expires_at).toLocaleString()}` : paused ? 'Resume whenever you are ready' : 'Insert coins or redeem a voucher';
-  $('pauseButton').disabled = !(active || paused);
-  $('pauseLabel').textContent = paused ? 'RESUME INTERNET' : state.portalTheme === 'lite'||GAME_THEMES[state.portalTheme]||state.portalTheme==='ad-showcase' ? 'PAUSE' : 'PAUSE & DISCONNECT';
+  portalText($('commandStatusDetail'),active ? 'You are now online' : paused ? 'Your time is safely paused' : 'Insert coins or redeem a voucher');
+  portalText($('expiryText'),active && access.expires_at ? `Expires ${new Date(access.expires_at).toLocaleString()}` : paused ? 'Resume whenever you are ready' : 'Insert coins or redeem a voucher');
+  const disabled=!(active||paused);if($('pauseButton').disabled!==disabled)$('pauseButton').disabled=disabled;
+  portalText($('pauseLabel'),paused ? 'RESUME INTERNET' : state.portalTheme === 'lite'||GAME_THEMES[state.portalTheme]||state.portalTheme==='ad-showcase' ? 'PAUSE' : 'PAUSE & DISCONNECT');
 }
 function escapeHtml(value) { return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[char]); }
 function configureStations() {
@@ -215,9 +257,25 @@ function configureStations() {
   document.body.dataset.stationState = machines.length ? 'online' : 'offline';
   if (!machines.length) { setPortalState('offline'); notice('The coin station is offline. Voucher access is still available.', true); }
 }
-async function refreshAccess() {
-  try { state.access = await api('/api/public/access'); renderAccess();refreshLoyalty().catch(()=>{}); }
-  catch (error) { notice(error.message, true); }
+function refreshAccess(options={}) {
+  if(options.force===true)invalidateAccessRead();
+  if(state.accessRead?.epoch===state.accessEpoch)return state.accessRead.promise;
+  const request={epoch:state.accessEpoch,started:accessClock(),controller:window.AbortController?new AbortController():null,promise:null};
+  state.accessRead=request;
+  request.promise=(async()=>{
+    let timeout;
+    const deadline=new Promise((resolve,reject)=>{timeout=setTimeout(()=>{request.timedOut=true;reject(Object.assign(new Error('Response delayed. Check your remaining time before trying again.'),{name:'TimeoutError'}));request.controller?.abort();},20000);});
+    try {
+      const value=await Promise.race([api('/api/public/access',request.controller?{signal:request.controller.signal}:{}),deadline]);
+      if(request.epoch!==state.accessEpoch)return;
+      setAccess(value,request.started,request);renderAccess();refreshLoyalty().catch(()=>{});
+    } catch (error) {
+      if(request.epoch===state.accessEpoch){if(request.timedOut)invalidateAccessRead();notice(error.name==='AbortError'?'Response delayed. Check your remaining time before trying again.':error.message,true);}
+    } finally {
+      clearTimeout(timeout);if(state.accessRead===request)state.accessRead=null;
+    }
+  })();
+  return request.promise;
 }
 async function startCoin() {
   const button = $('coinButton');
@@ -238,9 +296,9 @@ async function startCoin() {
 function stopCoinStream() { if (state.coinStream) state.coinStream.close(); state.coinStream = null; }
 function stopCoinCountdown() { clearInterval(state.coinCountdown); state.coinCountdown = null; state.coinDeadline = 0; }
 function renderCoinCountdown() {
-  if (!state.session || state.session.status !== 'open' || !state.coinDeadline) return;
+  if (document.visibilityState==='hidden'||!state.session || state.session.status !== 'open' || !state.coinDeadline) return;
   const seconds = Math.max(0, Math.ceil((state.coinDeadline - Date.now()) / 1000));
-  $('leaseTimer').textContent = clockDuration(seconds);
+  portalText($('leaseTimer'),clockDuration(seconds));
 }
 function syncCoinCountdown(session) {
   state.coinDeadline = Date.now() + Math.max(0, Number(session.seconds_left || 0)) * 1000;
@@ -271,16 +329,17 @@ function applyCoinUpdate(session) {
 async function finishCoinUpdate(session) {
   if(!state.session||state.session.id!==session.id)return;
   state.session=null;clearTimeout(state.timer);stopCoinCountdown();stopCoinStream();stopInsertAudio();closeModal('coinModal');
-  await refreshAccess();if(session.status==='completed')notice('Time added. Internet access is active.');else if(session.recovery_pending)notice('Your coins are recorded. Time credit is pending; contact the operator.',true);
+  await refreshAccess({force:true});if(session.status==='completed')notice('Time added. Internet access is active.');else if(session.recovery_pending)notice('Your coins are recorded. Time credit is pending; contact the operator.',true);
 }
 function renderCoin(session) {
   const amount = Number(session.amount_centavos || 0);
   if (amount > state.lastCoinAmount) playAudio($('coinReceivedAudio'),'coin');
   state.lastCoinAmount = amount;
-  $('coinAmount').textContent = money(session.amount_centavos);
-  $('coinCredit').textContent = session.credited_seconds > 0 ? `${clockDuration(session.credited_seconds)} internet time` : session.slot_ready===false?'Enabling coin slot…':session.slot_ready?'Coin slot enabled · insert coins now':'Waiting for a coin pulse';
+  portalText($('coinAmount'),money(session.amount_centavos));
+  portalText($('coinCredit'),session.credited_seconds > 0 ? `${clockDuration(session.credited_seconds)} internet time` : session.slot_ready===false?'Enabling coin slot…':session.slot_ready?'Coin slot enabled · insert coins now':'Waiting for a coin pulse');
+  if(state.portalTheme==='lite')portalText($('liteBalance'),'COINS: '+money(session.amount_centavos)+' | POINTS: '+(Number(state.context?.loyalty?.points)||0));
   if (session.status === 'open') syncCoinCountdown(session); else stopCoinCountdown();
-  $('doneButton').disabled = Number(session.amount_centavos) <= 0;
+  const disabled=Number(session.amount_centavos)<=0;if($('doneButton').disabled!==disabled)$('doneButton').disabled=disabled;
 }
 async function pollCoin() {
   clearTimeout(state.timer); if (!state.session) return;
@@ -305,7 +364,7 @@ async function completeCoin() {
   $('doneButton').disabled = true;
   try {
     const result = await api(`/api/public/sessions/${state.session.id}/complete`, { method: 'POST', headers: { authorization: `Bearer ${state.session.token}` }, body: '{}' });
-    state.access = result.access; state.session = null; clearTimeout(state.timer); stopCoinCountdown(); stopCoinStream(); stopInsertAudio(); closeModal('coinModal'); renderAccess();refreshLoyalty().catch(()=>{}); notice('Time added. Internet access is active.');
+    setAccess(result.access); state.session = null; clearTimeout(state.timer); stopCoinCountdown(); stopCoinStream(); stopInsertAudio(); closeModal('coinModal'); renderAccess();refreshLoyalty().catch(()=>{}); notice('Time added. Internet access is active.');
   } catch (error) { $('doneButton').disabled = false; notice(error.message, true); }
 }
 async function cancelCoin() {
@@ -314,14 +373,14 @@ async function cancelCoin() {
   try {
     const result=await api(`/api/public/sessions/${id}/cancel`,{method:'POST',headers:{authorization:`Bearer ${token}`},body:'{}'});
     if(state.session&&state.session.id!==id)return;
-    if(result.access)state.access=result.access;
+    if(result.access)setAccess(result.access);
     clearTimeout(state.timer);stopCoinCountdown();stopCoinStream();stopInsertAudio();state.session=null;closeModal('coinModal');
     if(result.session?.status==='completed')notice('Time added. Internet access is active.');
   } catch(error) { notice(error.message,true); }
 }
 async function pauseOrResume() {
   const action = state.access?.status === 'paused' ? 'resume' : 'pause';
-  try { state.access = await api(`/api/public/access/${action}`, { method: 'POST', body: '{}' }); renderAccess(); notice(action === 'pause' ? 'Time paused. You can resume later.' : 'Internet access resumed.'); }
+  try { const access=await api(`/api/public/access/${action}`, { method: 'POST', body: '{}' }); setAccess(access);renderAccess(); notice(action === 'pause' ? 'Time paused. You can resume later.' : 'Internet access resumed.'); }
   catch (error) { notice(error.message, true); }
 }
 async function redeem(event) {
@@ -330,18 +389,18 @@ async function redeem(event) {
   input.setAttribute('aria-invalid','false');$('voucherError').hidden=true;button.disabled = true; button.textContent = 'CHECKING…'; notice(''); closeVoucherToast();
   try {
     const result = await api('/api/public/vouchers/redeem', { method: 'POST', body: JSON.stringify({ code }) });
-    state.access = result.access; input.value = ''; renderAccess();refreshLoyalty().catch(()=>{}); const added = duration(result.access?.remaining_seconds || 0); voucherFeedback(`${added} of internet time is now available.`, 'success'); notice('Voucher accepted. Time has been added.');return true;
+    setAccess(result.access); input.value = ''; renderAccess();refreshLoyalty().catch(()=>{}); const added = duration(result.access?.remaining_seconds || 0); voucherFeedback(`${added} of internet time is now available.`, 'success'); notice('Voucher accepted. Time has been added.');return true;
   } catch (error) { voucherFeedback(error.message || 'Check the code and try again.'); notice(error.message, true); input.select();return false; }
   finally { button.disabled = false; button.textContent = themeCopy().redeem; }
 }
 async function init() {
   try {
-    state.context = await api('/api/public/context'); if (state.context.device_key) localStore.setItem('vendo_device_key', state.context.device_key); state.access = state.context.access; applyBranding(state.context.settings); configureStations(); if (state.portalTheme !== 'lite') { renderRates(); renderCampaigns(); } renderAccess();
+    const accessStarted=accessClock();state.context = await api('/api/public/context'); if (state.context.device_key) localStore.setItem('vendo_device_key', state.context.device_key); setAccess(state.context.access,accessStarted); applyBranding(state.context.settings); configureStations(); if (state.portalTheme !== 'lite') { renderRates(); renderCampaigns(); } renderAccess();
     renderLoyalty();
     if (state.context.identity_conflict) notice('This browser identity is already active on another device. Disconnect the other device or ask the operator for help.', true);
     else if (state.context.restored_private_mac) notice('Private MAC changed. Your remaining time was restored automatically.');
     if(new URLSearchParams(location.search).has('payment_order')||sessionStore.getItem('vendo_pending_payment'))resumePaymentReturn();
-    state.accessTimer = setInterval(() => { if (state.access?.status === 'active') { state.access.remaining_seconds = Math.max(0, state.access.remaining_seconds - 1); if (!state.access.remaining_seconds) refreshAccess(); renderAccess(); } }, 1000);
+    state.accessTimer = setInterval(tickAccess,1000);
   } catch (error) {
     // Branding is already included in a successful context response. Fetch it
     // separately only on the error path, avoiding a duplicate startup request.
@@ -349,6 +408,15 @@ async function init() {
     renderAccess(); portalText($('connectionStatus'), 'DISCONNECTED'); $('commandStatusDetail').textContent = 'Connect to this station WiFi and try again'; notice(error.message, true);
   }
 }
+
+let portalWasHidden=document.visibilityState==='hidden';
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'){portalWasHidden=true;return;}
+  if(!portalWasHidden)return;
+  portalWasHidden=false;
+  renderAccess();renderCoinCountdown();
+  if(state.context)refreshAccess({force:true});
+});
 
 $('voucherCode').addEventListener('input',()=>{$('voucherCode').setAttribute('aria-invalid','false');$('voucherError').hidden=true;});
 $('coinButton').addEventListener('click', startCoin);
@@ -372,7 +440,7 @@ document.addEventListener('keydown',event=>{const modal=document.querySelector('
 // tokens. These methods reuse the existing trusted dialogs and API handlers.
 Object.defineProperty(window,'KingsOSDesignCore',{value:Object.freeze({
  getState(){
-  const context=state.context||{},settings=context.settings||{},selected=selectedMachine(),rates=context.machine_rates?.[selected]||context.rates||[];const remaining=Math.max(0,Number(state.access?.remaining_seconds)||0),accessStatus=remaining>0&&state.access?.status==='active'?'active':remaining>0&&state.access?.status==='paused'?'paused':'none';
+  const context=state.context||{},settings=context.settings||{},selected=selectedMachine(),rates=context.machine_rates?.[selected]||context.rates||[];const remaining=accessRemainingSeconds(),accessStatus=remaining>0&&state.access?.status==='active'?'active':remaining>0&&state.access?.status==='paused'?'paused':'none';
   return {ready:Boolean(state.context),status:accessStatus,statusLabel:$('connectionStatus').textContent,remainingSeconds:remaining,paused:accessStatus==='paused',coinEnabled:Boolean(state.context)&&!$('coinButton').disabled&&!state.session,pauseEnabled:!$('pauseButton').disabled,coinActive:Boolean(state.session),showStationPicker:!$('stationPicker').classList.contains('hidden'),rewardsEnabled:Boolean(context.loyalty),rewardsAvailable:Boolean(context.loyalty&&(Number(context.loyalty.points)>0||context.loyalty.rewards?.length||pendingReward())),coinAmountCentavos:Number(state.session?.amount_centavos)||0,coinCreditSeconds:Number(state.session?.credited_seconds)||0,coinLeaseSeconds:Math.max(0,Math.ceil((state.coinDeadline-Date.now())/1000))||0,notice:$('portalNotice').textContent||$('voucherError').textContent||'',noticeError:$('portalNotice').dataset.error==='true',brand:{name:settings.brand_name||'KingsOS',headline:settings.portal_headline||'',tagline:settings.portal_tagline||'',announcement:settings.portal_announcement||'',logoUrl:settings.portal_logo_url||'/assets/portal-lite-logo.svg',bannerUrl:settings.portal_banner_url||''},stations:(context.machines||[]).map(m=>({id:Number(m.id),name:String(m.name||'Station'),online:m.online!==false})),selectedStationId:selected,points:Number(context.loyalty?.points)||0,rates:rates.map(r=>({id:Number(r.id),name:String(r.name||''),priceCentavos:Number(r.price_centavos)||0,durationSeconds:Number(r.duration_seconds)||0,rateLimit:String(r.rate_limit||'')}))};
  },
  async insertCoin(){if($('coinButton').disabled||state.session)throw Error('This coin station is unavailable or busy.');await startCoin();if(!state.session)throw Error($('portalNotice').textContent||'The coin slot could not open.');return {opened:true};},

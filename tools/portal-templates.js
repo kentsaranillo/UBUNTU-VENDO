@@ -16,7 +16,7 @@ const DEFAULTS=Object.freeze({
 const fail=(message,status=404)=>{throw Object.assign(Error(message),{status});};
 const color=(value,fallback)=>/^#[a-f0-9]{6}$/i.test(String(value||''))?value:fallback;
 function asset(value,fallback=''){
- try{const u=new URL(String(value),'http://portal-assets.invalid');return u.origin==='http://portal-assets.invalid'&&u.pathname.startsWith('/assets/')&&!u.username&&!u.password?u.pathname+u.search:fallback;}catch{return fallback;}
+ try{const u=new URL(String(value),'http://portal-assets.invalid');return u.origin==='http://portal-assets.invalid'&&u.pathname.startsWith('/assets/')&&!u.username&&!u.password?u.pathname+u.search+(u.pathname.endsWith('.svg')&&/^#[A-Za-z][A-Za-z0-9_.-]{0,100}$/.test(u.hash)?u.hash:''):fallback;}catch{return fallback;}
 }
 const encoded=value=>JSON.stringify(value).replace(/[<>&\u2028\u2029]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
 
@@ -29,7 +29,10 @@ function presentation(config){
  document.body.className='portal-page '+(lite?'portal-lite-mode':'promo-portal portal-theme-'+theme)+(game?' portal-game':'');
  document.body.dataset.stationState='online';document.body.dataset.accessState='ready';
  q('liteLogo').hidden=!lite;if(lite)q('liteLogo').src=config.logo;
- q('portalBanner').classList.toggle('hidden',lite||!config.banner);if(config.banner)q('portalBannerImage').src=config.banner;
+ q('portalBanner').classList.toggle('hidden',lite||!config.banner);
+ const image=q('portalBannerImage'),alternative=q('portalBannerSource');
+ if(alternative&&config.bannerSource){alternative.type=config.bannerSource.type;alternative.srcset=config.bannerSource.src;image.onerror=()=>{image.onerror=null;alternative.removeAttribute('srcset');image.src=config.banner;};}
+ if(config.banner)image.src=config.banner;
  q('adPromo').classList.toggle('hidden',!ad);
  q('coinButton').querySelector('strong').textContent='INSERT COIN';q('ratesButton').querySelector('strong').textContent='WIFI RATES';
  q('ratesButton').querySelector('small').textContent=theme==='neon'?'Choose a time package':theme==='battle-royale'?'View available play time':'';
@@ -74,16 +77,18 @@ function create({publicDir=path.join(__dirname,'../public'),presets=DEFAULTS,bra
   const bind=(id,attribute)=>{const needle='id="'+id+'"';if(!html.includes(needle))throw Error('Missing portal template control: '+id);html=html.replace(needle,needle+' '+attribute);};
   for(const [id,attribute]of Object.entries({connectionStatus:'data-kingsos="status"',remainingTime:'data-kingsos="remaining"',pauseButton:'data-kingsos-action="pause"',coinButton:'data-kingsos-action="insert-coin"',ratesButton:'data-kingsos-action="rates"',voucherForm:'data-kingsos-form="voucher"',portalNotice:'data-kingsos="notice"',machineSelect:'data-kingsos="stations"'}))bind(id,attribute);
   html=html.replace(/<p id="voucherError"[^>]*>[\s\S]*?<\/p>/,'').replace('aria-describedby="voucherHelp voucherError"','aria-describedby="voucherHelp"');
-  cached={html,styles};return cached;
+  cached={html,styles,media:manifest.media||{}};return cached;
  }
  return {
   list:()=>ids.map(id=>({id,name:NAMES[id]})),
   async get(id){
    if(typeof id!=='string'||!ids.includes(id))fail('Built-in portal theme not found.');
-   const {html,styles}=snapshot(),settings=await branding(),preset=presets[id],selected=settings.portal_theme===id;
+   const {html,styles,media}=snapshot(),settings=await branding(),preset=presets[id],selected=settings.portal_theme===id;
    const primary=color(selected?settings.portal_primary_color:null,preset.primary),accent=color(selected?settings.portal_accent_color:null,preset.accent);
    const logo=asset(settings.portal_logo_url,'/assets/portal-lite-logo.svg');
    const config={theme:id,game:!['lite','battle-royale','neon','ad-showcase'].includes(id),banner:id==='lite'?'':asset(selected?settings.portal_banner_url:null,asset(preset.banner)),logo:logo==='/assets/defaults/vendo-logo.svg'?'/assets/portal-lite-logo.svg':logo,brand:String(settings.brand_name||'KingsOS WiFi'),headline:String(settings.portal_headline||'A great local offer is waiting'),tagline:String(settings.portal_tagline||''),announcement:String(settings.portal_announcement||'')};
+   const alternative=media.banners?.[config.banner],alternativeURL=asset(alternative?.src);
+   if(alternativeURL&&['image/webp','image/svg+xml'].includes(alternative?.type))config.bannerSource={type:alternative.type,src:alternativeURL};
    const selector='html:root,body.portal-page.'+(id==='lite'?'portal-lite-mode':'promo-portal.portal-theme-'+id),brand=id==='lite'?'#080808':primary;
    const css='/* '+NAMES[id]+' — independent editable copy. Artwork remains a public gateway asset. */\n'+styles[id]+'\n/* Copy colors. Edit these or add overrides below. */\n'+selector+'{--portal-primary:'+primary+'!important;--portal-accent:'+accent+'!important;--brand:'+brand+'!important;--brand-dark:'+brand+'!important}\n'+(config.game?'body.portal-game.portal-theme-'+id+'{--game-primary:'+primary+'!important;--game-line:'+accent+'!important}\n':'');
    return {id,name:NAMES[id],html,css,js:'// '+NAMES[id]+' presentation adapter. KingsOS supplies trusted WiFi actions.\n('+presentation.toString()+')('+encoded(config)+');\n'};

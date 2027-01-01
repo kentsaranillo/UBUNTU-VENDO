@@ -33,6 +33,8 @@ const files=[
   "policy-routing.test.js",
   "policy-routes.test.js",
   "portal-assets.test.js",
+  "static-asset-cache.test.js",
+  "public-portal-source.test.js",
   "portal-game-themes.test.js",
   "portal-designs.test.js",
   "portal-templates.test.js",

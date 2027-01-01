@@ -23,3 +23,9 @@ test('copies freeze selected artwork/colors, escape public text, and reject arbi
  for(const id of ['../server.js','neon/../../server.js','custom-code','NEON','__proto__',null])await assert.rejects(catalog.get(id),e=>e.status===404);
  assert.equal(Object.keys(NAMES).length,10);
 });
+test('new copies retain vetted shared SVG views and original artwork fallbacks',async()=>{
+ const catalog=create(),game=await catalog.get('block-world'),ad=await catalog.get('ad-showcase');
+ assert.match(game.js,/shared\.[a-f0-9]{12}\.svg#block-world-banner/);assert(game.js.includes('/assets/portal-games/block-world-banner.svg?v=1'));
+ assert.match(ad.js,/portal-ad-showcase-cafe\.[a-f0-9]{12}\.webp/);assert(ad.js.includes('/assets/portal-ad-showcase-cafe.png?v=1'));assert(ad.html.includes('id="portalBannerSource"'));assert(ad.js.includes("removeAttribute('srcset')"));
+ const uploaded=create({branding:async()=>({portal_theme:'ad-showcase',portal_banner_url:'/assets/uploads/my-ad.png?v=7'})});const copy=await uploaded.get('ad-showcase');assert(copy.js.includes('/assets/uploads/my-ad.png?v=7'));assert(!copy.js.includes('portal-ad-showcase-cafe.'));
+});

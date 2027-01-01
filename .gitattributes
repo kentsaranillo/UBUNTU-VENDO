@@ -8,3 +8,7 @@
 public/editor-dist/*.js text eol=lf linguist-generated -whitespace
 public/editor-dist/*.json text eol=lf linguist-generated
 public/editor-dist/*.txt text eol=lf linguist-generated
+public/portal-dist/*.js text eol=lf linguist-generated -whitespace
+public/portal-dist/*.css text eol=lf linguist-generated
+public/portal-dist/*.json text eol=lf linguist-generated
+public/portal-games/shared.*.svg text eol=lf linguist-generated

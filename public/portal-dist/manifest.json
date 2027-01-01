@@ -1,16 +1,109 @@
 {
-  "script": "portal-app.67de2fd6d765.js",
+  "script": "portal-app.a46b7ccc1b6a.js",
   "styles": {
     "lite": "portal-lite.59420360efc0.css",
     "battle-royale": "portal-battle-royale.3ae0dea9b104.css",
     "neon": "portal-neon.00bd8af4a69a.css",
     "ad-showcase": "portal-ad-showcase.6cc2fdbf9207.css",
-    "mythic-arena": "portal-mythic-arena.d26b7e158d81.css",
-    "strike-zone": "portal-strike-zone.d3570f82db3e.css",
-    "block-world": "portal-block-world.744718fcb12c.css",
-    "spike-protocol": "portal-spike-protocol.369b813d1a82.css",
-    "ancient-clash": "portal-ancient-clash.a5bc4e7ea5a8.css",
-    "counter-ops": "portal-counter-ops.aaddffcb8681.css"
+    "mythic-arena": "portal-mythic-arena.fca12e2f6eaa.css",
+    "strike-zone": "portal-strike-zone.56aeeb131b5f.css",
+    "block-world": "portal-block-world.5a6f059b19ed.css",
+    "spike-protocol": "portal-spike-protocol.22e83f745e7e.css",
+    "ancient-clash": "portal-ancient-clash.21efbbd2ee8c.css",
+    "counter-ops": "portal-counter-ops.81b9853f3617.css"
   },
-  "id": "4d5ae79f6a81"
+  "media": {
+    "version": 1,
+    "banners": {
+      "/assets/portal-ad-showcase-cafe.png?v=1": {
+        "type": "image/webp",
+        "src": "/assets/portal-ad-showcase-cafe.6be0a55b19e4.webp"
+      },
+      "/assets/portal-ad-showcase-cafe.png": {
+        "type": "image/webp",
+        "src": "/assets/portal-ad-showcase-cafe.6be0a55b19e4.webp"
+      },
+      "/assets/portal-games/mythic-arena-banner.svg": {
+        "type": "image/svg+xml",
+        "src": "/assets/portal-games/shared.aeb0784aaed6.svg#mythic-arena-banner"
+      },
+      "/assets/portal-games/mythic-arena-banner.svg?v=1": {
+        "type": "image/svg+xml",
+        "src": "/assets/portal-games/shared.aeb0784aaed6.svg#mythic-arena-banner"
+      },
+      "/assets/portal-games/strike-zone-banner.svg": {
+        "type": "image/svg+xml",
+        "src": "/assets/portal-games/shared.aeb0784aaed6.svg#strike-zone-banner"
+      },
+      "/assets/portal-games/strike-zone-banner.svg?v=1": {
+        "type": "image/svg+xml",
+        "src": "/assets/portal-games/shared.aeb0784aaed6.svg#strike-zone-banner"
+      },
+      "/assets/portal-games/block-world-banner.svg": {
+        "type": "image/svg+xml",
+        "src": "/assets/portal-games/shared.aeb0784aaed6.svg#block-world-banner"
+      },
+      "/assets/portal-games/block-world-banner.svg?v=1": {
+        "type": "image/svg+xml",
+        "src": "/assets/portal-games/shared.aeb0784aaed6.svg#block-world-banner"
+      },
+      "/assets/portal-games/spike-protocol-banner.svg": {
+        "type": "image/svg+xml",
+        "src": "/assets/portal-games/shared.706805cd06f1.svg#spike-protocol-banner"
+      },
+      "/assets/portal-games/spike-protocol-banner.svg?v=1": {
+        "type": "image/svg+xml",
+        "src": "/assets/portal-games/shared.706805cd06f1.svg#spike-protocol-banner"
+      },
+      "/assets/portal-games/ancient-clash-banner.svg": {
+        "type": "image/svg+xml",
+        "src": "/assets/portal-games/shared.706805cd06f1.svg#ancient-clash-banner"
+      },
+      "/assets/portal-games/ancient-clash-banner.svg?v=1": {
+        "type": "image/svg+xml",
+        "src": "/assets/portal-games/shared.706805cd06f1.svg#ancient-clash-banner"
+      },
+      "/assets/portal-games/counter-ops-banner.svg": {
+        "type": "image/svg+xml",
+        "src": "/assets/portal-games/shared.706805cd06f1.svg#counter-ops-banner"
+      },
+      "/assets/portal-games/counter-ops-banner.svg?v=1": {
+        "type": "image/svg+xml",
+        "src": "/assets/portal-games/shared.706805cd06f1.svg#counter-ops-banner"
+      }
+    },
+    "games": {
+      "mythic-arena": {
+        "banner": "/assets/portal-games/shared.aeb0784aaed6.svg#mythic-arena-banner",
+        "frame": "/assets/portal-games/shared.aeb0784aaed6.svg#mythic-arena-frame",
+        "slice": "2.463605823068309% 3.5794183445190155% 5.599104143337066% 3.5794183445190155%"
+      },
+      "strike-zone": {
+        "banner": "/assets/portal-games/shared.aeb0784aaed6.svg#strike-zone-banner",
+        "frame": "/assets/portal-games/shared.aeb0784aaed6.svg#strike-zone-frame",
+        "slice": "2.4719101123595504% 3.571428571428571% 5.617977528089887% 3.571428571428571%"
+      },
+      "block-world": {
+        "banner": "/assets/portal-games/shared.aeb0784aaed6.svg#block-world-banner",
+        "frame": "/assets/portal-games/shared.aeb0784aaed6.svg#block-world-frame",
+        "slice": "2.4719101123595504% 3.5634743875278394% 5.617977528089887% 3.5634743875278394%"
+      },
+      "spike-protocol": {
+        "banner": "/assets/portal-games/shared.706805cd06f1.svg#spike-protocol-banner",
+        "frame": "/assets/portal-games/shared.706805cd06f1.svg#spike-protocol-frame",
+        "slice": "2.4719101123595504% 3.5634743875278394% 5.617977528089887% 3.5634743875278394%"
+      },
+      "ancient-clash": {
+        "banner": "/assets/portal-games/shared.706805cd06f1.svg#ancient-clash-banner",
+        "frame": "/assets/portal-games/shared.706805cd06f1.svg#ancient-clash-frame",
+        "slice": "2.4663677130044843% 3.5634743875278394% 5.605381165919283% 3.5634743875278394%"
+      },
+      "counter-ops": {
+        "banner": "/assets/portal-games/shared.706805cd06f1.svg#counter-ops-banner",
+        "frame": "/assets/portal-games/shared.706805cd06f1.svg#counter-ops-frame",
+        "slice": "2.4691358024691357% 3.5555555555555554% 5.611672278338945% 3.5555555555555554%"
+      }
+    }
+  },
+  "id": "d4820fb055be"
 }

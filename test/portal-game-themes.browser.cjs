@@ -163,6 +163,16 @@ async function exercise(fixture,theme){
  assert.deepEqual(fixture.errors,[]);assert.deepEqual(fixture.missing,[]);assert.deepEqual(fixture.external,[]);
 }
 
+// Optimized customer art and the editor's original standalone SVG select the
+// same immutable view. Pixel/geometry equivalence is covered independently by
+// portal-art-performance; keep every other preview paint comparison strict.
+function comparableFrame(value,theme){
+ const media=JSON.parse(fs.readFileSync(path.join(publicDir,'portal-dist/manifest.json'),'utf8')).media;
+ const allowed=['url("/assets/portal-games/'+theme+'-frame.svg?v=1")'];
+ if(media?.games?.[theme]?.frame)allowed.push('url("'+media.games[theme].frame+'")');
+ assert(allowed.includes(value.frame),'Unexpected frame artwork '+value.frame);
+ return {...value,frame:'verified-original-view:'+theme};
+}
 async function adminPreviews(browser,paints){
  const context=await browser.newContext({reducedMotion:'reduce'}),page=await context.newPage(),errors=[],writes=[],missing=[];
  page.on('pageerror',error=>errors.push(error.message));
@@ -181,8 +191,8 @@ async function adminPreviews(browser,paints){
   assert.equal(await page.locator('#previewBanner').getAttribute('src'),'/assets/portal-games/'+theme+'-banner.svg?v=1');
   assert.equal(await page.locator('#previewCoinButton').innerText(),'INSERT COIN');assert.equal(await page.locator('#portalEditorPreview .preview-pause').innerText(),'PAUSE');assert.equal(await page.locator('#portalEditorPreview .rates-cta').innerText(),'WIFI RATES');
   assert.match(await page.locator('#previewGameFooter').innerText(),/Powered by KingsOS/);
-  let expectedPaint=paints[theme];if(width!==1440){const customer=await portalFixture(browser,theme);try{await customer.page.setViewportSize({width,height});expectedPaint=await paint(customer.page);}finally{await customer.context.close();}}
-  let actualPaint;for(let attempt=0;attempt<30;attempt++){actualPaint=await paint(page,true);if(JSON.stringify(actualPaint)===JSON.stringify(expectedPaint))break;await page.waitForTimeout(50);}
+  let expectedPaint=comparableFrame(paints[theme],theme);if(width!==1440){const customer=await portalFixture(browser,theme);try{await customer.page.setViewportSize({width,height});expectedPaint=comparableFrame(await paint(customer.page),theme);}finally{await customer.context.close();}}
+  let actualPaint;for(let attempt=0;attempt<30;attempt++){actualPaint=comparableFrame(await paint(page,true),theme);if(JSON.stringify(actualPaint)===JSON.stringify(expectedPaint))break;await page.waitForTimeout(50);}
   const previewScale=await page.locator('#portalEditorPreview').evaluate(e=>Number.parseFloat(getComputedStyle(e).getPropertyValue('--preview-scale'))||1),ratesLabel=await page.locator('#portalEditorPreview .rates-cta .action-copy strong').boundingBox(),ratesCopy=await page.locator('#portalEditorPreview .rates-cta .action-copy').boundingBox();
   assert(ratesLabel&&ratesLabel.width>=80*previewScale&&ratesLabel.height>=16*previewScale&&ratesCopy&&ratesCopy.width>=80*previewScale&&ratesCopy.height>=16*previewScale,theme+' preview WIFI RATES text must be visibly rendered, not clipped to a hidden label');
   const layout=await page.locator('#portalEditorPreview').evaluate(root=>{const card=root.querySelector('.portal-card').getBoundingClientRect(),box=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,height:r.height};};return {card:box(root.querySelector('.portal-card')),actionsPosition:getComputedStyle(root.querySelector('.portal-actions')).position,heroHeight:root.querySelector('.portal-hero').getBoundingClientRect().height,controls:[...root.querySelectorAll('#previewCoinButton,.preview-pause,.rates-cta,.voucher-row,.portal-footer')].map(box)};});

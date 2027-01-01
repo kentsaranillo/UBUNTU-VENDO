@@ -36,6 +36,8 @@ jobs:
         run: |
           npm run build:portal-editor
           git diff --exit-code -- public/editor-dist
+          npm run build:portal
+          git diff --exit-code -- public/portal-dist public/portal-games
           node tools/run-browser-tests.js
 
   postgres-linux:

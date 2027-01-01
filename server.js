@@ -2081,7 +2081,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     prior.push(Date.now());
     loginAttempts.set(ip, prior);
   }
-  const staticFileCache = new Map();
+  const staticFileCache = require('./tools/static-asset-cache').createStaticAssetCache();
   const PORTAL_ASSET_SPECS = {
     logo: {
       setting: 'portal_logo_url',
@@ -2166,7 +2166,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
     const variant=portalTheme?portalAssets.variant(portalTheme):litePortal?'lite':'';
     const etag=`"${stat.size.toString(16)}-${Math.trunc(stat.mtimeMs).toString(16)}-${variant}-${encoding||'identity'}"`;
     const requestUrl=new URL(req.url,'http://localhost');
-    const versioned=requestUrl.searchParams.has('v')||requestUrl.pathname.startsWith('/assets/defaults/')||requestUrl.pathname.startsWith('/assets/uploads/')||/\.[a-f0-9]{12}\.(?:css|js)$/.test(requestUrl.pathname);
+    const versioned=requestUrl.searchParams.has('v')||requestUrl.pathname.startsWith('/assets/defaults/')||requestUrl.pathname.startsWith('/assets/uploads/')||/\.[a-f0-9]{12}\.(?:css|js|svg|webp)$/.test(requestUrl.pathname);
     const cacheControl=ext==='.html'?'no-cache':versioned?'public, max-age=31536000, immutable':'public, max-age=3600';
     if(req.headers['if-none-match']===etag){res.writeHead(304,{etag,'cache-control':cacheControl,...(compressible?{vary:'Accept-Encoding'}:{})});return res.end();}
     const cacheKey = `${file}:${etag}:${encoding}`;
@@ -2324,7 +2324,7 @@ CREATE INDEX IF NOT EXISTS vouchers_status_expiry ON vouchers(status,expires_at)
       }
       if(method==='GET'&&pathname==='/api/public/portal-design'){
         const design=await portalDesigns.activeSnapshot();
-        return json(res,200,{design:design?{id:design.design_id,revisionId:design.revision_id,version:design.version,name:design.name,html:design.html,css:design.css,js:design.js,hash:design.hash}:null});
+        return require('./tools/public-portal-source').sendPublicPortalSource(req,res,{design:design?{id:design.design_id,revisionId:design.revision_id,version:design.version,name:design.name,html:design.html,css:design.css,js:design.js,hash:design.hash}:null});
       }
       if (['GET','HEAD'].includes(method) && pathname === '/admin') return sendFile(req, res, path.join(PUBLIC_DIR, 'admin.html'),{adminPage:true});
       if (method === 'GET' && ['/seller', '/collector'].includes(pathname)) return sendFile(req, res, path.join(PUBLIC_DIR, 'staff.html'));
